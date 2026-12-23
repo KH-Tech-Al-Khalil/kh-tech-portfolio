@@ -1,0 +1,144 @@
+name: Build Android APK
+
+# Builds the KH-TECH Dashboard Android app (apps/mobile, Expo SDK 52) and
+# attaches the installable APK to a GitHub Release tagged android-v<version>,
+# where <version> comes from apps/mobile/app.json (expo.version).
+# Bump expo.version + expo.android.versionCode in app.json for a new release;
+# re-running with the same version updates that release's APK asset.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "packages/shared/**"
+      - ".github/workflows/build-android.yml"
+
+# Needed to create/update the GitHub Release and upload the APK asset.
+permissions:
+  contents: write
+
+# One Android build per ref at a time; queued runs are not cancelled, so a
+# release upload is never interrupted halfway.
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: "true"
+  EXPO_NO_TELEMETRY: "1"
+
+jobs:
+  build-android:
+    name: Build release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Set up Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Gradle dependency/build caching (also validates the wrapper).
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install mobile dependencies
+        working-directory: apps/mobile
+        run: npm ci
+
+      # Generates apps/mobile/android/ from app.json (name, package
+      # com.khtech.dashboard, version/versionCode, icon, splash, plugins).
+      # Signing note: Expo's generated template signs the release buildType
+      # with the debug keystore, so the APK below is directly installable
+      # (sideload) but is NOT Play Store signed. Upgrade path for a private
+      # release keystore: store a base64-encoded keystore + its passwords as
+      # GitHub Actions secrets, decode it in a step before Gradle, and point
+      # signingConfigs.release in android/app/build.gradle at it (via a
+      # config plugin so it survives prebuild). Never commit a keystore or
+      # its passwords to the repository.
+      - name: Generate Android project (expo prebuild)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Read app version from app.json
+        id: version
+        working-directory: apps/mobile
+        run: |
+          version="$(node -p "require('./app.json').expo.version")"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "apk=KH-TECH-Dashboard-v${version}.apk" >> "$GITHUB_OUTPUT"
+          echo "Building KH-TECH Dashboard v${version}"
+
+      - name: Build release APK (Gradle)
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease
+
+      - name: Rename APK
+        working-directory: apps/mobile
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk \
+            "${{ steps.version.outputs.apk }}"
+          ls -lh "${{ steps.version.outputs.apk }}"
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KH-TECH-Dashboard-v${{ steps.version.outputs.version }}-apk
+          path: apps/mobile/${{ steps.version.outputs.apk }}
+          if-no-files-found: error
+
+      - name: Attach APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ steps.version.outputs.version }}
+          name: KH-TECH Dashboard Android v${{ steps.version.outputs.version }}
+          files: apps/mobile/${{ steps.version.outputs.apk }}
+          fail_on_unmatched_files: true
+          body: |
+            ## KH-TECH Dashboard for Android v${{ steps.version.outputs.version }}
+
+            Installable APK of the KH-TECH Dashboard mobile app
+            (`com.khtech.dashboard`), built by GitHub Actions from
+            `apps/mobile` in this repository.
+
+            ### Install
+
+            1. Download **`${{ steps.version.outputs.apk }}`** below on your
+               Android phone.
+            2. Open the downloaded file. If Android asks, allow your browser
+               or Files app to **install unknown apps**, then tap Install.
+               (This is a sideloaded build, not a Play Store install.)
+            3. If an older build with a different signature is already
+               installed, uninstall it first, then install this one.
+
+            ### First run
+
+            1. Open the **Publish** tab. Owner/repository are already preset
+               to **khalilSarme/kh-tech-portfolio** — you only need to add a
+               token.
+            2. Create a **fine-grained personal access token** on GitHub
+               (Settings → Developer settings → Fine-grained tokens) with
+               repository access limited to **khalilSarme/kh-tech-portfolio**
+               and permission **Contents: Read and write** — nothing else.
+            3. Paste the token in the Publish tab, save it, tap
+               **Test connection**, then **Load content from GitHub**.
+
+            ### Signing note
+
+            This APK is signed with the standard Android **debug key**
+            (Expo's generated release configuration), which makes it
+            directly installable for personal use. It is not signed with a
+            private release keystore and is not intended for the Play Store.
