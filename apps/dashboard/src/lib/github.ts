@@ -8,9 +8,10 @@ export interface GitHubSettings extends GitHubRepoSettings {
 }
 
 /**
- * Placeholder defaults (owner "your-github-username") — the user replaces
- * them with their own new repository in Publish / GitHub; the values are
- * then persisted in localStorage. Nothing is pinned to an existing repo.
+ * Defaults preset to the live repo (khalilSarme/kh-tech-portfolio, from
+ * DEFAULT_GITHUB_SETTINGS) — first run only needs a fine-grained PAT.
+ * Owner/repo stay editable in Publish / GitHub for forks/renames; the
+ * values are persisted in localStorage on this device.
  */
 export const defaultGitHubSettings = (): GitHubSettings => ({
   ...DEFAULT_GITHUB_SETTINGS,

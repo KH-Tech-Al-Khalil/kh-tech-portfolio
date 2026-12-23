@@ -1,5 +1,5 @@
 /**
- * KH-TECH Manager — Expo / React Native content manager.
+ * KH-TECH Dashboard — Expo / React Native content manager.
  * Navigation is intentionally library-free: a tab bar plus a simple
  * stack of routes held in state (see src/nav.ts).
  */

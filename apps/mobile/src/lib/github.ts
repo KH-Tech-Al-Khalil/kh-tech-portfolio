@@ -19,9 +19,10 @@ import { base64Decode, base64Encode } from './base64'
 export type GitHubSettings = GitHubRepoSettings
 
 /**
- * Placeholder defaults (owner "your-github-username") — replaced with the
- * user's own new repository in the Publish tab and persisted in
- * AsyncStorage. Nothing is pinned to an existing repo.
+ * Preset defaults: owner "khalilSarme", repo "kh-tech-portfolio" (from
+ * DEFAULT_GITHUB_SETTINGS in @kh-tech/shared) — so first run only needs a
+ * PAT. Owner/repo/branch/paths stay editable in the Publish tab and persist
+ * in AsyncStorage.
  */
 export const defaultGitHubSettings: GitHubSettings = {
   ...DEFAULT_GITHUB_SETTINGS,

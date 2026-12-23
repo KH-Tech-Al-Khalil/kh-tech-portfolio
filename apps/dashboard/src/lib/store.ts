@@ -129,7 +129,7 @@ export async function resetToSeed(): Promise<void> {
 export async function discardDraft(): Promise<void> {
   if (!(await askConfirm({
     title: 'Discard local draft?',
-    message: 'The autosaved draft in this browser will be deleted and the editor reset to seed content. Published content on GitHub is not affected.',
+    message: 'The autosaved draft on this device will be deleted and the editor reset to seed content. Published content on GitHub is not affected.',
     confirmLabel: 'Discard draft', danger: true,
   }))) return
   try { localStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ }
@@ -157,7 +157,7 @@ export async function copyJson(): Promise<void> {
     await navigator.clipboard.writeText(JSON.stringify(state.content, null, 2))
     toast('success', 'Content JSON copied to clipboard.')
   } catch {
-    toast('error', 'Clipboard access was blocked by the browser.')
+    toast('error', 'Clipboard access was blocked.')
   }
 }
 

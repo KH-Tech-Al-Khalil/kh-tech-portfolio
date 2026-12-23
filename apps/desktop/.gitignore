@@ -1,0 +1,7 @@
+node_modules/
+# electron-builder output (AppImage/.deb/unpacked)
+dist/
+# Dashboard build copied in by scripts/build-dashboard.mjs — regenerated
+# from ../dashboard on every build, never committed.
+renderer/
+*.log

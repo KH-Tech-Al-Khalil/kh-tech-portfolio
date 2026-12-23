@@ -1,0 +1,34 @@
+{
+  "author": "Khalil <khalilSarme@users.noreply.github.com>",
+  "homepage": "https://khalilsarme.github.io/kh-tech-portfolio/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/khalilSarme/kh-tech-portfolio.git"
+  },
+  "description": "KH-TECH Dashboard for Ubuntu \u2014 Electron shell around the existing Vue content manager (full CRUD, gallery, offline drafts, GitHub publish).",
+  "desktopName": "com.khtech.dashboard.desktop",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "UNLICENSED",
+  "main": "src/main.cjs",
+  "name": "@kh-tech/desktop",
+  "private": true,
+  "productName": "KH-TECH Dashboard",
+  "scripts": {
+    "build:dashboard": "node scripts/build-dashboard.mjs",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check scripts/build-dashboard.mjs && node --check scripts/gen-icons.mjs",
+    "dev": "npm run build:dashboard && electron .",
+    "dist": "npm run build:dashboard && npm run dist:package",
+    "dist:package": "electron-builder --linux AppImage deb --publish never",
+    "icons": "node scripts/gen-icons.mjs",
+    "pack": "npm run build:dashboard && electron-builder --linux dir --publish never",
+    "start": "electron .",
+    "typecheck": "npm run check"
+  },
+  "version": "1.0.0"
+}

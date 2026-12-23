@@ -23,8 +23,9 @@ from the repository name automatically).
 
 - Drafts autosave to `localStorage` (`kh-tech-draft`); on load the draft
   is restored, otherwise seed content is shown.
-- GitHub settings (owner / repo / branch / paths — placeholder defaults,
-  set them to your own new repository on first run) + token live in
+- GitHub settings (owner / repo / branch / paths — preset to
+  `khalilSarme/kh-tech-portfolio`, editable for forks/renames; first run
+  only needs a PAT) + token live in
   `localStorage` (`kh-tech-github`) and are sent only to
   `api.github.com`. Create a fine-grained PAT scoped to that one
   repository with **Contents: Read and write** — see the in-app
