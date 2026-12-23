@@ -8,11 +8,14 @@ import { useCallback, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context'
 import { routeTitle, type Nav, type Route, type TabName } from './src/nav'
 import { ContentScreen, HomeScreen } from './src/screens/Home'
 import { ProjectEditorScreen, ProjectsScreen } from './src/screens/Projects'
@@ -190,9 +193,11 @@ function Shell() {
 
 export default function App() {
   return (
-    <StoreProvider>
-      <Shell />
-    </StoreProvider>
+    <SafeAreaProvider>
+      <StoreProvider>
+        <Shell />
+      </StoreProvider>
+    </SafeAreaProvider>
   )
 }
 

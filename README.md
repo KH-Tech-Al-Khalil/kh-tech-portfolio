@@ -170,14 +170,20 @@ open it on your phone, and allow installation from your browser/files app
 when Android asks. First run: **Publish** tab → owner/repo are preset →
 paste your fine-grained PAT → **Test connection** → **Load from GitHub**.
 
-The APK is built by `.github/workflows/build-android.yml` (Expo prebuild +
-Gradle `assembleRelease`) on every push touching `apps/mobile/**` or
-`packages/shared/**`, and can be run manually from the Actions tab. It is
-signed with the default debug signing config, so it installs directly
-(sideloading); for Play Store distribution or seamless in-place updates
-across signing-key changes, add a private release keystore via GitHub
-secrets and point the release buildType at it. See
-[`apps/mobile/README.md`](apps/mobile/README.md) for Expo Go / EAS options.
+The APK is built in the cloud on **EAS Build (expo.dev)** with the `preview`
+profile by `.github/workflows/build-android.yml` on every push touching
+`apps/mobile/**` or `packages/shared/**`, and can be run manually from the
+Actions tab. It uses Expo SDK 58 (React Native 0.88, React 19.3).
+
+One secret is needed in the GitHub repo: **Settings → Secrets and variables →
+Actions → New repository secret → `EXPO_TOKEN`**. Create the token at
+https://expo.dev/settings/access-tokens (free Expo account). On the first
+run, if `apps/mobile/app.json` has no `extra.eas.projectId`, the workflow runs
+`eas init` to link the EAS project and commits the projectId back to `app.json`
+(`[skip ci]`); later runs reuse the same projectId. EAS also generates and
+stores the Android signing keystore, so future builds can update the app in
+place. See [`apps/mobile/README.md`](apps/mobile/README.md) for Expo Go / EAS
+options.
 
 ## Ubuntu desktop app (AppImage + .deb)
 

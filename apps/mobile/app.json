@@ -7,12 +7,6 @@
     "icon": "./assets/icon.png",
     "scheme": "khtechdashboard",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#070b1a"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.khtech.dashboard",
@@ -34,6 +28,15 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 240,
+          "resizeMode": "contain",
+          "backgroundColor": "#070b1a"
+        }
+      ],
       "expo-secure-store",
       [
         "expo-image-picker",
@@ -43,6 +46,12 @@
           "microphonePermission": false
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "b871f180-848f-4fb9-b2b3-91cbce86a46e"
+      }
+    },
+    "owner": "khalilalsarme"
   }
 }
