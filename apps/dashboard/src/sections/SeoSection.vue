@@ -15,7 +15,7 @@ const seo = state.content.seo
       <TextAreaField v-model="seo.description" label="Meta description" :rows="3" counter
         hint="Aim for 120–160 characters." :error="issueFor('seo.description')" />
       <ImageField v-model="seo.ogImage" label="Open Graph image (og:image)" subdir="misc"
-        hint="Recommended 1200×630. Path like /images/og-cover.svg or a full URL." />
+        hint="Recommended 1200×630. Path like /images/og-cover.png or a full URL." />
       <ListEditor v-model="seo.keywords" label="Keywords" placeholder="Add keyword…" />
       <div class="glass-soft rounded-2xl p-4">
         <p class="text-xs uppercase tracking-wide opacity-50">Search preview</p>

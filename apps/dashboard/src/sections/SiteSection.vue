@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import SectionCard from '../components/SectionCard.vue'
 import TextField from '../components/TextField.vue'
+import ImageField from '../components/ImageField.vue'
 import TextAreaField from '../components/TextAreaField.vue'
 import ToggleField from '../components/ToggleField.vue'
 import ListEditor from '../components/ListEditor.vue'
@@ -15,6 +16,7 @@ const site = state.content.site
       <div class="grid gap-4 sm:grid-cols-2">
         <TextField v-model="site.brandName" label="Brand name" placeholder="KH" :error="issueFor('site.brandName')" />
         <TextField v-model="site.brandSuffix" label="Brand suffix" placeholder="TECH" />
+        <ImageField v-model="site.logo" label="Logo" hint="Shown in the portfolio header and footer. Clear it to fall back to the gradient initial mark." class="sm:col-span-2" />
         <TextField v-model="site.tagline" label="Tagline" class="sm:col-span-2" />
         <TextField v-model="site.heroEyebrow" label="Hero eyebrow (small line above headline)" class="sm:col-span-2" />
         <TextField v-model="site.heroTitleTop" label="Hero headline — top line" :error="issueFor('site.heroTitleTop')" />

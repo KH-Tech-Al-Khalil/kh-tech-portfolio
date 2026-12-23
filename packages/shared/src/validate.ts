@@ -181,6 +181,7 @@ export function normalizeContent(input: unknown): PortfolioContent {
     site: {
       brandName: str(site.brandName, 'KH'),
       brandSuffix: str(site.brandSuffix, 'TECH'),
+      logo: str(site.logo, '/images/logo.png'),
       tagline: str(site.tagline),
       heroEyebrow: str(site.heroEyebrow),
       heroTitleTop: str(site.heroTitleTop),

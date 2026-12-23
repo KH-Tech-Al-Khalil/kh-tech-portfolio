@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { useRoute } from 'vue-router'
-import { content } from '../lib/content'
+import { assetUrl, content } from '../lib/content'
 import { theme, toggleTheme } from '../lib/theme'
 const open = ref(false)
 const route = useRoute()
@@ -16,7 +16,9 @@ const links = [
   <header class="glass-bar sticky top-0 z-40">
     <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
       <RouterLink to="/" class="flex items-center gap-3 no-underline" :aria-label="`${content.site.brandName}-${content.site.brandSuffix} home`">
-        <span aria-hidden="true" class="flex h-11 w-11 items-center justify-center rounded-2xl font-black text-white shadow-lg"
+        <img v-if="content.site.logo" :src="assetUrl(content.site.logo)" alt="" width="44" height="44"
+          class="h-11 w-11 rounded-2xl object-cover shadow-lg ring-1 ring-black/10 dark:ring-white/15" />
+        <span v-else aria-hidden="true" class="flex h-11 w-11 items-center justify-center rounded-2xl font-black text-white shadow-lg"
           style="background: linear-gradient(135deg, hsl(var(--accent-hue) 85% 55%), hsl(calc(var(--accent-hue) + 65) 88% 45%))">{{ content.site.brandName }}</span>
         <span class="text-lg font-black tracking-tight">{{ content.site.brandName }}-<span class="gradient-text">{{ content.site.brandSuffix }}</span></span>
       </RouterLink>

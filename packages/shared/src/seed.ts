@@ -18,6 +18,7 @@ export const seedContent: PortfolioContent = {
   site: {
     brandName: 'KH',
     brandSuffix: 'TECH',
+    logo: '/images/logo.png',
     tagline: 'UI/UX design & front-end development studio',
     heroEyebrow: 'UI/UX × Front-End — Hama & Homs, Syria',
     heroTitleTop: 'We design interfaces',
@@ -58,7 +59,7 @@ export const seedContent: PortfolioContent = {
     title: 'KH-TECH — UI/UX Design & Front-End Development',
     description:
       'KH-TECH is a UI/UX and front-end studio (Vue, React, React Native) crafting accessible, pixel-perfect web and mobile products.',
-    ogImage: '/images/og-cover.svg',
+    ogImage: '/images/og-cover.png',
     keywords: [
       'UI/UX design',
       'front-end development',

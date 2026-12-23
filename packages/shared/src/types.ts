@@ -190,6 +190,8 @@ export interface SiteStat {
 export interface SiteSettings {
   brandName: string
   brandSuffix: string
+  /** Logo image path (public path or URL); empty = gradient initial mark. */
+  logo: string
   tagline: string
   heroEyebrow: string
   heroTitleTop: string

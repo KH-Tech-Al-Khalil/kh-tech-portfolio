@@ -1,5 +1,10 @@
 #!/usr/bin/env node
 /*
+ * NOTE (2026-12-24): icons in build/ are now generated from the official
+ * KH-TECH logo emblem (see apps/dashboard/assets/icon.png) with an image
+ * tool — do NOT re-run this script, it would overwrite them with the old
+ * drawn "KH" mark below. Kept for reference only.
+ *
  * Generate the KH-TECH Dashboard app icons (pure Node, no image deps):
  * a dark-navy rounded square with a violet→cyan glass panel and a bold
  * white "KH" mark, matching the dashboard's dark glass theme.
