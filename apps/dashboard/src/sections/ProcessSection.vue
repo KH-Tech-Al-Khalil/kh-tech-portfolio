@@ -19,7 +19,7 @@ function renumber() {
 </script>
 <template>
   <CollectionShell title="Process" subtitle="How a project runs, step by step."
-    v-model:search="c.search.value" add-label="+ Add step" empty-text="No process steps match."
+    v-model:search="c.search.value" add-label="Add step" empty-text="No process steps match."
     :count="state.content.process.length" :filtered-count="c.filtered.value.length" @add="c.add">
     <template #filters>
       <button type="button" class="rounded-xl border border-current/20 px-3 py-2 text-sm font-medium hover:bg-white/20" @click="renumber">Renumber 01, 02, 03…</button>

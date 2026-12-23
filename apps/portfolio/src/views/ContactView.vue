@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
 import { content } from '../lib/content'
 import SectionHeading from '../components/SectionHeading.vue'
 import SocialLinks from '../components/SocialLinks.vue'
@@ -38,10 +39,10 @@ function submit() {
         <section class="glass-card p-7" aria-labelledby="direct-title">
           <h2 id="direct-title" class="text-xl font-extrabold">Direct</h2>
           <p class="mt-4"><span class="muted block text-sm font-bold uppercase tracking-wider">Email</span>
-            <a :href="`mailto:${site.email}`" class="text-lg font-bold">{{ site.email }}</a></p>
+            <a :href="`mailto:${site.email}`" class="inline-flex items-center gap-2 text-lg font-bold"><AppIcon name="mail" :size="18" class="gradient-text" />{{ site.email }}</a></p>
           <p v-if="site.phone" class="mt-4"><span class="muted block text-sm font-bold uppercase tracking-wider">Phone</span>
-            <a :href="`tel:${site.phone.replace(/[^+\d]/g, '')}`" class="text-lg font-bold">{{ site.phone }}</a></p>
-          <p class="mt-4"><span class="muted block text-sm font-bold uppercase tracking-wider">Location</span>{{ site.location }}</p>
+            <a :href="`tel:${site.phone.replace(/[^+\d]/g, '')}`" class="inline-flex items-center gap-2 text-lg font-bold"><AppIcon name="phone" :size="18" class="gradient-text" />{{ site.phone }}</a></p>
+          <p class="mt-4"><span class="muted block text-sm font-bold uppercase tracking-wider">Location</span><span class="inline-flex items-center gap-2"><AppIcon name="map-pin" :size="17" class="gradient-text" />{{ site.location }}</span></p>
           <p class="mt-5 flex items-center gap-2.5 font-bold">
             <span v-if="site.availabilityOpen" class="pulse-dot" aria-hidden="true" />{{ site.availability }}
           </p>
@@ -79,7 +80,7 @@ function submit() {
             <p v-if="errors.message" id="err-message" class="mt-1.5 text-sm font-semibold text-red-600 dark:text-red-400" role="alert">{{ errors.message }}</p>
           </div>
         </div>
-        <button type="submit" class="btn-primary mt-7 w-full justify-center sm:w-auto">Compose email →</button>
+        <button type="submit" class="btn-primary mt-7 w-full justify-center sm:w-auto">Compose email<AppIcon name="mail" :size="17" /></button>
         <p v-if="composed" class="mt-4 font-semibold text-green-700 dark:text-green-400" role="status">
           Your email app should open with the message ready to send. If it didn't,
           <a :href="mailtoHref" class="underline">tap here</a> or write to {{ site.email }}.

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { emptyTestimonial } from '@kh-tech/shared'
+import AppIcon from '../components/AppIcon.vue'
 import CollectionShell from '../components/CollectionShell.vue'
 import ItemCard from '../components/ItemCard.vue'
 import TextField from '../components/TextField.vue'
@@ -17,10 +18,10 @@ const c = useCollection(() => state.content.testimonials, {
 </script>
 <template>
   <CollectionShell title="Testimonials" subtitle="Client quotes shown on the site."
-    v-model:search="c.search.value" add-label="+ Add testimonial" empty-text="No testimonials match."
+    v-model:search="c.search.value" add-label="Add testimonial" empty-text="No testimonials match."
     :count="state.content.testimonials.length" :filtered-count="c.filtered.value.length" @add="c.add">
     <ItemCard v-for="{ item: t, index: i } in c.filtered.value" :key="t.id"
-      :title="t.name" :subtitle="t.quote" :badge="t.rating ? '★'.repeat(t.rating) : 'no rating'"
+      :title="t.name" :subtitle="t.quote" :badge="t.rating ? `${t.rating}/5` : 'no rating'" :badge-icon="t.rating ? 'star' : undefined"
       :open="c.openId.value === t.id" :is-first="i === 0" :is-last="i === state.content.testimonials.length - 1"
       @toggle="c.toggle(t.id)" @up="c.move(i, -1)" @down="c.move(i, 1)" @duplicate="c.duplicate(i)" @remove="c.remove(i)">
       <div class="grid gap-4 sm:grid-cols-2">
@@ -32,9 +33,9 @@ const c = useCollection(() => state.content.testimonials, {
           <span class="mb-1 block text-[13px] font-medium opacity-80">Rating</span>
           <div class="flex items-center gap-1" role="radiogroup" aria-label="Rating">
             <button v-for="n in 5" :key="n" type="button" role="radio" :aria-checked="t.rating === n"
-              class="text-2xl leading-none transition hover:scale-110"
+              class="rounded-lg p-0.5 leading-none transition hover:scale-110"
               :class="n <= t.rating ? 'text-amber-400' : 'opacity-30'" :aria-label="`${n} star${n > 1 ? 's' : ''}`"
-              @click="t.rating = t.rating === n ? 0 : n">★</button>
+              @click="t.rating = t.rating === n ? 0 : n"><AppIcon name="star" :size="24" :filled="n <= t.rating" /></button>
             <span class="ml-2 text-xs opacity-55">{{ t.rating ? `${t.rating}/5` : 'No rating shown' }}</span>
           </div>
         </div>

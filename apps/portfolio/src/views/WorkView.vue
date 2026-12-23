@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
 import { byOrder } from '@kh-tech/shared'
 import { content, platformLabel } from '../lib/content'
 import ProjectCard from '../components/ProjectCard.vue'
@@ -50,7 +51,7 @@ function reset() { query.value = ''; category.value = 'all'; platform.value = 'a
       <ProjectCard v-for="project in filtered" :key="project.id" :project="project" />
     </div>
     <div v-else class="glass-card mt-4 p-12 text-center">
-      <p class="text-5xl" aria-hidden="true">🔍</p>
+      <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl gradient-text" style="background: var(--glass)"><AppIcon name="search" :size="30" :stroke-width="1.8" /></div>
       <h2 class="mt-4 text-2xl font-extrabold">No projects match</h2>
       <p class="muted mx-auto mt-2 max-w-md">Try a different search term, or clear the filters to see everything.</p>
       <button type="button" class="btn-primary mt-6" @click="reset">Clear search &amp; filters</button>

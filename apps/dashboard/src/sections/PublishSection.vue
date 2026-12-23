@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
 import type { PortfolioContent } from '@kh-tech/shared'
 import SectionCard from '../components/SectionCard.vue'
 import TextField from '../components/TextField.vue'
@@ -121,9 +122,9 @@ function onImport(e: Event) {
         <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20"
           :disabled="!!state.busy" @click="doTest">Test connection</button>
         <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20"
-          :disabled="!!state.busy || !githubConfigured" @click="doLoad">⬇ Load from GitHub</button>
+          :disabled="!!state.busy || !githubConfigured" @click="doLoad"><span class="inline-flex items-center gap-1.5"><AppIcon name="download" :size="16" />Load from GitHub</span></button>
         <span v-if="!githubConfigured" class="text-xs opacity-60">Add a token above to enable load / publish / uploads (owner/repository are already preset).</span>
-        <span v-else class="chip">Token configured ✓</span>
+        <span v-else class="chip"><AppIcon name="check" :size="13" />Token configured</span>
       </div>
     </SectionCard>
 
@@ -155,10 +156,10 @@ function onImport(e: Event) {
       <div class="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" class="btn-accent rounded-xl px-6 py-2.5 font-medium"
           :disabled="!!state.busy || !githubConfigured || errors.length > 0" @click="doPublish">
-          {{ state.busy === 'Publishing…' ? 'Publishing…' : '⬆ Publish to GitHub' }}
+          <span class="inline-flex items-center gap-2"><AppIcon name="rocket" :size="17" />{{ state.busy === 'Publishing…' ? 'Publishing…' : 'Publish to GitHub' }}</span>
         </button>
-        <a v-if="lastCommitUrl" :href="lastCommitUrl" target="_blank" rel="noopener" class="text-sm font-medium underline">View commit ↗</a>
-        <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener" class="text-sm font-medium underline">Live site ↗</a>
+        <a v-if="lastCommitUrl" :href="lastCommitUrl" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm font-medium underline">View commit<AppIcon name="external-link" :size="14" /></a>
+        <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm font-medium underline">Live site<AppIcon name="external-link" :size="14" /></a>
       </div>
       <p v-if="status" class="mt-3 text-sm opacity-80" role="status">{{ status }}</p>
       <p v-if="state.busy" class="mt-2 text-sm opacity-60">{{ state.busy }}</p>
@@ -166,12 +167,12 @@ function onImport(e: Event) {
 
     <SectionCard title="Import / export" subtitle="Work with content.json directly — no GitHub needed.">
       <div class="flex flex-wrap gap-2">
-        <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="exportJson">⬇ Export content.json</button>
+        <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="exportJson"><span class="inline-flex items-center gap-1.5"><AppIcon name="download" :size="16" />Export content.json</span></button>
         <label class="cursor-pointer rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20">
-          ⬆ Import JSON…
+          <span class="inline-flex items-center gap-1.5"><AppIcon name="upload" :size="16" />Import JSON…</span>
           <input type="file" accept="application/json,.json" class="sr-only" @change="onImport" />
         </label>
-        <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="copyJson">Copy JSON to clipboard</button>
+        <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="copyJson"><span class="inline-flex items-center gap-1.5"><AppIcon name="copy" :size="15" />Copy JSON to clipboard</span></button>
       </div>
       <p class="mt-3 text-sm opacity-60">Imports are normalized and validated before replacing the editor content; you'll be asked to confirm.</p>
     </SectionCard>

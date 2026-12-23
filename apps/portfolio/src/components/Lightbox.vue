@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AppIcon from './AppIcon.vue'
 import type { GalleryImage } from '@kh-tech/shared'
 import { assetUrl } from '../lib/content'
 
@@ -45,10 +46,10 @@ watch(() => props.index, () => { /* keep focus in dialog */ })
       </figcaption>
     </figure>
     <button ref="closeBtn" type="button" aria-label="Close image viewer" @click="emit('close')"
-      class="chip chip-btn absolute right-4 top-4 !px-4 !py-3 text-lg font-bold">✕</button>
+      class="chip chip-btn absolute right-4 top-4 !p-3"><AppIcon name="x" :size="20" /></button>
     <button v-if="images.length > 1" type="button" aria-label="Previous image" @click="prev"
-      class="chip chip-btn absolute left-3 top-1/2 -translate-y-1/2 !px-4 !py-3 text-xl font-bold sm:left-6">←</button>
+      class="chip chip-btn absolute left-3 top-1/2 -translate-y-1/2 !p-3 sm:left-6"><AppIcon name="chevron-left" :size="22" /></button>
     <button v-if="images.length > 1" type="button" aria-label="Next image" @click="next"
-      class="chip chip-btn absolute right-3 top-1/2 -translate-y-1/2 !px-4 !py-3 text-xl font-bold sm:right-6">→</button>
+      class="chip chip-btn absolute right-3 top-1/2 -translate-y-1/2 !p-3 sm:right-6"><AppIcon name="chevron-right" :size="22" /></button>
   </div>
 </template>

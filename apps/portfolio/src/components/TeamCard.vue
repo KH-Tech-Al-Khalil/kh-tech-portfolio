@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TeamMember } from '@kh-tech/shared'
+import AppIcon from './AppIcon.vue'
 import { assetUrl, trackLabel } from '../lib/content'
 import SocialLinks from './SocialLinks.vue'
 withDefaults(defineProps<{ member: TeamMember; detailed?: boolean }>(), { detailed: false })
@@ -13,10 +14,10 @@ withDefaults(defineProps<{ member: TeamMember; detailed?: boolean }>(), { detail
         {{ member.initials }}
       </div>
       <div class="min-w-0">
-        <span class="chip">{{ member.track === 'design' ? '✎' : '</>' }} {{ trackLabel[member.track] }}</span>
+        <span class="chip"><AppIcon :name="member.track === 'design' ? 'pen-tool' : 'code'" :size="13" />{{ trackLabel[member.track] }}</span>
         <h3 class="mt-2 text-2xl font-extrabold">{{ member.name }}</h3>
         <p class="font-semibold gradient-text">{{ member.role }}</p>
-        <p class="muted text-sm">📍 {{ member.location }}</p>
+        <p class="muted mt-1 flex items-center gap-1.5 text-sm"><AppIcon name="map-pin" :size="14" />{{ member.location }}</p>
       </div>
     </div>
     <p class="muted mt-5 leading-relaxed">{{ member.bio }}</p>

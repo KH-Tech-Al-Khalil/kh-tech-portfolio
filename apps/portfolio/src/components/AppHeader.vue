@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import AppIcon from './AppIcon.vue'
 import { useRoute } from 'vue-router'
 import { content } from '../lib/content'
 import { theme, toggleTheme } from '../lib/theme'
@@ -27,11 +28,11 @@ const links = [
       <div class="flex items-center gap-2">
         <button type="button" class="chip chip-btn !px-3.5 !py-2.5 text-base" @click="toggleTheme"
           :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'" :aria-pressed="theme === 'dark'">
-          <span aria-hidden="true">{{ theme === 'dark' ? '☀️' : '🌙' }}</span>
+          <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="19" />
         </button>
         <button type="button" class="chip chip-btn !px-3.5 !py-2.5 text-base md:hidden" @click="open = !open"
           :aria-expanded="open" aria-controls="mobile-nav" aria-label="Toggle navigation menu">
-          <span aria-hidden="true">{{ open ? '✕' : '☰' }}</span>
+          <AppIcon :name="open ? 'x' : 'menu'" :size="19" />
         </button>
       </div>
     </div>

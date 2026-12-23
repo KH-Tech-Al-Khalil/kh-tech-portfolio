@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
 import { emptyProject, slugify, type GalleryImage, type Project } from '@kh-tech/shared'
 import CollectionShell from '../components/CollectionShell.vue'
 import ItemCard from '../components/ItemCard.vue'
@@ -46,7 +47,7 @@ function onSlugInput(p: Project, v: string) {
 }
 function slugHint(p: Project): string {
   const dup = state.content.projects.some((o) => o.id !== p.id && o.slug === p.slug && p.slug)
-  if (dup) return '⚠ This slug is already used by another project — slugs must be unique.'
+  if (dup) return 'This slug is already used by another project — slugs must be unique.'
   return `URL: /work/${p.slug || '…'} — auto-generated from the title, editable.`
 }
 function duplicateProject(index: number) {
@@ -67,7 +68,7 @@ function setCover(p: Project, img: GalleryImage) {
 </script>
 <template>
   <CollectionShell title="Projects" subtitle="Case studies with galleries. Order here is the work-grid order."
-    v-model:search="c.search.value" add-label="+ Add project" empty-text="No projects match these filters."
+    v-model:search="c.search.value" add-label="Add project" empty-text="No projects match these filters."
     :count="state.content.projects.length" :filtered-count="visible.length" @add="c.add">
     <template #filters>
       <select v-model="categoryFilter" class="field max-w-44" aria-label="Filter by category">
@@ -83,14 +84,14 @@ function setCover(p: Project, img: GalleryImage) {
 
     <ItemCard v-for="{ item: p, index: i } in visible" :key="p.id"
       :title="p.title" :subtitle="`${p.client || 'No client'} · ${p.year} · ${p.gallery.length} gallery image(s)`"
-      :badge="p.featured ? '★ Featured' : p.category"
+      :badge="p.featured ? 'Featured' : p.category" :badge-icon="p.featured ? 'star' : undefined"
       :open="c.openId.value === p.id" :is-first="i === 0" :is-last="i === state.content.projects.length - 1"
       @toggle="c.toggle(p.id)" @up="c.move(i, -1)" @down="c.move(i, 1)" @duplicate="duplicateProject(i)" @remove="c.remove(i)">
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="glass-soft flex h-36 items-center justify-center overflow-hidden rounded-2xl sm:col-span-2">
           <img v-if="p.cover" :src="previewSrc(p.cover, siteUrl)" :alt="p.coverAlt || p.title" class="h-full w-full object-cover"
             @error="($event.target as HTMLImageElement).style.display = 'none'" />
-          <span v-else class="text-sm opacity-50">No cover image yet</span>
+          <span v-else class="flex flex-col items-center gap-1.5 text-sm opacity-50"><AppIcon name="image" :size="26" />No cover image yet</span>
         </div>
 
         <TextField v-model="p.title" label="Title" :error="issueFor(`projects[${i}].title`)" />

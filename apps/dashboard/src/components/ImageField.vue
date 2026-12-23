@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AppIcon from './AppIcon.vue'
 import { previewSrc } from '../lib/helpers'
 import { formatBytes, uploadImage } from '../lib/github'
 import { githubConfigured, goSection, siteUrl, state, toast } from '../lib/store'
@@ -59,13 +60,13 @@ async function doUpload() {
           @input="broken = false; emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <label class="cursor-pointer rounded-xl border border-current/20 px-3 py-1.5 font-medium hover:bg-white/20">
-            Choose file…
+            <span class="inline-flex items-center gap-1.5"><AppIcon name="image" :size="15" />Choose file…</span>
             <input type="file" accept="image/*" class="sr-only" @change="onFile" />
           </label>
           <template v-if="pending">
             <span class="text-xs opacity-70">{{ pending.name }} · {{ formatBytes(pending.size) }}</span>
             <button type="button" class="btn-accent rounded-xl px-3 py-1.5 font-medium" :disabled="uploading" @click="doUpload">
-              {{ uploading ? 'Uploading…' : 'Upload to GitHub' }}
+              <span class="inline-flex items-center gap-1.5"><AppIcon name="upload" :size="15" />{{ uploading ? 'Uploading…' : 'Upload to GitHub' }}</span>
             </button>
             <button type="button" class="rounded-xl border border-current/20 px-3 py-1.5" @click="clearPending">Cancel</button>
           </template>

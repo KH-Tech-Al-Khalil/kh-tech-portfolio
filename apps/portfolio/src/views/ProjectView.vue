@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
 import { useRoute } from 'vue-router'
 import { byOrder } from '@kh-tech/shared'
 import { assetUrl, categoryLabel, content, platformLabel } from '../lib/content'
@@ -41,18 +42,18 @@ const lists = computed(() => project.value ? [
   </div>
 
   <article v-else class="mx-auto max-w-6xl px-5 pt-12">
-    <RouterLink to="/work" class="font-bold no-underline gradient-text">← All work</RouterLink>
+    <RouterLink to="/work" class="inline-flex items-center gap-1.5 font-bold no-underline gradient-text"><AppIcon name="arrow-left" :size="16" />All work</RouterLink>
     <header class="mt-6 max-w-3xl">
       <p class="flex flex-wrap gap-2">
         <span class="chip">{{ categoryLabel[project.category] }}</span>
         <span class="chip">{{ platformLabel[project.platform] }}</span>
-        <span v-if="project.featured" class="chip">★ Featured</span>
+        <span v-if="project.featured" class="chip"><AppIcon name="star" :size="12" filled />Featured</span>
       </p>
       <h1 class="mt-4 text-4xl font-black tracking-tight sm:text-5xl">{{ project.title }}</h1>
       <p class="muted mt-4 text-xl leading-relaxed">{{ project.summary }}</p>
       <div v-if="project.liveUrl || project.repoUrl" class="mt-6 flex flex-wrap gap-3">
-        <a v-if="project.liveUrl" :href="project.liveUrl" target="_blank" rel="noopener noreferrer" class="btn-primary">Visit live site ↗</a>
-        <a v-if="project.repoUrl" :href="project.repoUrl" target="_blank" rel="noopener noreferrer" class="btn-ghost">View repository ↗</a>
+        <a v-if="project.liveUrl" :href="project.liveUrl" target="_blank" rel="noopener noreferrer" class="btn-primary">Visit live site<AppIcon name="external-link" :size="16" /></a>
+        <a v-if="project.repoUrl" :href="project.repoUrl" target="_blank" rel="noopener noreferrer" class="btn-ghost">View repository<AppIcon name="external-link" :size="16" /></a>
       </div>
     </header>
 
@@ -93,7 +94,7 @@ const lists = computed(() => project.value ? [
 
     <section v-if="project.gallery.length" class="mt-16" aria-labelledby="gallery-title">
       <h2 id="gallery-title" class="text-3xl font-black tracking-tight">Gallery</h2>
-      <p class="muted mt-2">Select any image to view it larger. Use ← → arrow keys inside the viewer.</p>
+      <p class="muted mt-2">Select any image to view it larger. Use the arrow keys inside the viewer.</p>
       <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <figure v-for="(img, i) in project.gallery" :key="img.id" class="glass-card glass-hover overflow-hidden">
           <button type="button" class="block w-full cursor-pointer" @click="openLightbox(i)"
@@ -107,11 +108,11 @@ const lists = computed(() => project.value ? [
 
     <nav v-if="prevProject && nextProject" class="mt-16 grid gap-5 sm:grid-cols-2" aria-label="More projects">
       <RouterLink :to="`/work/${prevProject.slug}`" class="glass-card glass-hover block p-7 no-underline">
-        <span class="muted text-sm font-bold uppercase tracking-wider">← Previous project</span>
+        <span class="muted flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider"><AppIcon name="arrow-left" :size="14" />Previous project</span>
         <span class="mt-2 block text-xl font-extrabold">{{ prevProject.title }}</span>
       </RouterLink>
       <RouterLink :to="`/work/${nextProject.slug}`" class="glass-card glass-hover block p-7 text-right no-underline">
-        <span class="muted text-sm font-bold uppercase tracking-wider">Next project →</span>
+        <span class="muted flex items-center justify-end gap-1.5 text-sm font-bold uppercase tracking-wider">Next project<AppIcon name="arrow-right" :size="14" /></span>
         <span class="mt-2 block text-xl font-extrabold">{{ nextProject.title }}</span>
       </RouterLink>
     </nav>

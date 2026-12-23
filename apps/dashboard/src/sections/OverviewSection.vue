@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
 import SectionCard from '../components/SectionCard.vue'
 import { sectionForPath, type SectionId } from '../lib/helpers'
 import { copyJson, discardDraft, errors, exportJson, goSection, health, importJsonFile, isDirty, resetToSeed, siteUrl, state, warnings } from '../lib/store'
@@ -58,15 +59,15 @@ function onImport(e: Event) {
           </button>
         </div>
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" class="btn-accent rounded-xl px-4 py-2 text-sm font-medium" @click="goSection('publish')">Publish to GitHub</button>
-          <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20">View live site ↗</a>
-          <button v-else type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="goSection('publish')">Set up your GitHub repo →</button>
-          <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="exportJson">Export content.json</button>
+          <button type="button" class="btn-accent rounded-xl px-4 py-2 text-sm font-medium" @click="goSection('publish')"><span class="inline-flex items-center gap-1.5"><AppIcon name="rocket" :size="16" />Publish to GitHub</span></button>
+          <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20"><AppIcon name="eye" :size="16" />View live site</a>
+          <button v-else type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="goSection('publish')"><span class="inline-flex items-center gap-1.5">Set up your GitHub repo<AppIcon name="arrow-right" :size="16" /></span></button>
+          <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="exportJson"><span class="inline-flex items-center gap-1.5"><AppIcon name="download" :size="16" />Export content.json</span></button>
           <label class="cursor-pointer rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20">
-            Import JSON…
+<span class="inline-flex items-center gap-1.5"><AppIcon name="upload" :size="16" />Import JSON…</span>
             <input type="file" accept="application/json,.json" class="sr-only" @change="onImport" />
           </label>
-          <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="copyJson">Copy JSON</button>
+          <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="copyJson"><span class="inline-flex items-center gap-1.5"><AppIcon name="copy" :size="15" />Copy JSON</span></button>
         </div>
       </SectionCard>
     </div>
@@ -82,7 +83,7 @@ function onImport(e: Event) {
         </li>
       </ul>
     </SectionCard>
-    <SectionCard v-else title="All clear ✓" subtitle="No validation issues. Your content is ready to publish." />
+    <SectionCard v-else title="All clear" icon="check" subtitle="No validation issues. Your content is ready to publish." />
 
     <SectionCard title="Draft management" subtitle="Edits autosave on this device. Nothing goes live until you publish.">
       <p class="text-sm opacity-70">
@@ -91,7 +92,7 @@ function onImport(e: Event) {
       </p>
       <div class="mt-3 flex flex-wrap gap-2">
         <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="resetToSeed">Reset to seed</button>
-        <button type="button" class="rounded-xl border border-red-400/50 px-4 py-2 text-sm font-medium text-red-500 hover:bg-red-500/10" @click="discardDraft">Discard draft</button>
+        <button type="button" class="rounded-xl border border-red-400/50 px-4 py-2 text-sm font-medium text-red-500 hover:bg-red-500/10" @click="discardDraft"><span class="inline-flex items-center gap-1.5"><AppIcon name="trash-2" :size="15" />Discard draft</span></button>
       </div>
     </SectionCard>
   </div>

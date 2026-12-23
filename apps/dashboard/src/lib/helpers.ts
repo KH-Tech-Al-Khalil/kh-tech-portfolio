@@ -5,17 +5,17 @@ export type SectionId =
   | 'team' | 'projects' | 'testimonials' | 'publish' | 'help'
 
 export const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
-  { id: 'overview', label: 'Overview', icon: '◈' },
-  { id: 'site', label: 'Site & Hero', icon: '⌂' },
-  { id: 'seo', label: 'SEO', icon: '◎' },
-  { id: 'theme', label: 'Theme', icon: '◐' },
-  { id: 'services', label: 'Services', icon: '✦' },
-  { id: 'process', label: 'Process', icon: '↗' },
-  { id: 'team', label: 'Team', icon: '◉' },
-  { id: 'projects', label: 'Projects', icon: '▦' },
-  { id: 'testimonials', label: 'Testimonials', icon: '❝' },
-  { id: 'publish', label: 'Publish / GitHub', icon: '⬆' },
-  { id: 'help', label: 'Settings / Help', icon: '?' },
+  { id: 'overview', label: 'Overview', icon: 'layout-dashboard' },
+  { id: 'site', label: 'Site & Hero', icon: 'home' },
+  { id: 'seo', label: 'SEO', icon: 'search-check' },
+  { id: 'theme', label: 'Theme', icon: 'palette' },
+  { id: 'services', label: 'Services', icon: 'sparkles' },
+  { id: 'process', label: 'Process', icon: 'list-checks' },
+  { id: 'team', label: 'Team', icon: 'users' },
+  { id: 'projects', label: 'Projects', icon: 'layout-grid' },
+  { id: 'testimonials', label: 'Testimonials', icon: 'message-square-quote' },
+  { id: 'publish', label: 'Publish / GitHub', icon: 'rocket' },
+  { id: 'help', label: 'Settings / Help', icon: 'sliders-horizontal' },
 ]
 
 export function sectionForPath(path: string): SectionId {

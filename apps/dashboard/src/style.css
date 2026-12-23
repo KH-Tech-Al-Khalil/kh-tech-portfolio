@@ -90,6 +90,7 @@ select.field option { color: #0f172a; }
 
 input[type="range"] { accent-color: hsl(var(--accent-hue) 85% 58%); }
 
+@layer components {
 .chip {
   display: inline-flex; align-items: center; gap: 0.35rem;
   border-radius: 999px; padding: 0.22rem 0.65rem; font-size: 0.8rem;
@@ -106,6 +107,7 @@ input[type="range"] { accent-color: hsl(var(--accent-hue) 85% 58%); }
 .icon-btn:hover:not(:disabled) { background: hsl(var(--accent-hue) 85% 60% / 0.18); }
 .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .icon-btn.danger:hover:not(:disabled) { background: rgb(239 68 68 / 0.18); color: #ef4444; }
+}
 
 :focus-visible { outline: 2px solid hsl(var(--accent-hue) 85% 60%); outline-offset: 2px; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }

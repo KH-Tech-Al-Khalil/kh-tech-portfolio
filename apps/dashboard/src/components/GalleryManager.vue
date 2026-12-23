@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import AppIcon from './AppIcon.vue'
 import { emptyGalleryImage, type GalleryImage } from '@kh-tech/shared'
 import { previewSrc } from '../lib/helpers'
 import { formatBytes, uploadImage } from '../lib/github'
@@ -71,10 +72,10 @@ async function onFiles(e: Event) {
           <input v-model="img.caption" class="field !py-1.5 text-[13px]" placeholder="Caption (optional)" :aria-label="`Gallery image ${i + 1} caption`" />
         </div>
         <div class="mt-2 flex items-center gap-1.5">
-          <button type="button" class="icon-btn" :disabled="i === 0" aria-label="Move earlier" @click="move(i, -1)">←</button>
-          <button type="button" class="icon-btn" :disabled="i === modelValue.length - 1" aria-label="Move later" @click="move(i, 1)">→</button>
-          <button type="button" class="flex-1 rounded-xl border border-current/20 px-2 py-1.5 text-xs font-medium hover:bg-white/20" @click="emit('set-cover', img)">Set as cover</button>
-          <button type="button" class="icon-btn danger" aria-label="Remove image" @click="remove(i)">✕</button>
+          <button type="button" class="icon-btn" :disabled="i === 0" aria-label="Move earlier" @click="move(i, -1)"><AppIcon name="chevron-left" :size="16" /></button>
+          <button type="button" class="icon-btn" :disabled="i === modelValue.length - 1" aria-label="Move later" @click="move(i, 1)"><AppIcon name="chevron-right" :size="16" /></button>
+          <button type="button" class="flex-1 rounded-xl border border-current/20 px-2 py-1.5 text-xs font-medium hover:bg-white/20" @click="emit('set-cover', img)"><span class="inline-flex items-center gap-1"><AppIcon name="image" :size="13" />Set as cover</span></button>
+          <button type="button" class="icon-btn danger" aria-label="Remove image" @click="remove(i)"><AppIcon name="x" :size="15" /></button>
         </div>
       </div>
     </div>
@@ -83,9 +84,9 @@ async function onFiles(e: Event) {
     <div class="mt-3 flex flex-wrap gap-2">
       <input v-model="newUrl" class="field min-w-52 flex-1" placeholder="Add by path or URL: /images/projects/… or https://…"
         aria-label="New gallery image path or URL" @keydown.enter.prevent="addByUrl" />
-      <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="addByUrl">Add image</button>
+      <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="addByUrl"><span class="inline-flex items-center gap-1.5"><AppIcon name="plus" :size="15" />Add image</span></button>
       <label class="btn-accent cursor-pointer rounded-xl px-4 py-2 text-sm font-medium" :class="uploading ? 'pointer-events-none opacity-60' : ''">
-        {{ uploading ? 'Uploading…' : 'Upload image file(s)' }}
+        <span class="inline-flex items-center gap-1.5"><AppIcon name="upload" :size="16" />{{ uploading ? 'Uploading…' : 'Upload image file(s)' }}</span>
         <input type="file" accept="image/*" multiple class="sr-only" @change="onFiles" />
       </label>
     </div>

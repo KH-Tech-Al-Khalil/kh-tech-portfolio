@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
+import AppIcon from './components/AppIcon.vue'
 import ConfirmModal from './components/ConfirmModal.vue'
 import PwaBanner from './components/PwaBanner.vue'
 import OverviewSection from './sections/OverviewSection.vue'
@@ -91,7 +92,7 @@ async function quickPublish() {
           <p class="font-bold leading-tight">{{ state.content.site.brandName }}-<span class="gradient-text">{{ state.content.site.brandSuffix }}</span></p>
           <p class="text-xs opacity-60">Content dashboard</p>
         </div>
-        <button type="button" class="icon-btn ml-auto lg:hidden" aria-label="Close menu" @click="state.sidebarOpen = false">✕</button>
+        <button type="button" class="icon-btn ml-auto lg:hidden" aria-label="Close menu" @click="state.sidebarOpen = false"><AppIcon name="x" :size="17" /></button>
       </div>
       <nav class="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
         <button v-for="s in SECTIONS" :key="s.id" type="button"
@@ -99,20 +100,20 @@ async function quickPublish() {
           :class="state.section === s.id ? 'btn-accent' : 'hover:bg-white/30 dark:hover:bg-white/10'"
           :aria-current="state.section === s.id ? 'page' : undefined"
           @click="goSection(s.id)">
-          <span class="w-5 text-center" aria-hidden="true">{{ s.icon }}</span>{{ s.label }}
+          <AppIcon :name="s.icon" :size="18" />{{ s.label }}
           <span v-if="s.id === 'publish' && errors.length" class="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">{{ errors.length }}</span>
         </button>
       </nav>
       <div class="p-4 text-xs opacity-60">
         <p>{{ savedLabel }}</p>
-        <p v-if="isDirty" class="mt-0.5 text-amber-600 dark:text-amber-400">● Unpublished changes</p>
+        <p v-if="isDirty" class="mt-0.5 flex items-center gap-1.5 text-amber-600 dark:text-amber-400"><span class="inline-block h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />Unpublished changes</p>
       </div>
     </aside>
 
     <!-- Main column -->
     <div class="lg:pl-64">
       <header class="glass sticky top-0 z-20 flex items-center gap-2 px-4 py-3 sm:px-6">
-        <button type="button" class="icon-btn lg:hidden" aria-label="Open menu" @click="state.sidebarOpen = true">☰</button>
+        <button type="button" class="icon-btn lg:hidden" aria-label="Open menu" @click="state.sidebarOpen = true"><AppIcon name="menu" :size="18" /></button>
         <h1 class="min-w-0 flex-1 truncate text-base font-semibold sm:text-lg">
           {{ sectionLabel }}
           <span class="ml-2 hidden items-center gap-1.5 text-xs font-normal opacity-60 sm:inline-flex">
@@ -121,13 +122,13 @@ async function quickPublish() {
           </span>
         </h1>
         <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener"
-          class="hidden rounded-xl border border-current/20 px-3 py-2 text-sm font-medium hover:bg-white/20 md:block">Preview site ↗</a>
+          class="hidden items-center gap-1.5 rounded-xl border border-current/20 px-3 py-2 text-sm font-medium hover:bg-white/20 md:inline-flex"><AppIcon name="eye" :size="16" />Preview site</a>
         <button type="button" class="icon-btn !h-10 !w-10" :aria-label="dashTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-          :title="dashTheme === 'dark' ? 'Light theme' : 'Dark theme'" @click="toggleDashTheme">{{ dashTheme === 'dark' ? '☀' : '☾' }}</button>
+          :title="dashTheme === 'dark' ? 'Light theme' : 'Dark theme'" @click="toggleDashTheme"><AppIcon :name="dashTheme === 'dark' ? 'sun' : 'moon'" :size="18" /></button>
         <button type="button" class="rounded-xl border border-current/20 px-3 py-2 text-sm font-medium hover:bg-white/20"
-          :disabled="!!state.busy" @click="quickLoad">⬇ <span class="hidden sm:inline">Load</span></button>
+          :disabled="!!state.busy" @click="quickLoad"><span class="inline-flex items-center gap-1.5"><AppIcon name="download" :size="16" /><span class="hidden sm:inline">Load</span></span></button>
         <button type="button" class="btn-accent rounded-xl px-4 py-2 text-sm font-medium"
-          :disabled="!!state.busy" @click="quickPublish">⬆ Publish</button>
+          :disabled="!!state.busy" @click="quickPublish"><span class="inline-flex items-center gap-1.5"><AppIcon name="rocket" :size="16" />Publish</span></button>
       </header>
 
       <main class="mx-auto w-full max-w-5xl p-4 sm:p-6">
@@ -154,7 +155,7 @@ async function quickPublish() {
     <div class="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(92vw,380px)] flex-col gap-2" aria-live="polite">
       <div v-for="t in toasts" :key="t.id" class="glass pointer-events-auto rounded-2xl p-3.5 text-sm shadow-lg"
         :class="t.kind === 'error' ? 'border !border-red-400/60' : t.kind === 'success' ? 'border !border-emerald-400/60' : ''">
-        <span class="mr-1.5" aria-hidden="true">{{ t.kind === 'error' ? '⚠' : t.kind === 'success' ? '✓' : 'ℹ' }}</span>{{ t.text }}
+        <span class="flex items-start gap-2"><AppIcon :name="t.kind === 'error' ? 'triangle-alert' : t.kind === 'success' ? 'check' : 'info'" :size="17" class="mt-0.5" :class="t.kind === 'error' ? 'text-red-500' : t.kind === 'success' ? 'text-emerald-500' : 'opacity-60'" /><span>{{ t.text }}</span></span>
       </div>
     </div>
 
