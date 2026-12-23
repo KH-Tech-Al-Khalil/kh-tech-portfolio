@@ -2,8 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
+    <meta name="description" content="Manage all KH-TECH portfolio content — brand, team, projects, galleries, colors and publishing." />
+    <!-- PWA: installable dashboard. %BASE_URL% keeps paths correct under
+         /kh-tech-portfolio/dashboard/, any other base, and file:// (./). -->
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <meta name="theme-color" content="#070812" />
+    <link rel="icon" type="image/png" href="%BASE_URL%icons/icon-1024.png" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="KH-TECH" />
     <title>KH-TECH Dashboard — Content Manager</title>
     <script>
       try{var t=localStorage.getItem('kh-tech-dashboard-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}

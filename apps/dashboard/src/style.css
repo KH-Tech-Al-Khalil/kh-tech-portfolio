@@ -110,3 +110,9 @@ input[type="range"] { accent-color: hsl(var(--accent-hue) 85% 58%); }
 :focus-visible { outline: 2px solid hsl(var(--accent-hue) 85% 60%); outline-offset: 2px; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: hsl(var(--accent-hue) 40% 55% / 0.4); border-radius: 8px; }
+
+/* Installed PWA (standalone): keep UI clear of notches / home indicator. */
+@media (display-mode: standalone) {
+  header.glass { padding-top: calc(0.75rem + env(safe-area-inset-top)); }
+  main { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+}

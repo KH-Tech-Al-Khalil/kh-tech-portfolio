@@ -119,6 +119,16 @@ Settings persist on the device (browser `localStorage` / phone
 `AsyncStorage`); the token persists only in browser `localStorage` / phone
 secure store.
 
+### Install the dashboard as a phone app (PWA)
+
+The web dashboard is also an installable PWA — the easiest manager on
+Android: open https://khalilsarme.github.io/kh-tech-portfolio/dashboard/
+in Chrome and tap **Install app** (in-app banner, or Chrome menu ⋮ →
+**Install app** / **Add to Home screen**). On iOS Safari use Share →
+**Add to Home Screen**. It runs full-screen, opens offline (drafts keep
+autosaving; publishing needs a connection), offers Projects/Publish
+long-press shortcuts, and prompts in-app when a new version is ready.
+
 ## GitHub token (for dashboard + mobile + desktop publishing)
 
 Both managers need a **fine-grained personal access token** to commit
@@ -170,20 +180,14 @@ open it on your phone, and allow installation from your browser/files app
 when Android asks. First run: **Publish** tab → owner/repo are preset →
 paste your fine-grained PAT → **Test connection** → **Load from GitHub**.
 
-The APK is built in the cloud on **EAS Build (expo.dev)** with the `preview`
-profile by `.github/workflows/build-android.yml` on every push touching
-`apps/mobile/**` or `packages/shared/**`, and can be run manually from the
-Actions tab. It uses Expo SDK 58 (React Native 0.88, React 19.3).
-
-One secret is needed in the GitHub repo: **Settings → Secrets and variables →
-Actions → New repository secret → `EXPO_TOKEN`**. Create the token at
-https://expo.dev/settings/access-tokens (free Expo account). On the first
-run, if `apps/mobile/app.json` has no `extra.eas.projectId`, the workflow runs
-`eas init` to link the EAS project and commits the projectId back to `app.json`
-(`[skip ci]`); later runs reuse the same projectId. EAS also generates and
-stores the Android signing keystore, so future builds can update the app in
-place. See [`apps/mobile/README.md`](apps/mobile/README.md) for Expo Go / EAS
-options.
+The APK is built by `.github/workflows/build-android.yml` (Expo prebuild +
+Gradle `assembleRelease`) on every push touching `apps/mobile/**` or
+`packages/shared/**`, and can be run manually from the Actions tab. It is
+signed with the default debug signing config, so it installs directly
+(sideloading); for Play Store distribution or seamless in-place updates
+across signing-key changes, add a private release keystore via GitHub
+secrets and point the release buildType at it. See
+[`apps/mobile/README.md`](apps/mobile/README.md) for Expo Go / EAS options.
 
 ## Ubuntu desktop app (AppImage + .deb)
 

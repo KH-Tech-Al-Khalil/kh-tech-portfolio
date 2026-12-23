@@ -194,5 +194,10 @@ export function toggleDashTheme(): void {
 export function goSection(id: SectionId): void {
   state.section = id
   state.sidebarOpen = false
+  // Hash reflects the section so PWA shortcuts / deep links (#/projects,
+  // #/publish) and reloads land in the right place.
+  if (window.location.hash !== `#/${id}`) {
+    history.replaceState(null, '', `#/${id}`)
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
