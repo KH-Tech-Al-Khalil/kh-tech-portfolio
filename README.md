@@ -2,15 +2,15 @@
 
 Full-featured portfolio for **KH-TECH** — a UI/UX design + front-end development
 duo (Khalil F Sarme, front-end, Hama · Esmaeel M Khalil, UI/UX, Homs) — with a
-web **dashboard**, an installable **Android app (APK)**, and an **Ubuntu
-desktop app** that manage 100% of the site content.
+web **dashboard** (also an installable **PWA** — the mobile manager) and an
+**Ubuntu desktop app** that manage 100% of the site content.
 
 Live deployment (this repository, `khalilSarme/kh-tech-portfolio`):
 
 - Live site: https://khalilsarme.github.io/kh-tech-portfolio/
 - Dashboard: https://khalilsarme.github.io/kh-tech-portfolio/dashboard/
-- Android APK + Ubuntu AppImage/.deb: see **Releases** on GitHub
-  (`android-v*` and `desktop-v*` tags).
+- Ubuntu AppImage/.deb: see **Releases** on GitHub (`desktop-v*` tags).
+- Phone: install the dashboard PWA from the dashboard URL (below).
 
 The managers ship preset to publish to `khalilSarme/kh-tech-portfolio`
 (owner/repo/branch editable in each app's Publish settings for forks or
@@ -36,19 +36,17 @@ kh-tech-portfolio/
 ├── apps/
 │   ├── portfolio/         # Vue 3 + Vite + TS + Tailwind v4 (public site)
 │   │   └── src/data/content.json   # ← THE content file both managers edit
-│   ├── dashboard/         # Vue 3 + Vite + TS + Tailwind v4 (web manager)
-│   ├── mobile/            # Expo + React Native + TS (Android APK manager)
+│   ├── dashboard/         # Vue 3 + Vite + TS + Tailwind v4 (web/PWA manager)
 │   └── desktop/           # Electron shell wrapping the dashboard (Ubuntu)
 └── .github/workflows/
     ├── deploy-pages.yml   # builds portfolio at / and dashboard at /dashboard/
-    ├── build-android.yml  # builds the APK, attaches it to a GitHub Release
     └── build-desktop.yml  # builds AppImage + .deb, attaches to a Release
 ```
 
 **How content publishing works (no server, no database):**
 
 1. All content lives in one typed file: `apps/portfolio/src/data/content.json`.
-2. The dashboard and the mobile app load that file from GitHub, let you edit
+2. The dashboard loads that file from GitHub, lets you edit
    everything (site/hero, SEO, theme, services, process, team, projects with
    image galleries, testimonials), and **publish by committing the updated
    `content.json`** back to this repo via the GitHub Contents API.
@@ -56,8 +54,8 @@ kh-tech-portfolio/
    portfolio + dashboard and redeploys. Live in ~1–2 minutes.
 4. Uploaded images are committed to `apps/portfolio/public/images/...` the
    same way and referenced as `/images/...`.
-5. Both managers autosave **offline drafts** (browser `localStorage` /
-   phone `AsyncStorage`), so you never lose work before publishing.
+5. The dashboard autosaves **offline drafts** (browser `localStorage`),
+   so you never lose work before publishing.
 6. The publish target (owner / repo / branch / paths) ships preset to
    `khalilSarme/kh-tech-portfolio` and stays **editable in each manager's
    settings**, stored only on your device.
@@ -99,12 +97,12 @@ private repo requires a paid plan).
    portfolio at that base and the dashboard at `<base>dashboard/`, assembles
    one Pages artifact (with a `404.html` SPA fallback for deep links), and
    deploys. Every later push to `main` — including content publishes from the
-   dashboard/mobile app — redeploys automatically. Renaming the repo later
+   dashboard — redeploys automatically. Renaming the repo later
    just works; update the owner/repo fields in the managers to match.
 
 Keep `apps/*/package-lock.json` committed — CI uses `npm ci`.
 
-## First-run setup: dashboard, mobile & desktop
+## First-run setup: dashboard & desktop
 
 All managers ship preset to owner `khalilSarme`, repository
 `kh-tech-portfolio`, branch `main`. On first run you only add your token:
@@ -112,12 +110,12 @@ All managers ship preset to owner `khalilSarme`, repository
 1. **Dashboard** (https://khalilsarme.github.io/kh-tech-portfolio/dashboard/)
    → **Publish / GitHub**: paste your token (below), **Test connection**,
    then **Load from GitHub**.
-2. **Android app / Ubuntu desktop app** → **Publish**: same — paste the
-   token, test, load. (Owner/repository fields remain editable.)
+2. **Ubuntu desktop app** → **Publish**: same — paste the token, test,
+   load. (Owner/repository fields remain editable.)
+3. **Phone**: install the dashboard PWA (next section) and do step 1 in it.
 
-Settings persist on the device (browser `localStorage` / phone
-`AsyncStorage`); the token persists only in browser `localStorage` / phone
-secure store.
+Settings and the token persist only on the device (browser / desktop
+`localStorage`).
 
 ### Install the dashboard as a phone app (PWA)
 
@@ -129,9 +127,9 @@ in Chrome and tap **Install app** (in-app banner, or Chrome menu ⋮ →
 autosaving; publishing needs a connection), offers Projects/Publish
 long-press shortcuts, and prompts in-app when a new version is ready.
 
-## GitHub token (for dashboard + mobile + desktop publishing)
+## GitHub token (for dashboard + desktop publishing)
 
-Both managers need a **fine-grained personal access token** to commit
+The managers need a **fine-grained personal access token** to commit
 content. Create it once:
 
 1. GitHub → your avatar → **Settings → Developer settings → Personal access
@@ -141,10 +139,10 @@ content. Create it once:
 3. **Permissions → Repository permissions → Contents: Read and write.**
    (Nothing else is needed.)
 4. Generate, copy the token, and paste it into the dashboard's
-   *Publish / GitHub* section (or the mobile app's Publish tab).
+   *Publish / GitHub* section.
 
-Security: the token is stored **only** on your device (browser
-`localStorage` / phone secure store) and is sent **only** to
+Security: the token is stored **only** on your device (browser /
+desktop `localStorage`) and is sent **only** to
 `api.github.com`. It is never committed to the repo. Anyone with the token
 could edit that one repo's contents — treat it like a password, and revoke
 it in GitHub settings if a device is lost.
@@ -160,34 +158,31 @@ cd apps/portfolio && npm install && npm run dev
 # Dashboard (http://localhost:5173 — run on another port if both are up)
 cd apps/dashboard && npm install && npm run dev
 
-# Mobile manager (Expo)
-cd apps/mobile && npm install && npx expo start
 
 # Shared package tests
 cd packages/shared && npm install && npm test
 ```
 
-From the repo root: `npm run dev:portfolio`, `npm run dev:dashboard`,
-`npm run dev:mobile`, and `npm run verify` (shared tests + both web builds +
-mobile typecheck). Locally both web apps serve at `/`; the deploy workflow
+From the repo root: `npm run dev:portfolio`, `npm run dev:dashboard`, and
+`npm run verify` (shared tests + both web builds). Locally both web apps serve at `/`; the deploy workflow
 sets `VITE_BASE` from the repository name.
 
-## Android app (installable APK)
+## Archived: Expo mobile app
 
-Download `KH-TECH-Dashboard-v1.0.0.apk` from the latest `android-v*`
-[GitHub Release](https://github.com/khalilSarme/kh-tech-portfolio/releases),
-open it on your phone, and allow installation from your browser/files app
-when Android asks. First run: **Publish** tab → owner/repo are preset →
-paste your fine-grained PAT → **Test connection** → **Load from GitHub**.
+The former Expo/React Native manager (`apps/mobile/`) and its Android APK
+build workflow were removed from `main` on 2026-12-24 — the dashboard PWA
+(above) is lighter, has more features, and updates instantly, so it is the
+mobile manager now. Nothing was deleted: the full source is preserved on
+the **`archive/mobile-app`** branch (snapshot of `main` before removal).
+To restore it for future development:
 
-The APK is built by `.github/workflows/build-android.yml` (Expo prebuild +
-Gradle `assembleRelease`) on every push touching `apps/mobile/**` or
-`packages/shared/**`, and can be run manually from the Actions tab. It is
-signed with the default debug signing config, so it installs directly
-(sideloading); for Play Store distribution or seamless in-place updates
-across signing-key changes, add a private release keystore via GitHub
-secrets and point the release buildType at it. See
-[`apps/mobile/README.md`](apps/mobile/README.md) for Expo Go / EAS options.
+```bash
+git checkout archive/mobile-app -- apps/mobile .github/workflows/build-android.yml
+cd apps/mobile && npm ci && npx expo start
+```
+
+(The PWA icons that used to be copied from `apps/mobile/assets/` now live
+in `apps/dashboard/assets/`.)
 
 ## Ubuntu desktop app (AppImage + .deb)
 
@@ -236,4 +231,4 @@ socials), `projects` (slug, client, year, category, platform, cover,
 **gallery of images with alt/caption**, live/repo URLs, tags, stack,
 deliverables, challenge/approach/outcome, metrics, featured, order) and
 `testimonials`. Validation rules live in `packages/shared/src/validate.ts`
-and are enforced identically in the dashboard and the mobile app.
+and are enforced in the dashboard.

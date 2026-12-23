@@ -17,7 +17,7 @@ npm run gen:artwork  # regenerate SVG artwork in public/images/ from content.jso
 
 All copy/images come from `src/data/content.json`, normalized through
 `normalizeContent()` from `@kh-tech/shared` (`../../packages/shared`).
-The dashboard and mobile managers commit new versions of that file;
+The dashboard manager commits new versions of that file;
 never edit it by hand here. Image paths like `/images/projects/x.svg`
 are resolved against Vite's `BASE_URL`, so they work under any
 repository name (`/<repo>/`) or at the root of a user-site repo.

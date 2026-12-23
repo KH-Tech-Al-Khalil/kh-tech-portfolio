@@ -60,7 +60,8 @@ recommended way to manage the portfolio from a phone:
 Implementation notes: `public/manifest.webmanifest` uses relative
 `start_url`/`scope` so it works under any base path; `pwa-plugin.ts`
 generates `sw.js` (precache list + version from the build) and copies
-the existing `apps/mobile/assets` icons into `dist/icons/` — no extra
-binaries in the repo. The service worker registers only on http(s)
+the icons in `apps/dashboard/assets/` into `dist/icons/` (relocated
+there when the Expo mobile app was archived to the
+`archive/mobile-app` branch — the PWA is the mobile manager now). The service worker registers only on http(s)
 production builds, so the Electron desktop build (`file://`) is
 unaffected. Section deep links use hashes (`#/projects`, `#/publish`).

@@ -7,7 +7,7 @@ import { CONTENT_VERSION, type PortfolioContent, type Project } from './types'
  * front-end, Hama; Esmaeel M Khalil — UI/UX, Homs). Projects and
  * testimonials below are clearly-marked SAMPLE entries with generated
  * artwork so galleries/filters demo properly — replace them with real
- * work from the dashboard or mobile app, then publish.
+ * work from the dashboard, then publish.
  *
  * NOTE: site.email is a placeholder (hello@example.com). Replace it in
  * the dashboard before launch.

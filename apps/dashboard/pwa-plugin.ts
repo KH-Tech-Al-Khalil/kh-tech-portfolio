@@ -6,9 +6,10 @@ import type { Plugin } from 'vite'
 /*
  * Minimal hand-rolled PWA support for the dashboard (no dependency):
  *
- *  - Copies the already-committed mobile app icons
- *    (apps/mobile/assets/*.png, 1024×1024) into dist/icons/ at build
- *    time, so the repo gains no new binary files. A 1024px icon covers
+ *  - Copies the dashboard's own icons (apps/dashboard/assets/*.png,
+ *    1024×1024 — relocated there when the Expo mobile app was archived
+ *    to the archive/mobile-app branch) into dist/icons/ at build time.
+ *    A 1024px icon covers
  *    Chrome's installability thresholds (≥144px required, 512px
  *    recommended) and is downscaled by the browser as needed.
  *  - Generates dist/sw.js with a precache list built from the actual
@@ -23,9 +24,9 @@ import type { Plugin } from 'vite'
  */
 
 const ICON_SOURCES: Record<string, string> = {
-  'icons/icon-1024.png': '../mobile/assets/icon.png',
-  'icons/maskable-1024.png': '../mobile/assets/adaptive-icon.png',
-  'icons/apple-touch-icon.png': '../mobile/assets/icon.png',
+  'icons/icon-1024.png': './assets/icon.png',
+  'icons/maskable-1024.png': './assets/adaptive-icon.png',
+  'icons/apple-touch-icon.png': './assets/icon.png',
 }
 
 function iconPath(rel: string): string {
