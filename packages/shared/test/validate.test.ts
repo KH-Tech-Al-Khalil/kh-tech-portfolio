@@ -19,19 +19,31 @@ describe('seed content', () => {
     assert.deepEqual(errors, [])
   })
 
-  test('every project has a gallery with alt text', () => {
-    for (const project of seedContent.projects) {
-      assert.ok(project.gallery.length >= 3, project.slug)
-      for (const image of project.gallery) {
-        assert.ok(image.src.startsWith('/images/'), image.src)
-        assert.ok(image.alt.length > 0, image.src)
-      }
+  test('starts clean: no team, projects or testimonials', () => {
+    assert.deepEqual(seedContent.team, [])
+    assert.deepEqual(seedContent.projects, [])
+    assert.deepEqual(seedContent.testimonials, [])
+  })
+
+  test('keeps the real services and process defaults', () => {
+    assert.ok(seedContent.services.length > 0)
+    assert.ok(seedContent.process.length > 0)
+    for (const service of seedContent.services) {
+      assert.ok(service.title.length > 0)
+      assert.ok(service.icon.length > 0)
     }
   })
 
-  test('team has one design and one frontend member', () => {
-    const tracks = seedContent.team.map((m) => m.track).sort()
-    assert.deepEqual(tracks, ['design', 'frontend'])
+  test('empty team/projects are warnings, not publish-blocking errors', () => {
+    const issues = validateContent(seedContent)
+    assert.ok(
+      issues.some((i) => i.path === 'projects' && i.severity === 'warning'),
+    )
+    assert.ok(issues.some((i) => i.path === 'team' && i.severity === 'warning'))
+    assert.equal(
+      issues.filter((i) => i.severity === 'error').length,
+      0,
+    )
   })
 })
 
@@ -71,6 +83,13 @@ describe('normalizeContent', () => {
 describe('validateContent', () => {
   test('flags duplicate slugs and missing covers as errors', () => {
     const content = cloneContent(seedContent)
+    content.projects = [0, 1, 2].map((i) => ({
+      ...emptyProject(i),
+      title: `Project ${i}`,
+      slug: `project-${i}`,
+      cover: '/images/cover.svg',
+      coverAlt: 'Cover',
+    }))
     content.projects[1].slug = content.projects[0].slug
     content.projects[2].cover = ''
     const errors = validateContent(content).filter((i) => i.severity === 'error')
@@ -81,7 +100,9 @@ describe('validateContent', () => {
   test('flags bad email and relative liveUrl', () => {
     const content = cloneContent(seedContent)
     content.site.email = 'not-an-email'
-    content.projects[0].liveUrl = 'example.com/demo'
+    content.projects = [
+      { ...emptyProject(0), liveUrl: 'example.com/demo' },
+    ]
     const errors = validateContent(content).filter((i) => i.severity === 'error')
     assert.ok(errors.some((i) => i.path === 'site.email'))
     assert.ok(errors.some((i) => i.path === 'projects[0].liveUrl'))

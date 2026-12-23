@@ -29,6 +29,7 @@ function reset() { query.value = ''; category.value = 'all'; platform.value = 'a
 <template>
   <div class="mx-auto max-w-6xl px-5 pt-14">
     <SectionHeading eyebrow="Portfolio" title="Our work" lead="Search and filter case studies across UI/UX, front-end and full product builds." />
+    <template v-if="content.projects.length">
     <div class="glass-card p-5">
       <label class="block">
         <span class="mb-2 block text-sm font-bold">Search projects</span>
@@ -51,10 +52,20 @@ function reset() { query.value = ''; category.value = 'all'; platform.value = 'a
       <ProjectCard v-for="project in filtered" :key="project.id" :project="project" />
     </div>
     <div v-else class="glass-card mt-4 p-12 text-center">
-      <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl gradient-text" style="background: var(--glass)"><AppIcon name="search" :size="30" :stroke-width="1.8" /></div>
+      <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl" style="background: var(--glass); color: hsl(var(--accent-hue) 90% 72%)"><AppIcon name="search" :size="30" :stroke-width="1.8" /></div>
       <h2 class="mt-4 text-2xl font-extrabold">No projects match</h2>
       <p class="muted mx-auto mt-2 max-w-md">Try a different search term, or clear the filters to see everything.</p>
       <button type="button" class="btn-primary mt-6" @click="reset">Clear search &amp; filters</button>
+    </div>
+    </template>
+    <div v-else class="glass-card p-12 text-center">
+      <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl" style="background: var(--glass); color: hsl(var(--accent-hue) 90% 72%)"><AppIcon name="layout-grid" :size="30" :stroke-width="1.8" /></div>
+      <h2 class="mt-4 text-2xl font-extrabold">Case studies coming soon</h2>
+      <p class="muted mx-auto mt-2 max-w-md">We are preparing our project showcase. In the meantime, explore our services — or tell us about your product and let's build the next case study together.</p>
+      <div class="mt-6 flex flex-wrap justify-center gap-3">
+        <RouterLink to="/contact" class="btn-primary">Start a project<AppIcon name="arrow-right" :size="16" /></RouterLink>
+        <RouterLink to="/" class="btn-ghost">Explore our services</RouterLink>
+      </div>
     </div>
   </div>
 </template>

@@ -318,7 +318,7 @@ export function validateContent(content: PortfolioContent): ValidationIssue[] {
   })
 
   if (content.projects.length === 0) warn('projects', 'No projects yet.')
-  if (!content.projects.some((p) => p.featured))
+  else if (!content.projects.some((p) => p.featured))
     warn('projects', 'No featured projects — the home page will show the first ones.')
   if (content.team.length === 0) warn('team', 'No team members yet.')
 

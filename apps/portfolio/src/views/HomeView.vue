@@ -56,7 +56,7 @@ const starCount = (rating: number) => Math.max(0, Math.min(5, Math.round(rating)
     </div>
 
     <!-- Services -->
-    <section class="pt-24" aria-labelledby="services-title">
+    <section v-if="services.length" class="pt-24" aria-labelledby="services-title">
       <SectionHeading eyebrow="What we do" title="Design and code, one team" lead="No hand-off gap: the people who design your product are the people who build it." />
       <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <article v-for="service in services" :key="service.id" class="glass-card glass-hover p-7">
@@ -74,8 +74,8 @@ const starCount = (rating: number) => Math.max(0, Math.min(5, Math.round(rating)
       </div>
     </section>
 
-    <!-- Featured work -->
-    <section class="pt-24" aria-labelledby="featured-title">
+    <!-- Featured work (hidden until real projects are published) -->
+    <section v-if="featured.length" class="pt-24" aria-labelledby="featured-title">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <SectionHeading eyebrow="Selected work" title="Featured projects" />
         <RouterLink to="/work" class="btn-ghost mb-10">All projects<AppIcon name="arrow-right" :size="16" /></RouterLink>
@@ -86,7 +86,7 @@ const starCount = (rating: number) => Math.max(0, Math.min(5, Math.round(rating)
     </section>
 
     <!-- Process -->
-    <section class="pt-24" aria-labelledby="process-title">
+    <section v-if="process.length" class="pt-24" aria-labelledby="process-title">
       <SectionHeading eyebrow="How we work" title="From idea to shipped product" />
       <ol class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <li v-for="step in process" :key="step.id" class="glass-card glass-hover p-7">
@@ -98,8 +98,8 @@ const starCount = (rating: number) => Math.max(0, Math.min(5, Math.round(rating)
       </ol>
     </section>
 
-    <!-- Team preview -->
-    <section class="pt-24" aria-labelledby="team-title">
+    <!-- Team preview (hidden until team members are published) -->
+    <section v-if="team.length" class="pt-24" aria-labelledby="team-title">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <SectionHeading eyebrow="The studio" title="Meet KH-TECH" lead="A designer and a front-end developer — small on purpose, senior by default." />
         <RouterLink to="/team" class="btn-ghost mb-10">Full team<AppIcon name="arrow-right" :size="16" /></RouterLink>
