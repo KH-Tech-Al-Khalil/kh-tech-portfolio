@@ -1,0 +1,60 @@
+{
+    "background_color": "#070812",
+    "categories": [
+        "productivity",
+        "utilities"
+    ],
+    "description": "Manage all KH-TECH portfolio content \u2014 brand, team, projects, galleries, colors and publishing \u2014 from your phone.",
+    "dir": "ltr",
+    "display": "standalone",
+    "icons": [
+        {
+            "purpose": "any",
+            "sizes": "1024x1024",
+            "src": "icons/icon-1024.png",
+            "type": "image/png"
+        },
+        {
+            "purpose": "maskable",
+            "sizes": "1024x1024",
+            "src": "icons/maskable-1024.png",
+            "type": "image/png"
+        }
+    ],
+    "id": ".",
+    "lang": "en",
+    "name": "KH-TECH Dashboard",
+    "orientation": "any",
+    "scope": ".",
+    "short_name": "KH-TECH",
+    "shortcuts": [
+        {
+            "description": "Manage portfolio projects and galleries",
+            "icons": [
+                {
+                    "sizes": "1024x1024",
+                    "src": "icons/icon-1024.png",
+                    "type": "image/png"
+                }
+            ],
+            "name": "Projects",
+            "short_name": "Projects",
+            "url": "./#/projects"
+        },
+        {
+            "description": "Publish content to GitHub",
+            "icons": [
+                {
+                    "sizes": "1024x1024",
+                    "src": "icons/icon-1024.png",
+                    "type": "image/png"
+                }
+            ],
+            "name": "Publish",
+            "short_name": "Publish",
+            "url": "./#/publish"
+        }
+    ],
+    "start_url": ".",
+    "theme_color": "#070812"
+}

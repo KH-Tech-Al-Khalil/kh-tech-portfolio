@@ -37,3 +37,30 @@ from the repository name automatically).
   `/images/<subdir>/<name>`.
 - Validation (`validateContent` from `@kh-tech/shared`) runs live;
   errors block publishing, warnings don't.
+
+## Install as an app (PWA)
+
+The deployed dashboard is an installable Progressive Web App — the
+recommended way to manage the portfolio from a phone:
+
+- **Android (Chrome):** open the dashboard URL, then use the in-app
+  **Install app** banner, or Chrome menu (⋮) → **Install app** /
+  **Add to Home screen**. It installs as **KH-TECH** with its own icon,
+  full-screen, with long-press shortcuts to Projects and Publish.
+- **iOS (Safari):** Share → **Add to Home Screen**.
+- **Offline:** after the first visit the app shell is cached, so the
+  dashboard opens and drafts keep autosaving without a connection.
+  Loading/publishing to GitHub still needs internet (the app shows an
+  offline notice); `api.github.com` requests are never cached.
+- **Updates:** when a new dashboard version deploys, the app shows
+  "A new dashboard version is ready — Reload" instead of silently
+  swapping UI mid-edit. Drafts survive updates (they live in
+  `localStorage`, not in the cache).
+
+Implementation notes: `public/manifest.webmanifest` uses relative
+`start_url`/`scope` so it works under any base path; `pwa-plugin.ts`
+generates `sw.js` (precache list + version from the build) and copies
+the existing `apps/mobile/assets` icons into `dist/icons/` — no extra
+binaries in the repo. The service worker registers only on http(s)
+production builds, so the Electron desktop build (`file://`) is
+unaffected. Section deep links use hashes (`#/projects`, `#/publish`).

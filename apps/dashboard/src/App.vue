@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
 import ConfirmModal from './components/ConfirmModal.vue'
+import PwaBanner from './components/PwaBanner.vue'
 import OverviewSection from './sections/OverviewSection.vue'
 import SiteSection from './sections/SiteSection.vue'
 import SeoSection from './sections/SeoSection.vue'
@@ -19,7 +20,18 @@ import {
   replaceContent, siteUrl, startAutosave, state, toast, toasts, toggleDashTheme,
 } from './lib/store'
 
-onMounted(startAutosave)
+onMounted(() => {
+  startAutosave()
+  // Deep links / PWA shortcuts: #/projects, #/publish, …
+  const fromHash = () => {
+    const id = window.location.hash.replace(/^#\//, '')
+    if (SECTIONS.some((s) => s.id === id) && state.section !== id) {
+      goSection(id as typeof state.section)
+    }
+  }
+  fromHash()
+  window.addEventListener('hashchange', fromHash)
+})
 
 // Dashboard accent follows the site accent hue being edited.
 watch(() => state.content.theme.accentHue, (hue) => {
@@ -119,6 +131,7 @@ async function quickPublish() {
       </header>
 
       <main class="mx-auto w-full max-w-5xl p-4 sm:p-6">
+        <PwaBanner />
         <p v-if="state.busy" class="mb-4 text-sm opacity-70" role="status">{{ state.busy }}</p>
         <OverviewSection v-if="state.section === 'overview'" />
         <SiteSection v-else-if="state.section === 'site'" />
