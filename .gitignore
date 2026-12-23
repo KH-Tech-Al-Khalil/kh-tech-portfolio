@@ -1,0 +1,17 @@
+node_modules/
+dist/
+_site/
+.expo/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+coverage/
+*.tsbuildinfo
+.expo-shared/
+web-build/
+Thumbs.db
+.idea/
+.vscode/
+*.local

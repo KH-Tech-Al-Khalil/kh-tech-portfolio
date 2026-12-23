@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0b0b14"
+      },
+      "package": "com.khtech.manager"
+    },
+    "extra": {
+      "eas": {
+        "projectId": ""
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.khtech.manager",
+      "supportsTablet": true
+    },
+    "name": "KH-TECH Manager",
+    "newArchEnabled": true,
+    "orientation": "portrait",
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "KH-TECH Manager needs access to your photo library so you can pick cover and gallery images to upload to your portfolio repository.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "scheme": "khtechmanager",
+    "slug": "kh-tech-manager",
+    "userInterfaceStyle": "automatic",
+    "version": "2.0.0"
+  }
+}

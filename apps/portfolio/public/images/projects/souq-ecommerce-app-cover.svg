@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-label="Souq E-Commerce App">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="hsl(190,72%,26%)"/><stop offset="0.55" stop-color="hsl(225,78%,38%)"/><stop offset="1" stop-color="hsl(265,85%,48%)"/>
+</linearGradient>
+<linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="hsl(190,92%,72%)"/><stop offset="1" stop-color="hsl(260,92%,65%)"/>
+</linearGradient>
+<radialGradient id="glow" cx="0.82" cy="0.08" r="0.75">
+<stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<rect width="1200" height="800" fill="url(#bg)"/><rect width="1200" height="800" fill="url(#glow)"/>
+<circle cx="1080" cy="704" r="230" fill="hsl(250,90%,65%)" fill-opacity="0.28"/>
+<circle cx="72" cy="128" r="150" fill="hsl(150,90%,65%)" fill-opacity="0.25"/>
+<g><rect x="170" y="55" width="260" height="520" rx="42" fill="#0b1020" fill-opacity="0.42" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2"/>
+    <rect x="258" y="71" width="84" height="20" rx="10" fill="#ffffff" fill-opacity="0.35"/><rect x="198" y="133" width="150" height="22" rx="8" fill="#ffffff" fill-opacity="0.95"/><rect x="198" y="167" width="205" height="40" rx="20" fill="#ffffff" fill-opacity="0.3"/>
+      <rect x="198" y="230" width="98" height="102" rx="18" fill="hsl(190,85%,62%)" fill-opacity="0.75"/><rect x="310" y="230" width="98" height="102" rx="18" fill="hsl(235,85%,62%)" fill-opacity="0.75"/><rect x="198" y="348" width="98" height="102" rx="18" fill="hsl(280,85%,62%)" fill-opacity="0.75"/><rect x="310" y="348" width="98" height="102" rx="18" fill="hsl(325,85%,62%)" fill-opacity="0.75"/>
+      <rect x="198" y="485" width="205" height="46" rx="23" fill="#ffffff" fill-opacity="0.95"/></g><g><rect x="470" y="25" width="260" height="520" rx="42" fill="#0b1020" fill-opacity="0.42" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2"/>
+    <rect x="558" y="41" width="84" height="20" rx="10" fill="#ffffff" fill-opacity="0.35"/><rect x="494" y="95" width="212" height="190" rx="22" fill="url(#acc)"/>
+      <rect x="498" y="310" width="170" height="22" rx="8" fill="#ffffff" fill-opacity="0.95"/><rect x="498" y="347" width="205" height="14" rx="7" fill="#ffffff" fill-opacity="0.55"/><rect x="498" y="373" width="150" height="14" rx="7" fill="#ffffff" fill-opacity="0.55"/>
+      <rect x="498" y="417" width="95" height="30" rx="15" fill="#ffffff" fill-opacity="0.95"/><rect x="608" y="417" width="95" height="30" rx="15" fill="#ffffff" fill-opacity="0.4"/></g><g><rect x="770" y="55" width="260" height="520" rx="42" fill="#0b1020" fill-opacity="0.42" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2"/>
+    <rect x="858" y="71" width="84" height="20" rx="10" fill="#ffffff" fill-opacity="0.35"/><circle cx="822" cy="160" r="17" fill="url(#acc)" fill-opacity="1"/><rect x="858" y="143" width="140" height="18" rx="8" fill="#ffffff" fill-opacity="0.9"/><rect x="858" y="173" width="105" height="13" rx="6.5" fill="#ffffff" fill-opacity="0.55"/><circle cx="822" cy="265" r="17" fill="url(#acc)" fill-opacity="1"/><rect x="858" y="248" width="140" height="18" rx="8" fill="#ffffff" fill-opacity="0.9"/><rect x="858" y="278" width="105" height="13" rx="6.5" fill="#ffffff" fill-opacity="0.55"/><circle cx="822" cy="370" r="17" fill="#ffffff" fill-opacity="0.35"/><rect x="858" y="353" width="140" height="18" rx="8" fill="#ffffff" fill-opacity="0.9"/><rect x="858" y="383" width="105" height="13" rx="6.5" fill="#ffffff" fill-opacity="0.55"/>
+      <line x1="822" y1="177" x2="822" y2="353" stroke="#ffffff" stroke-opacity="0.5" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round"/>
+      <rect x="798" y="485" width="205" height="46" rx="23" fill="#ffffff" fill-opacity="0.95"/></g>
+<text x="64" y="708" font-family="Arial,Helvetica,sans-serif" font-size="44" font-weight="800" fill="#ffffff">Souq E-Commerce App</text>
+<text x="64" y="752" font-family="Arial,Helvetica,sans-serif" font-size="25" fill="#ffffff" fill-opacity="0.85">Mobile shopping experience with smart search, one-tap checkout and order</text>
+</svg>

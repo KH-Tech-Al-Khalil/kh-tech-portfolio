@@ -1,0 +1,1 @@
+{"compilerOptions":{"baseUrl":".","paths":{"@kh-tech/shared":["../../packages/shared/src/index.ts"]},"strict":true},"exclude":["node_modules"],"extends":"expo/tsconfig.base","include":["**/*.ts","**/*.tsx","../../packages/shared/src/**/*.ts"]}

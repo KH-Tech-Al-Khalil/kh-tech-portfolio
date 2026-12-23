@@ -1,0 +1,1 @@
+{"compilerOptions":{"isolatedModules":true,"module":"ESNext","moduleDetection":"force","moduleResolution":"bundler","skipLibCheck":true,"strict":true,"target":"ES2022","types":["node"]},"include":["vite.config.ts"]}

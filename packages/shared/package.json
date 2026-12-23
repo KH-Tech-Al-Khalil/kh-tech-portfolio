@@ -1,0 +1,1 @@
+{"devDependencies":{"@types/node":"^22.10.0","tsx":"^4.19.2","typescript":"^5.7.2"},"exports":{".":"./src/index.ts"},"main":"src/index.ts","name":"@kh-tech/shared","private":true,"scripts":{"test":"node --import tsx --test test/*.test.ts","typecheck":"tsc --noEmit"},"type":"module","types":"src/index.ts","version":"2.0.0"}

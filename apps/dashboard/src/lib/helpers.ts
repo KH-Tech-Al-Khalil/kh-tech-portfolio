@@ -1,0 +1,67 @@
+import { cloneContent, uid } from '@kh-tech/shared'
+
+export type SectionId =
+  | 'overview' | 'site' | 'seo' | 'theme' | 'services' | 'process'
+  | 'team' | 'projects' | 'testimonials' | 'publish' | 'help'
+
+export const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
+  { id: 'overview', label: 'Overview', icon: '◈' },
+  { id: 'site', label: 'Site & Hero', icon: '⌂' },
+  { id: 'seo', label: 'SEO', icon: '◎' },
+  { id: 'theme', label: 'Theme', icon: '◐' },
+  { id: 'services', label: 'Services', icon: '✦' },
+  { id: 'process', label: 'Process', icon: '↗' },
+  { id: 'team', label: 'Team', icon: '◉' },
+  { id: 'projects', label: 'Projects', icon: '▦' },
+  { id: 'testimonials', label: 'Testimonials', icon: '❝' },
+  { id: 'publish', label: 'Publish / GitHub', icon: '⬆' },
+  { id: 'help', label: 'Settings / Help', icon: '?' },
+]
+
+export function sectionForPath(path: string): SectionId {
+  if (path.startsWith('site')) return 'site'
+  if (path.startsWith('seo')) return 'seo'
+  if (path.startsWith('theme')) return 'theme'
+  if (path.startsWith('services')) return 'services'
+  if (path.startsWith('process')) return 'process'
+  if (path.startsWith('team')) return 'team'
+  if (path.startsWith('projects')) return 'projects'
+  if (path.startsWith('testimonials')) return 'testimonials'
+  return 'overview'
+}
+
+/** Resolve a stored image path/URL to something an <img> can load for preview. */
+export function previewSrc(src: string, siteUrl = ''): string {
+  const v = src.trim()
+  if (!v) return ''
+  if (v.startsWith('http://') || v.startsWith('https://') || v.startsWith('blob:') || v.startsWith('data:')) return v
+  // Public paths resolve against the configured repo's Pages URL; until the
+  // repo is configured there is nothing to resolve against, so return the
+  // path as-is (the preview simply won't load yet).
+  if (v.startsWith('/') && siteUrl) return siteUrl.replace(/\/$/, '') + v
+  return v
+}
+
+export function moveItem<T extends { order: number }>(list: T[], index: number, dir: -1 | 1): void {
+  const target = index + dir
+  if (target < 0 || target >= list.length) return
+  const [item] = list.splice(index, 1)
+  list.splice(target, 0, item)
+  list.forEach((it, i) => { it.order = i })
+}
+
+export function duplicateItem<T extends { id: string; order: number }>(list: T[], index: number, idPrefix: string): T {
+  const copy = cloneContent(list[index])
+  copy.id = uid(idPrefix)
+  list.splice(index + 1, 0, copy)
+  list.forEach((it, i) => { it.order = i })
+  return copy
+}
+
+export function removeItem<T extends { order: number }>(list: T[], index: number): void {
+  list.splice(index, 1)
+  list.forEach((it, i) => { it.order = i })
+}
+
+export const SOCIAL_KEYS = ['linkedin', 'github', 'dribbble', 'behance', 'website', 'x', 'instagram'] as const
+export const SERVICE_ICONS = ['pen-tool', 'layers', 'code', 'smartphone', 'rocket', 'refresh', 'sparkles', 'palette', 'layout', 'globe', 'zap', 'shield', 'search', 'message', 'heart', 'star']

@@ -1,0 +1,45 @@
+<script setup lang="ts">
+import { emptyTestimonial } from '@kh-tech/shared'
+import CollectionShell from '../components/CollectionShell.vue'
+import ItemCard from '../components/ItemCard.vue'
+import TextField from '../components/TextField.vue'
+import TextAreaField from '../components/TextAreaField.vue'
+import ImageField from '../components/ImageField.vue'
+import { useCollection } from '../composables/useCollection'
+import { issueFor, state } from '../lib/store'
+
+const c = useCollection(() => state.content.testimonials, {
+  searchText: (t) => `${t.name} ${t.company} ${t.quote}`,
+  label: (t) => t.name,
+  idPrefix: 'quote',
+  create: (order) => emptyTestimonial(order),
+})
+</script>
+<template>
+  <CollectionShell title="Testimonials" subtitle="Client quotes shown on the site."
+    v-model:search="c.search.value" add-label="+ Add testimonial" empty-text="No testimonials match."
+    :count="state.content.testimonials.length" :filtered-count="c.filtered.value.length" @add="c.add">
+    <ItemCard v-for="{ item: t, index: i } in c.filtered.value" :key="t.id"
+      :title="t.name" :subtitle="t.quote" :badge="t.rating ? '★'.repeat(t.rating) : 'no rating'"
+      :open="c.openId.value === t.id" :is-first="i === 0" :is-last="i === state.content.testimonials.length - 1"
+      @toggle="c.toggle(t.id)" @up="c.move(i, -1)" @down="c.move(i, 1)" @duplicate="c.duplicate(i)" @remove="c.remove(i)">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <TextAreaField v-model="t.quote" label="Quote" :rows="4" class="sm:col-span-2" :error="issueFor(`testimonials[${i}].quote`)" />
+        <TextField v-model="t.name" label="Name" :error="issueFor(`testimonials[${i}].name`)" />
+        <TextField v-model="t.role" label="Role" placeholder="Product Manager" />
+        <TextField v-model="t.company" label="Company" />
+        <div>
+          <span class="mb-1 block text-[13px] font-medium opacity-80">Rating</span>
+          <div class="flex items-center gap-1" role="radiogroup" aria-label="Rating">
+            <button v-for="n in 5" :key="n" type="button" role="radio" :aria-checked="t.rating === n"
+              class="text-2xl leading-none transition hover:scale-110"
+              :class="n <= t.rating ? 'text-amber-400' : 'opacity-30'" :aria-label="`${n} star${n > 1 ? 's' : ''}`"
+              @click="t.rating = t.rating === n ? 0 : n">★</button>
+            <span class="ml-2 text-xs opacity-55">{{ t.rating ? `${t.rating}/5` : 'No rating shown' }}</span>
+          </div>
+        </div>
+        <ImageField v-model="t.avatar" label="Avatar" subdir="testimonials" class="sm:col-span-2" hint="Optional. Leave empty for initials." />
+      </div>
+    </ItemCard>
+  </CollectionShell>
+</template>

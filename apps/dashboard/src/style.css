@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --accent-hue: 258;
+}
+html { scroll-behavior: smooth; }
+body {
+  font-family: Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Ambient gradient background */
+.ambient {
+  background:
+    radial-gradient(900px 500px at 10% -10%, hsl(var(--accent-hue) 90% 65% / 0.22), transparent 60%),
+    radial-gradient(800px 500px at 95% 0%, hsl(calc(var(--accent-hue) + 70) 90% 60% / 0.16), transparent 60%),
+    radial-gradient(700px 600px at 50% 110%, hsl(calc(var(--accent-hue) - 60) 85% 60% / 0.12), transparent 60%),
+    #eef0f7;
+}
+.dark .ambient {
+  background:
+    radial-gradient(900px 500px at 10% -10%, hsl(var(--accent-hue) 90% 60% / 0.28), transparent 60%),
+    radial-gradient(800px 500px at 95% 0%, hsl(calc(var(--accent-hue) + 70) 90% 55% / 0.18), transparent 60%),
+    radial-gradient(700px 600px at 50% 110%, hsl(calc(var(--accent-hue) - 60) 85% 55% / 0.14), transparent 60%),
+    #070812;
+}
+
+/* Glassmorphism surfaces */
+.glass {
+  background: rgb(255 255 255 / 0.62);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid rgb(255 255 255 / 0.65);
+  box-shadow: 0 8px 32px rgb(30 27 75 / 0.08);
+}
+.dark .glass {
+  background: rgb(255 255 255 / 0.055);
+  border: 1px solid rgb(255 255 255 / 0.11);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.35);
+}
+.glass-soft {
+  background: rgb(255 255 255 / 0.45);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgb(255 255 255 / 0.55);
+}
+.dark .glass-soft {
+  background: rgb(255 255 255 / 0.04);
+  border: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.gradient-text {
+  background: linear-gradient(92deg, hsl(var(--accent-hue) 90% 62%), hsl(calc(var(--accent-hue) + 70) 90% 60%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.btn-accent {
+  background: linear-gradient(92deg, hsl(var(--accent-hue) 85% 56%), hsl(calc(var(--accent-hue) + 60) 85% 52%));
+  color: #fff;
+  box-shadow: 0 6px 20px hsl(var(--accent-hue) 85% 55% / 0.35);
+}
+.btn-accent:hover:not(:disabled) { filter: brightness(1.1); }
+.btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.field {
+  width: 100%;
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.9rem;
+  background: rgb(255 255 255 / 0.7);
+  border: 1px solid rgb(15 23 42 / 0.14);
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.dark .field {
+  background: rgb(255 255 255 / 0.06);
+  border-color: rgb(255 255 255 / 0.14);
+  color: #f1f5f9;
+}
+.field:focus {
+  border-color: hsl(var(--accent-hue) 85% 60%);
+  box-shadow: 0 0 0 3px hsl(var(--accent-hue) 85% 60% / 0.25);
+}
+.field::placeholder { color: rgb(100 116 139 / 0.7); }
+select.field option { color: #0f172a; }
+
+input[type="range"] { accent-color: hsl(var(--accent-hue) 85% 58%); }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  border-radius: 999px; padding: 0.22rem 0.65rem; font-size: 0.8rem;
+  background: hsl(var(--accent-hue) 85% 60% / 0.14);
+  border: 1px solid hsl(var(--accent-hue) 85% 60% / 0.35);
+}
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; border-radius: 0.6rem; font-size: 0.85rem;
+  border: 1px solid rgb(15 23 42 / 0.12); background: rgb(255 255 255 / 0.5);
+  transition: all 0.15s; cursor: pointer; flex: none;
+}
+.dark .icon-btn { border-color: rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.05); }
+.icon-btn:hover:not(:disabled) { background: hsl(var(--accent-hue) 85% 60% / 0.18); }
+.icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.icon-btn.danger:hover:not(:disabled) { background: rgb(239 68 68 / 0.18); color: #ef4444; }
+
+:focus-visible { outline: 2px solid hsl(var(--accent-hue) 85% 60%); outline-offset: 2px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: hsl(var(--accent-hue) 40% 55% / 0.4); border-radius: 8px; }

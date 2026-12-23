@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-label="Pulse SaaS Landing">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="hsl(350,72%,26%)"/><stop offset="0.55" stop-color="hsl(385,78%,38%)"/><stop offset="1" stop-color="hsl(425,85%,48%)"/>
+</linearGradient>
+<linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="hsl(350,92%,72%)"/><stop offset="1" stop-color="hsl(420,92%,65%)"/>
+</linearGradient>
+<radialGradient id="glow" cx="0.82" cy="0.08" r="0.75">
+<stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<rect width="1200" height="800" fill="url(#bg)"/><rect width="1200" height="800" fill="url(#glow)"/>
+<circle cx="1080" cy="704" r="230" fill="hsl(410,90%,65%)" fill-opacity="0.28"/>
+<circle cx="72" cy="128" r="150" fill="hsl(310,90%,65%)" fill-opacity="0.25"/>
+<rect x="200" y="85" width="800" height="495" rx="30" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.35"/>
+<rect x="250" y="108" width="0" height="0" rx="0" fill="#ffffff" fill-opacity="0.55"/>
+  <rect x="250" y="130" width="700" height="92" rx="22" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.45"/>
+  <circle cx="312" cy="176" r="30" fill="hsl(350,85%,62%)"/>
+  <rect x="368" y="152" width="240" height="20" rx="8" fill="#ffffff" fill-opacity="0.95"/><rect x="368" y="186" width="330" height="13" rx="6.5" fill="#ffffff" fill-opacity="0.55"/>
+  <rect x="760" y="160" width="150" height="14" rx="7" fill="#ffffff" fill-opacity="0.25"/>
+  <rect x="760" y="160" width="55" height="14" rx="7" fill="url(#acc)"/>
+  <rect x="250" y="242" width="700" height="92" rx="22" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.45"/>
+  <circle cx="312" cy="288" r="30" fill="hsl(400,85%,62%)"/>
+  <rect x="368" y="264" width="215" height="20" rx="8" fill="#ffffff" fill-opacity="0.95"/><rect x="368" y="298" width="330" height="13" rx="6.5" fill="#ffffff" fill-opacity="0.55"/>
+  <rect x="760" y="272" width="150" height="14" rx="7" fill="#ffffff" fill-opacity="0.25"/>
+  <rect x="760" y="272" width="85" height="14" rx="7" fill="url(#acc)"/>
+  <rect x="250" y="354" width="700" height="92" rx="22" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.45"/>
+  <circle cx="312" cy="400" r="30" fill="hsl(450,85%,62%)"/>
+  <rect x="368" y="376" width="190" height="20" rx="8" fill="#ffffff" fill-opacity="0.95"/><rect x="368" y="410" width="330" height="13" rx="6.5" fill="#ffffff" fill-opacity="0.55"/>
+  <rect x="760" y="384" width="150" height="14" rx="7" fill="#ffffff" fill-opacity="0.25"/>
+  <rect x="760" y="384" width="115" height="14" rx="7" fill="url(#acc)"/>
+  <rect x="250" y="466" width="700" height="92" rx="22" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.45"/>
+  <circle cx="312" cy="512" r="30" fill="hsl(500,85%,62%)"/>
+  <rect x="368" y="488" width="165" height="20" rx="8" fill="#ffffff" fill-opacity="0.95"/><rect x="368" y="522" width="330" height="13" rx="6.5" fill="#ffffff" fill-opacity="0.55"/>
+  <rect x="760" y="496" width="150" height="14" rx="7" fill="#ffffff" fill-opacity="0.25"/>
+  <rect x="760" y="496" width="145" height="14" rx="7" fill="url(#acc)"/>
+<text x="64" y="708" font-family="Arial,Helvetica,sans-serif" font-size="44" font-weight="800" fill="#ffffff">Pulse SaaS Landing</text>
+<text x="64" y="752" font-family="Arial,Helvetica,sans-serif" font-size="25" fill="#ffffff" fill-opacity="0.85">Feature glass cards</text>
+</svg>
