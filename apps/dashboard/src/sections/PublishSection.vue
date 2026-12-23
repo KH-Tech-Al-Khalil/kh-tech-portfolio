@@ -97,12 +97,12 @@ function onImport(e: Event) {
 </script>
 <template>
   <div class="space-y-4">
-    <SectionCard title="GitHub connection" subtitle="First-run setup: enter the owner and name of YOUR repository (the new repo you created for this project), then paste a token scoped to it. Settings + token are stored only in this browser (localStorage) and sent only to api.github.com.">
+    <SectionCard title="GitHub connection" subtitle="First-run setup: owner/repository are preset to khalilSarme/kh-tech-portfolio — just paste a fine-grained token scoped to it (both fields stay editable for forks/renames). Settings + token are stored only on this device (localStorage) and sent only to api.github.com.">
       <div class="grid gap-4 sm:grid-cols-2">
-        <TextField v-model="state.github.owner" label="Owner" placeholder="your-github-username"
-          hint="Your GitHub username (or organisation) — replaces the placeholder." />
+        <TextField v-model="state.github.owner" label="Owner" placeholder="khalilSarme"
+          hint="Preset to khalilSarme. Change only for a fork/rename." />
         <TextField v-model="state.github.repo" label="Repository" placeholder="kh-tech-portfolio"
-          hint="The new repository you created for this project. Any name works; the Pages URL follows it." />
+          hint="Preset to kh-tech-portfolio. Any name works; the Pages URL follows it." />
         <TextField v-model="state.github.branch" label="Branch" hint="Usually main." />
         <TextField v-model="state.github.contentPath" label="Content path" hint="Leave as-is unless you moved content.json." />
         <TextField v-model="state.github.imagesDir" label="Images directory" class="sm:col-span-2"
@@ -122,7 +122,7 @@ function onImport(e: Event) {
           :disabled="!!state.busy" @click="doTest">Test connection</button>
         <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20"
           :disabled="!!state.busy || !githubConfigured" @click="doLoad">⬇ Load from GitHub</button>
-        <span v-if="!githubConfigured" class="text-xs opacity-60">Set your owner / repository above and add a token to enable load / publish / uploads.</span>
+        <span v-if="!githubConfigured" class="text-xs opacity-60">Add a token above to enable load / publish / uploads (owner/repository are already preset).</span>
         <span v-else class="chip">Token configured ✓</span>
       </div>
     </SectionCard>

@@ -104,7 +104,7 @@ export function HomeScreen({ nav }: { nav: Nav }) {
           <Text style={{ color: palette.accent }}>
             -{content.site.brandSuffix}
           </Text>{' '}
-          Manager
+          Dashboard
         </Text>
         <Text style={{ color: palette.muted, lineHeight: 20 }}>
           {content.site.tagline}
@@ -132,8 +132,8 @@ export function HomeScreen({ nav }: { nav: Nav }) {
         />
         {!siteUrl ? (
           <Hint>
-            Set your GitHub owner / repository in the Publish tab to enable
-            the live-site preview.
+            Check the owner / repository in the Publish tab (preset to
+            khalilSarme/kh-tech-portfolio) to enable the live-site preview.
           </Hint>
         ) : null}
       </Card>

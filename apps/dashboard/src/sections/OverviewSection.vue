@@ -84,7 +84,7 @@ function onImport(e: Event) {
     </SectionCard>
     <SectionCard v-else title="All clear ✓" subtitle="No validation issues. Your content is ready to publish." />
 
-    <SectionCard title="Draft management" subtitle="Edits autosave to this browser. Nothing goes live until you publish.">
+    <SectionCard title="Draft management" subtitle="Edits autosave on this device. Nothing goes live until you publish.">
       <p class="text-sm opacity-70">
         {{ state.draftSavedAt ? `Draft last saved ${new Date(state.draftSavedAt).toLocaleString()}.` : 'No draft saved yet — start editing and it will autosave.' }}
         {{ state.draftRestored ? 'A previous draft was restored on load.' : '' }}

@@ -120,7 +120,11 @@ describe('pagesSiteUrl', () => {
     )
   })
 
-  test('is empty until the placeholder owner is replaced', () => {
+  test('preset defaults resolve to the live site; placeholder/empty do not', () => {
+    assert.equal(
+      pagesSiteUrl({ owner: 'khalilSarme', repo: 'kh-tech-portfolio' }),
+      'https://khalilsarme.github.io/kh-tech-portfolio/',
+    )
     assert.equal(
       pagesSiteUrl({ owner: 'your-github-username', repo: 'kh-tech-portfolio' }),
       '',

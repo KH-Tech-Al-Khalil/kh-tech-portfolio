@@ -2,18 +2,22 @@
 
 Full-featured portfolio for **KH-TECH** — a UI/UX design + front-end development
 duo (Khalil F Sarme, front-end, Hama · Esmaeel M Khalil, UI/UX, Homs) — with a
-web **dashboard** and a **mobile app** that manage 100% of the site content.
+web **dashboard**, an installable **Android app (APK)**, and an **Ubuntu
+desktop app** that manage 100% of the site content.
 
-This is a **standalone repository**. It is not tied to any existing repo or
-account: name the repository whatever you like (the examples use
-`kh-tech-portfolio`) and everything — the GitHub Pages base path, the
-dashboard/mobile publish target — follows from that name and from settings you
-enter on first run.
+Live deployment (this repository, `khalilSarme/kh-tech-portfolio`):
 
-After deploy, for a repo named `<repo>` owned by `<owner>`:
+- Live site: https://khalilsarme.github.io/kh-tech-portfolio/
+- Dashboard: https://khalilsarme.github.io/kh-tech-portfolio/dashboard/
+- Android APK + Ubuntu AppImage/.deb: see **Releases** on GitHub
+  (`android-v*` and `desktop-v*` tags).
 
-- Live site: `https://<owner>.github.io/<repo>/`
-- Dashboard: `https://<owner>.github.io/<repo>/dashboard/`
+The managers ship preset to publish to `khalilSarme/kh-tech-portfolio`
+(owner/repo/branch editable in each app's Publish settings for forks or
+renames), so first run only needs a fine-grained PAT. The Pages base path
+is still derived from the repository name, so renaming just works.
+
+For a fork named `<repo>` owned by `<owner>`:
 
 (If you name the repo `<owner>.github.io`, the site serves at
 `https://<owner>.github.io/` and the dashboard at `/dashboard/`.)
@@ -33,9 +37,12 @@ kh-tech-portfolio/
 │   ├── portfolio/         # Vue 3 + Vite + TS + Tailwind v4 (public site)
 │   │   └── src/data/content.json   # ← THE content file both managers edit
 │   ├── dashboard/         # Vue 3 + Vite + TS + Tailwind v4 (web manager)
-│   └── mobile/            # Expo + React Native + TS (mobile manager)
+│   ├── mobile/            # Expo + React Native + TS (Android APK manager)
+│   └── desktop/           # Electron shell wrapping the dashboard (Ubuntu)
 └── .github/workflows/
-    └── deploy-pages.yml   # builds portfolio at / and dashboard at /dashboard/
+    ├── deploy-pages.yml   # builds portfolio at / and dashboard at /dashboard/
+    ├── build-android.yml  # builds the APK, attaches it to a GitHub Release
+    └── build-desktop.yml  # builds AppImage + .deb, attaches to a Release
 ```
 
 **How content publishing works (no server, no database):**
@@ -51,10 +58,9 @@ kh-tech-portfolio/
    same way and referenced as `/images/...`.
 5. Both managers autosave **offline drafts** (browser `localStorage` /
    phone `AsyncStorage`), so you never lose work before publishing.
-6. The publish target (owner / repo / branch / paths) is **configured in each
-   manager's settings** and stored only on your device — the code ships with
-   placeholder defaults (`your-github-username` / `kh-tech-portfolio`) that
-   you replace on first run. Nothing is pinned to a specific account.
+6. The publish target (owner / repo / branch / paths) ships preset to
+   `khalilSarme/kh-tech-portfolio` and stays **editable in each manager's
+   settings**, stored only on your device.
 
 ## Create the repository & deploy (one-time)
 
@@ -98,22 +104,22 @@ private repo requires a paid plan).
 
 Keep `apps/*/package-lock.json` committed — CI uses `npm ci`.
 
-## First-run setup: dashboard & mobile
+## First-run setup: dashboard, mobile & desktop
 
-Both managers ship with placeholder GitHub settings. On first run:
+All managers ship preset to owner `khalilSarme`, repository
+`kh-tech-portfolio`, branch `main`. On first run you only add your token:
 
-1. **Dashboard** (`https://<owner>.github.io/<repo>/dashboard/`) →
-   **Publish / GitHub**: set **Owner** to your GitHub username and
-   **Repository** to the new repo's name (branch `main`, paths as-is), paste
-   your token (below), **Test connection**, then **Load from GitHub**.
-2. **Mobile app** → **Publish** tab: same owner/repository fields, paste the
-   token, test, load.
+1. **Dashboard** (https://khalilsarme.github.io/kh-tech-portfolio/dashboard/)
+   → **Publish / GitHub**: paste your token (below), **Test connection**,
+   then **Load from GitHub**.
+2. **Android app / Ubuntu desktop app** → **Publish**: same — paste the
+   token, test, load. (Owner/repository fields remain editable.)
 
 Settings persist on the device (browser `localStorage` / phone
 `AsyncStorage`); the token persists only in browser `localStorage` / phone
 secure store.
 
-## GitHub token (for dashboard + mobile publishing)
+## GitHub token (for dashboard + mobile + desktop publishing)
 
 Both managers need a **fine-grained personal access token** to commit
 content. Create it once:
@@ -156,11 +162,44 @@ From the repo root: `npm run dev:portfolio`, `npm run dev:dashboard`,
 mobile typecheck). Locally both web apps serve at `/`; the deploy workflow
 sets `VITE_BASE` from the repository name.
 
-## Mobile app
+## Android app (installable APK)
 
-See [`apps/mobile/README.md`](apps/mobile/README.md) for running with Expo
-Go / a dev build and for EAS store builds
-(`eas build -p android` / `-p ios`).
+Download `KH-TECH-Dashboard-v1.0.0.apk` from the latest `android-v*`
+[GitHub Release](https://github.com/khalilSarme/kh-tech-portfolio/releases),
+open it on your phone, and allow installation from your browser/files app
+when Android asks. First run: **Publish** tab → owner/repo are preset →
+paste your fine-grained PAT → **Test connection** → **Load from GitHub**.
+
+The APK is built by `.github/workflows/build-android.yml` (Expo prebuild +
+Gradle `assembleRelease`) on every push touching `apps/mobile/**` or
+`packages/shared/**`, and can be run manually from the Actions tab. It is
+signed with the default debug signing config, so it installs directly
+(sideloading); for Play Store distribution or seamless in-place updates
+across signing-key changes, add a private release keystore via GitHub
+secrets and point the release buildType at it. See
+[`apps/mobile/README.md`](apps/mobile/README.md) for Expo Go / EAS options.
+
+## Ubuntu desktop app (AppImage + .deb)
+
+Download from the latest `desktop-v*`
+[GitHub Release](https://github.com/khalilSarme/kh-tech-portfolio/releases):
+
+```bash
+# AppImage (no install, any modern Ubuntu)
+chmod +x KH-TECH-Dashboard-v1.0.0.AppImage
+./KH-TECH-Dashboard-v1.0.0.AppImage
+
+# .deb (integrates with the system)
+sudo apt install ./KH-TECH-Dashboard-v1.0.0.deb
+```
+
+The desktop app is an Electron shell around the exact same dashboard UI —
+full CRUD, gallery manager, offline drafts, GitHub publish — with native
+menus/shortcuts, single-instance behavior, remembered window size, and
+external links opening in your browser. First run: **Publish** → paste
+your PAT (owner/repo preset) → test → load. Built by
+`.github/workflows/build-desktop.yml`; see
+[`apps/desktop/README.md`](apps/desktop/README.md).
 
 ## Before launch — checklist
 

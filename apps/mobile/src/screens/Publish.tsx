@@ -50,7 +50,7 @@ export function PublishScreen() {
 
   const [tokenInput, setTokenInput] = useState('')
   const [commitMessage, setCommitMessage] = useState(
-    'Update portfolio content via KH-TECH Manager',
+    'Update portfolio content via KH-TECH Dashboard',
   )
   const [busy, setBusy] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
@@ -245,9 +245,9 @@ export function PublishScreen() {
         />
         {!siteUrl ? (
           <Hint>
-            First-run setup: enter your GitHub owner and the name of the new
-            repository you created for this project in the Repository card
-            below (replacing the placeholders), then save a token scoped to
+            The repository fields below look incomplete. They come preset
+            to khalilSarme/kh-tech-portfolio — restore those values (or
+            enter another owner/repository), then save a token scoped to
             that repo.
           </Hint>
         ) : null}
@@ -303,11 +303,12 @@ export function PublishScreen() {
 
       <Card title="Repository">
         <Hint>
-          Your own new repository for this project — any name works, the
-          GitHub Pages URL follows it. Settings persist on this device.
+          Preset to khalilSarme/kh-tech-portfolio, so first run only needs
+          a token (above). The fields stay editable if the repository ever
+          moves; settings persist on this device.
         </Hint>
-        <Field label="Owner" value={settings.owner} onChangeText={(owner) => updateSettings({ owner })} hint="Your GitHub username (replaces the placeholder)." />
-        <Field label="Repository" value={settings.repo} onChangeText={(repo) => updateSettings({ repo })} hint="e.g. kh-tech-portfolio" />
+        <Field label="Owner" value={settings.owner} onChangeText={(owner) => updateSettings({ owner })} hint="Preset: khalilSarme — edit only if the repo moves." />
+        <Field label="Repository" value={settings.repo} onChangeText={(repo) => updateSettings({ repo })} hint="Preset: kh-tech-portfolio — edit only if the repo is renamed." />
         <Field label="Branch" value={settings.branch} onChangeText={(branch) => updateSettings({ branch })} />
         <Field label="Content path" value={settings.contentPath} onChangeText={(contentPath) => updateSettings({ contentPath })} />
         <Field label="Images directory" value={settings.imagesDir} onChangeText={(imagesDir) => updateSettings({ imagesDir })} hint="Uploaded images are committed here and served as /images/…" />

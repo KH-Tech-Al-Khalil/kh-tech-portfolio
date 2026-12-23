@@ -20,11 +20,11 @@ export const CONTENT_VERSION = 2
 /**
  * Where the managers read/write content on GitHub.
  *
- * This project is a standalone repository: nothing here is pinned to a
- * specific GitHub account or repo name. The dashboard and mobile app let
- * the user configure these values in their settings (persisted locally:
- * browser localStorage / phone AsyncStorage); the defaults below are
- * placeholders to replace on first run.
+ * The defaults below point at the live KH-TECH repository so the
+ * dashboard, mobile and desktop managers work out of the box (the user
+ * only adds a fine-grained PAT). Every value stays editable in each
+ * app's settings (persisted locally: browser localStorage / phone
+ * AsyncStorage / desktop localStorage) for forks or renames.
  */
 export interface GitHubRepoSettings {
   /** GitHub username / organisation that owns the repository. */
@@ -39,21 +39,21 @@ export interface GitHubRepoSettings {
 }
 
 export const DEFAULT_GITHUB_SETTINGS: GitHubRepoSettings = {
-  owner: 'your-github-username',
+  owner: 'khalilSarme',
   repo: 'kh-tech-portfolio',
   branch: 'main',
   contentPath: 'apps/portfolio/src/data/content.json',
   imagesDir: 'apps/portfolio/public/images',
 }
 
-/** True once the user has replaced the placeholder owner/repo. */
+/** True when owner/repo are set (and not the old placeholder owner). */
 export function isGitHubRepoConfigured(
   s: Pick<GitHubRepoSettings, 'owner' | 'repo'>,
 ): boolean {
   return (
     s.owner.trim().length > 0 &&
     s.repo.trim().length > 0 &&
-    s.owner.trim() !== DEFAULT_GITHUB_SETTINGS.owner
+    s.owner.trim() !== 'your-github-username'
   )
 }
 

@@ -1,9 +1,45 @@
-# KH-TECH Manager (mobile)
+# KH-TECH Dashboard (mobile)
 
 Expo + React Native + TypeScript content manager for the KH-TECH portfolio.
 It edits the exact same `content.json` as the web dashboard — the shared
 content model lives in `../../packages/shared` (`@kh-tech/shared`) — and
 publishes by committing to GitHub, which triggers the GitHub Pages deploy.
+
+## Install the Android APK (no computer needed)
+
+Every push to `main` that touches `apps/mobile/**` or `packages/shared/**`
+(and any manual run) triggers the **Build Android APK** GitHub Actions
+workflow (`.github/workflows/build-android.yml`), which builds a release APK
+and attaches it to a GitHub Release tagged `android-v<version>`
+(`<version>` from `app.json`, currently `1.0.0`).
+
+1. On the phone, open the repository's **Releases** page and download
+   **`KH-TECH-Dashboard-v1.0.0.apk`** from the
+   **KH-TECH Dashboard Android v1.0.0** release.
+2. Open the downloaded file; if Android asks, allow your browser / Files
+   app to **install unknown apps**, then tap **Install**. If an older build
+   with a different signature is installed, uninstall it first.
+3. **First run:** open the **Publish** tab — owner/repository are preset to
+   `khalilSarme/kh-tech-portfolio`, so you only add a fine-grained PAT
+   (repository access: only `khalilSarme/kh-tech-portfolio`; permission:
+   **Contents — Read and write**), save it, tap **Test connection**, then
+   **Load content from GitHub**. See "Creating the PAT" below.
+
+**How CI builds it:** checkout → Node 24 (`npm ci` in `apps/mobile`) →
+Java 17 (Temurin) → `npx expo prebuild --platform android --no-install` →
+`./gradlew assembleRelease` → APK renamed to
+`KH-TECH-Dashboard-v<version>.apk`, uploaded as a workflow artifact and
+attached to the `android-v<version>` release. No EAS account or local
+Android SDK is involved. For a new release, bump `expo.version` and
+`expo.android.versionCode` in `app.json` (re-running with the same version
+updates that release's APK).
+
+**Signing note:** Expo's generated Android project signs the release
+buildType with the standard Android **debug key**, so the APK is directly
+installable for personal use but is not Play Store signed. The workflow file
+documents the upgrade path (private keystore via GitHub Actions secrets);
+never commit a keystore or its passwords. EAS builds (below) are the
+alternative if you later want store signing / iOS builds.
 
 ## What it does
 
@@ -64,10 +100,9 @@ npx tsc --noEmit
    AsyncStorage — and sent only to `api.github.com`.
 2. **Test connection**, then **Load content from GitHub** to start from
    the live `apps/portfolio/src/data/content.json` in
-   your repository (owner/repo/branch/paths are editable in the Publish
-   tab, persist in AsyncStorage, and start from placeholder defaults —
-   set owner to your GitHub username and repo to the new repository you
-   created for this project).
+   `khalilSarme/kh-tech-portfolio` (owner/repo/branch/paths are preset to
+   that repository, stay editable in the Publish tab, and persist in
+   AsyncStorage — first run only needs the PAT).
 3. Edit anything; the draft autosaves offline.
 4. **Publish** commits the updated `content.json` via the GitHub contents
    API (with the blob sha, so a conflicting change on GitHub returns a
@@ -82,7 +117,7 @@ npx tsc --noEmit
 GitHub → **Settings → Developer settings → Fine-grained tokens →
 Generate new token**:
 
-- Repository access: **Only select repositories** → your new repository
+- Repository access: **Only select repositories** → `khalilSarme/kh-tech-portfolio`
 - Permissions: **Contents — Read and write** (nothing else)
 - Set an expiry you are comfortable with, generate, and paste it into the
   app's Publish tab.
@@ -93,8 +128,11 @@ key to the site, and revoke the token on GitHub if the phone is lost.
 ## EAS builds (standalone app)
 
 `eas.json` defines `development`, `preview` (internal APK) and
-`production` (Play Store AAB / App Store) profiles. Bundle/package id:
-`com.khtech.manager`.
+`production` (Play Store AAB / App Store) profiles, with
+`appVersionSource: "local"` — `app.json` (`version` / `android.versionCode`
+/ `ios.buildNumber`) is the single source of truth, matching the GitHub
+Actions APK build; bump it manually per release. Bundle/package id:
+`com.khtech.dashboard`.
 
 ```bash
 npm install -g eas-cli   # or use npx eas-cli
@@ -123,6 +161,8 @@ src/screens/Publish.tsx  GitHub load/publish, import/export
 src/lib/github.ts        contents-API client (load/publish/upload)
 src/lib/base64.ts        pure-TS unicode-safe base64 (no Buffer in RN)
 src/lib/images.ts        photo picking + preview URL resolution
+assets/                  icon / adaptive-icon / splash / favicon PNGs
+scripts/gen-icons.mjs    regenerates assets/ (pure Node: npm run gen-icons)
 ```
 
 `metro.config.js` watches the monorepo root and maps `@kh-tech/shared`
@@ -137,6 +177,7 @@ to `../../packages/shared/src`; `tsconfig.json` mirrors that with paths.
   only goes live when you publish.
 - No conflict merging: if `content.json` changed on GitHub since you
   loaded it, publish fails with a 409 and you reload + re-apply.
-- Verified by `tsc --noEmit` and config checks in CI-less local runs;
-  on-device behaviour (Expo Go / EAS build) should be smoke-tested after
-  the first install.
+- Verified locally by `tsc --noEmit`, `expo config` and
+  `expo export --platform android`; the APK itself is built by GitHub
+  Actions (no local Java/Android SDK needed). On-device behaviour should
+  still be smoke-tested after the first install.

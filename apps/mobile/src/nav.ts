@@ -30,7 +30,7 @@ export function routeTitle(route: Route): string {
   switch (route.name) {
     case 'tab':
       return route.tab === 'home'
-        ? 'KH-TECH Manager'
+        ? 'KH-TECH Dashboard'
         : route.tab === 'content'
           ? 'Content'
           : route.tab === 'projects'
