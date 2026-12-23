@@ -1,0 +1,138 @@
+name: Build desktop app (Ubuntu)
+
+# Builds the Electron desktop shell (apps/desktop) around the existing
+# dashboard UI and publishes KH-TECH-Dashboard-v1.0.0.AppImage / .deb to
+# the `desktop-v1.0.0` GitHub release. The dashboard is built with
+# VITE_BASE=./ so it runs from file:// inside Electron; the web/Pages
+# build (deploy-pages.yml) is unaffected.
+#
+# Releasing a new version: bump "version" in apps/desktop/package.json
+# AND the desktop-v<version> tag + asset names in the release step below
+# (artifactName in apps/desktop/electron-builder.yml follows the version
+# automatically). Re-running on main without a bump refreshes the assets
+# attached to the existing desktop-v1.0.0 release.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/**'
+      - 'apps/dashboard/**'
+      - 'packages/shared/**'
+      - '.github/workflows/build-desktop.yml'
+  workflow_dispatch:
+
+# Needed to create/update the desktop-v1.0.0 release and upload assets.
+permissions:
+  contents: write
+
+concurrency:
+  group: build-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            apps/dashboard/package-lock.json
+            apps/desktop/package-lock.json
+
+      - name: Install dashboard dependencies
+        working-directory: apps/dashboard
+        run: npm ci
+
+      - name: Install desktop dependencies (Electron + electron-builder)
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Build dashboard renderer (VITE_BASE=./ for file://)
+        working-directory: apps/desktop
+        run: npm run build:dashboard
+
+      - name: Syntax-check main / preload / scripts
+        working-directory: apps/desktop
+        run: npm run check
+
+      - name: Package AppImage + deb
+        working-directory: apps/desktop
+        env:
+          # No code-signing certificate: ship unsigned (see release notes).
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist:package
+
+      - name: List built artifacts
+        run: ls -lh apps/desktop/dist/*.AppImage apps/desktop/dist/*.deb
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kh-tech-dashboard-linux
+          path: |
+            apps/desktop/dist/*.AppImage
+            apps/desktop/dist/*.deb
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish to the desktop-v1.0.0 release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v1.0.0
+          name: KH-TECH Dashboard v1.0.0 (Ubuntu)
+          fail_on_unmatched_files: true
+          files: |
+            apps/desktop/dist/KH-TECH-Dashboard-v1.0.0.AppImage
+            apps/desktop/dist/KH-TECH-Dashboard-v1.0.0.deb
+          body: |
+            ## KH-TECH Dashboard v1.0.0 — Ubuntu desktop app
+
+            The full KH-TECH content manager as a desktop app: edit every
+            portfolio field, project galleries, offline drafts, image
+            uploads, and publish to GitHub (Pages redeploys automatically).
+            Same UI as the web dashboard — no separate setup to learn.
+
+            ### Install (pick one)
+
+            **AppImage** (portable, no install):
+
+            ```bash
+            chmod +x KH-TECH-Dashboard-v1.0.0.AppImage
+            ./KH-TECH-Dashboard-v1.0.0.AppImage
+            ```
+
+            **.deb** (installs into the app menu; Ubuntu/Debian x86_64):
+
+            ```bash
+            sudo apt install ./KH-TECH-Dashboard-v1.0.0.deb
+            ```
+
+            Then launch **KH-TECH Dashboard** from the Activities/app menu.
+
+            ### First run
+
+            Owner/repository are already preset to
+            `khalilSarme/kh-tech-portfolio`. Open **Publish / GitHub**,
+            paste a fine-grained personal access token scoped to that one
+            repository with **Contents: Read and write** (step-by-step in
+            the in-app Settings / Help section), press **Test connection**,
+            then **Load from GitHub**. Drafts, settings and the token are
+            stored only on your machine; the token is sent only to
+            `api.github.com`.
+
+            ### Notes
+
+            - Unsigned build (no code-signing certificate) — that is
+              expected for this download.
+            - No auto-update yet: download the newer release here when one
+              is published. Your drafts/token carry over.
+            - Web version stays available at
+              https://khalilsarme.github.io/kh-tech-portfolio/dashboard/
