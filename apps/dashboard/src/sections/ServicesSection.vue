@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { emptyService } from '@kh-tech/shared'
+import AppIcon from '../components/AppIcon.vue'
 import CollectionShell from '../components/CollectionShell.vue'
 import ItemCard from '../components/ItemCard.vue'
 import TextField from '../components/TextField.vue'
@@ -19,7 +20,7 @@ const c = useCollection(() => state.content.services, {
 </script>
 <template>
   <CollectionShell title="Services" subtitle="What KH-TECH offers. Order here is the order on the site."
-    v-model:search="c.search.value" add-label="+ Add service" empty-text="No services match. Add one to get started."
+    v-model:search="c.search.value" add-label="Add service" empty-text="No services match. Add one to get started."
     :count="state.content.services.length" :filtered-count="c.filtered.value.length" @add="c.add">
     <ItemCard v-for="{ item: s, index: i } in c.filtered.value" :key="s.id"
       :title="s.title" :subtitle="s.description" :badge="s.track"
@@ -29,8 +30,18 @@ const c = useCollection(() => state.content.services, {
         <TextField v-model="s.title" label="Title" :error="issueFor(`services[${i}].title`)" />
         <SelectField v-model="s.track" label="Track" :options="[
           { value: 'design', label: 'Design' }, { value: 'frontend', label: 'Front-end' }, { value: 'both', label: 'Both' }]" />
-        <SelectField v-model="s.icon" label="Icon" :options="SERVICE_ICONS.map((v) => ({ value: v, label: v }))" />
-        <TextField v-model="s.icon" label="Icon key (custom)" hint="Overrides the picker if you type a key the portfolio supports." />
+        <div class="sm:col-span-2">
+          <span class="mb-1.5 block text-[13px] font-medium opacity-80">Icon</span>
+          <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Service icon">
+            <button v-for="v in SERVICE_ICONS" :key="v" type="button" role="radio" :aria-checked="s.icon === v"
+              class="flex h-11 w-11 items-center justify-center rounded-xl border transition hover:bg-white/20"
+              :class="s.icon === v ? 'btn-accent border-transparent' : 'border-current/20'"
+              :title="v" :aria-label="`Icon ${v}`" @click="s.icon = v">
+              <AppIcon :name="v" :size="20" />
+            </button>
+          </div>
+          <p class="mt-1.5 text-xs opacity-55">Selected: <span class="font-mono">{{ s.icon }}</span> — rendered on the site exactly as shown.</p>
+        </div>
         <TextAreaField v-model="s.description" label="Description" :rows="3" class="sm:col-span-2" :error="issueFor(`services[${i}].description`)" />
         <ListEditor v-model="s.points" label="Bullet points" class="sm:col-span-2" placeholder="Add a point…" />
       </div>

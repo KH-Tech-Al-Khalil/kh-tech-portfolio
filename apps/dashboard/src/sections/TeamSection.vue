@@ -20,7 +20,7 @@ const c = useCollection(() => state.content.team, {
 </script>
 <template>
   <CollectionShell title="Team" subtitle="The people behind KH-TECH."
-    v-model:search="c.search.value" add-label="+ Add member" empty-text="No team members match."
+    v-model:search="c.search.value" add-label="Add member" empty-text="No team members match."
     :count="state.content.team.length" :filtered-count="c.filtered.value.length" @add="c.add">
     <ItemCard v-for="{ item: m, index: i } in c.filtered.value" :key="m.id"
       :title="m.name" :subtitle="`${m.role}${m.location ? ' · ' + m.location : ''}`" :badge="m.track"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import AppIcon from './AppIcon.vue'
 const props = defineProps<{ modelValue: string[]; label: string; placeholder?: string; hint?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [string[]] }>()
 const draft = ref('')
@@ -32,9 +33,9 @@ function edit(i: number, v: string) {
       <div v-for="(item, i) in modelValue" :key="i" class="flex items-center gap-1.5">
         <input class="field !py-1.5" :value="item" :aria-label="`${label} item ${i + 1}`"
           @input="edit(i, ($event.target as HTMLInputElement).value)" />
-        <button type="button" class="icon-btn" :disabled="i === 0" aria-label="Move up" @click="move(i, -1)">↑</button>
-        <button type="button" class="icon-btn" :disabled="i === modelValue.length - 1" aria-label="Move down" @click="move(i, 1)">↓</button>
-        <button type="button" class="icon-btn danger" aria-label="Remove" @click="remove(i)">✕</button>
+        <button type="button" class="icon-btn" :disabled="i === 0" aria-label="Move up" @click="move(i, -1)"><AppIcon name="chevron-up" :size="16" /></button>
+        <button type="button" class="icon-btn" :disabled="i === modelValue.length - 1" aria-label="Move down" @click="move(i, 1)"><AppIcon name="chevron-down" :size="16" /></button>
+        <button type="button" class="icon-btn danger" aria-label="Remove" @click="remove(i)"><AppIcon name="x" :size="15" /></button>
       </div>
     </div>
     <p v-else class="mb-2 text-xs opacity-50">None yet — add below.</p>
