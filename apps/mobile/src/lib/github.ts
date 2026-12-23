@@ -6,7 +6,7 @@
  * Publishing = PUT content.json with the current blob sha, which creates
  * a commit on the configured branch and triggers the GitHub Pages deploy.
  */
-import * as FileSystem from 'expo-file-system'
+import { File } from 'expo-file-system'
 import {
   DEFAULT_GITHUB_SETTINGS,
   normalizeContent,
@@ -245,9 +245,7 @@ export async function uploadImage(
   subdir: string,
   suggestedName?: string,
 ): Promise<string> {
-  const base64 = await FileSystem.readAsStringAsync(localUri, {
-    encoding: FileSystem.EncodingType.Base64,
-  })
+  const base64 = await new File(localUri).base64()
 
   const rawName =
     suggestedName?.trim() ||
