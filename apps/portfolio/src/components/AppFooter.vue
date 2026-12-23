@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { content } from '../lib/content'
+import { assetUrl, content } from '../lib/content'
 import SocialLinks from './SocialLinks.vue'
 const year = new Date().getFullYear()
 </script>
@@ -7,7 +7,11 @@ const year = new Date().getFullYear()
   <footer class="mt-24 border-t" style="border-color: var(--glass-edge)">
     <div class="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
       <div>
-        <p class="text-2xl font-black">{{ content.site.brandName }}-<span class="gradient-text">{{ content.site.brandSuffix }}</span></p>
+        <div class="flex items-center gap-3">
+          <img v-if="content.site.logo" :src="assetUrl(content.site.logo)" alt="" width="48" height="48"
+            class="h-12 w-12 rounded-2xl object-cover shadow-lg ring-1 ring-black/10 dark:ring-white/15" />
+          <p class="text-2xl font-black">{{ content.site.brandName }}-<span class="gradient-text">{{ content.site.brandSuffix }}</span></p>
+        </div>
         <p class="muted mt-2 max-w-sm leading-relaxed">{{ content.site.tagline }}</p>
         <div class="mt-5"><SocialLinks :socials="content.site.socials" /></div>
       </div>

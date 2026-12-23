@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
 import AppIcon from './components/AppIcon.vue'
+import logoUrl from './assets/logo.png'
 import ConfirmModal from './components/ConfirmModal.vue'
 import PwaBanner from './components/PwaBanner.vue'
 import OverviewSection from './sections/OverviewSection.vue'
@@ -87,7 +88,7 @@ async function quickPublish() {
     <aside class="glass fixed inset-y-0 left-0 z-40 flex w-64 flex-col transition-transform duration-300 lg:translate-x-0"
       :class="state.sidebarOpen ? 'translate-x-0' : '-translate-x-full'" aria-label="Dashboard sections">
       <div class="flex items-center gap-3 p-5">
-        <div class="btn-accent flex h-11 w-11 items-center justify-center rounded-2xl text-sm font-black">KH</div>
+        <img :src="logoUrl" alt="" width="44" height="44" class="h-11 w-11 rounded-2xl object-cover shadow-lg ring-1 ring-black/10 dark:ring-white/15" />
         <div>
           <p class="font-bold leading-tight">{{ state.content.site.brandName }}-<span class="gradient-text">{{ state.content.site.brandSuffix }}</span></p>
           <p class="text-xs opacity-60">Content dashboard</p>
