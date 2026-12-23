@@ -23,8 +23,14 @@ const frontend = computed(() => byOrder(content.team).filter((m) => m.track === 
         <TeamCard v-for="m in design" :key="m.id" :member="m" detailed />
       </div>
     </section>
+    <div v-if="!content.team.length" class="glass-card mt-4 p-12 text-center">
+      <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl" style="background: var(--glass); color: hsl(var(--accent-hue) 90% 72%)"><AppIcon name="users" :size="30" :stroke-width="1.8" /></div>
+      <h2 class="mt-4 text-2xl font-extrabold">Team profiles coming soon</h2>
+      <p class="muted mx-auto mt-2 max-w-md">We are putting the finishing touches on our team page. Until then, our services and process show exactly how we work.</p>
+      <RouterLink to="/" class="btn-ghost mt-6">Explore our services</RouterLink>
+    </div>
     <section class="glass-card mt-14 p-10 text-center" aria-labelledby="team-cta">
-      <h2 id="team-cta" class="text-2xl font-black">Want this team on your product?</h2>
+      <h2 id="team-cta" class="text-2xl font-black">{{ content.team.length ? 'Want this team on your product?' : 'Want to work with us?' }}</h2>
       <p class="muted mx-auto mt-2 max-w-lg">{{ content.site.availability }} — {{ content.site.location }}.</p>
       <RouterLink to="/contact" class="btn-primary mt-6">Contact us<AppIcon name="arrow-right" :size="17" /></RouterLink>
     </section>
