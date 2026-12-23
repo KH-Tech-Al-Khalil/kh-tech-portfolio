@@ -9,8 +9,8 @@
     "heroTitleAccent": "people love",
     "heroTitleBottom": "and build them pixel-perfect.",
     "heroLead": "KH-TECH is a two-person studio pairing UI/UX design with modern front-end engineering. From first wireframe to production Vue, React and React Native code — one team, no hand-off gap.",
-    "email": "hello@example.com",
-    "phone": "",
+    "email": "ks8929801@gmail.com",
+    "phone": "+963 992 825 109",
     "location": "Hama & Homs, Syria — working worldwide, remote-first",
     "availability": "Available for new projects — Q1 2027",
     "availabilityOpen": true,
@@ -237,6 +237,7 @@
   ],
   "projects": [
     {
+      "id": "proj_lumen-fintech-dashboard",
       "slug": "lumen-fintech-dashboard",
       "title": "Lumen Fintech Dashboard (Sample)",
       "client": "Sample project",
@@ -244,6 +245,28 @@
       "category": "product",
       "platform": "vue",
       "summary": "A dark-mode analytics dashboard for tracking accounts, cards and spending in real time.",
+      "cover": "/images/projects/lumen-fintech-dashboard-cover.svg",
+      "coverAlt": "Lumen Fintech Dashboard (Sample) cover artwork",
+      "gallery": [
+        {
+          "id": "img_lumen-fintech-dashboard_1",
+          "src": "/images/projects/lumen-fintech-dashboard-1.svg",
+          "alt": "Lumen Fintech Dashboard (Sample) — Overview screen",
+          "caption": "Overview screen"
+        },
+        {
+          "id": "img_lumen-fintech-dashboard_2",
+          "src": "/images/projects/lumen-fintech-dashboard-2.svg",
+          "alt": "Lumen Fintech Dashboard (Sample) — Accounts & cards",
+          "caption": "Accounts & cards"
+        },
+        {
+          "id": "img_lumen-fintech-dashboard_3",
+          "src": "/images/projects/lumen-fintech-dashboard-3.svg",
+          "alt": "Lumen Fintech Dashboard (Sample) — Spending analytics",
+          "caption": "Spending analytics"
+        }
+      ],
       "liveUrl": "",
       "repoUrl": "",
       "tags": [
@@ -280,32 +303,10 @@
         }
       ],
       "featured": true,
-      "order": 0,
-      "id": "proj_lumen-fintech-dashboard",
-      "cover": "/images/projects/lumen-fintech-dashboard-cover.svg",
-      "coverAlt": "Lumen Fintech Dashboard (Sample) cover artwork",
-      "gallery": [
-        {
-          "id": "img_lumen-fintech-dashboard_1",
-          "src": "/images/projects/lumen-fintech-dashboard-1.svg",
-          "alt": "Lumen Fintech Dashboard (Sample) — Overview screen",
-          "caption": "Overview screen"
-        },
-        {
-          "id": "img_lumen-fintech-dashboard_2",
-          "src": "/images/projects/lumen-fintech-dashboard-2.svg",
-          "alt": "Lumen Fintech Dashboard (Sample) — Accounts & cards",
-          "caption": "Accounts & cards"
-        },
-        {
-          "id": "img_lumen-fintech-dashboard_3",
-          "src": "/images/projects/lumen-fintech-dashboard-3.svg",
-          "alt": "Lumen Fintech Dashboard (Sample) — Spending analytics",
-          "caption": "Spending analytics"
-        }
-      ]
+      "order": 0
     },
     {
+      "id": "proj_souq-ecommerce-app",
       "slug": "souq-ecommerce-app",
       "title": "Souq E-Commerce App (Sample)",
       "client": "Sample project",
@@ -313,6 +314,28 @@
       "category": "uiux",
       "platform": "react-native",
       "summary": "Mobile shopping experience with smart search, one-tap checkout and order tracking.",
+      "cover": "/images/projects/souq-ecommerce-app-cover.svg",
+      "coverAlt": "Souq E-Commerce App (Sample) cover artwork",
+      "gallery": [
+        {
+          "id": "img_souq-ecommerce-app_1",
+          "src": "/images/projects/souq-ecommerce-app-1.svg",
+          "alt": "Souq E-Commerce App (Sample) — Home & categories",
+          "caption": "Home & categories"
+        },
+        {
+          "id": "img_souq-ecommerce-app_2",
+          "src": "/images/projects/souq-ecommerce-app-2.svg",
+          "alt": "Souq E-Commerce App (Sample) — Product detail",
+          "caption": "Product detail"
+        },
+        {
+          "id": "img_souq-ecommerce-app_3",
+          "src": "/images/projects/souq-ecommerce-app-3.svg",
+          "alt": "Souq E-Commerce App (Sample) — Checkout flow",
+          "caption": "Checkout flow"
+        }
+      ],
       "liveUrl": "",
       "repoUrl": "",
       "tags": [
@@ -348,32 +371,10 @@
         }
       ],
       "featured": true,
-      "order": 1,
-      "id": "proj_souq-ecommerce-app",
-      "cover": "/images/projects/souq-ecommerce-app-cover.svg",
-      "coverAlt": "Souq E-Commerce App (Sample) cover artwork",
-      "gallery": [
-        {
-          "id": "img_souq-ecommerce-app_1",
-          "src": "/images/projects/souq-ecommerce-app-1.svg",
-          "alt": "Souq E-Commerce App (Sample) — Home & categories",
-          "caption": "Home & categories"
-        },
-        {
-          "id": "img_souq-ecommerce-app_2",
-          "src": "/images/projects/souq-ecommerce-app-2.svg",
-          "alt": "Souq E-Commerce App (Sample) — Product detail",
-          "caption": "Product detail"
-        },
-        {
-          "id": "img_souq-ecommerce-app_3",
-          "src": "/images/projects/souq-ecommerce-app-3.svg",
-          "alt": "Souq E-Commerce App (Sample) — Checkout flow",
-          "caption": "Checkout flow"
-        }
-      ]
+      "order": 1
     },
     {
+      "id": "proj_clinic-booking-platform",
       "slug": "clinic-booking-platform",
       "title": "Clinic Booking Platform (Sample)",
       "client": "Sample project",
@@ -381,6 +382,28 @@
       "category": "frontend",
       "platform": "react",
       "summary": "Appointment booking for clinics: doctor search, live slots and patient reminders.",
+      "cover": "/images/projects/clinic-booking-platform-cover.svg",
+      "coverAlt": "Clinic Booking Platform (Sample) cover artwork",
+      "gallery": [
+        {
+          "id": "img_clinic-booking-platform_1",
+          "src": "/images/projects/clinic-booking-platform-1.svg",
+          "alt": "Clinic Booking Platform (Sample) — Doctor search",
+          "caption": "Doctor search"
+        },
+        {
+          "id": "img_clinic-booking-platform_2",
+          "src": "/images/projects/clinic-booking-platform-2.svg",
+          "alt": "Clinic Booking Platform (Sample) — Pick a time slot",
+          "caption": "Pick a time slot"
+        },
+        {
+          "id": "img_clinic-booking-platform_3",
+          "src": "/images/projects/clinic-booking-platform-3.svg",
+          "alt": "Clinic Booking Platform (Sample) — Confirmation & reminders",
+          "caption": "Confirmation & reminders"
+        }
+      ],
       "liveUrl": "",
       "repoUrl": "",
       "tags": [
@@ -416,32 +439,10 @@
         }
       ],
       "featured": true,
-      "order": 2,
-      "id": "proj_clinic-booking-platform",
-      "cover": "/images/projects/clinic-booking-platform-cover.svg",
-      "coverAlt": "Clinic Booking Platform (Sample) cover artwork",
-      "gallery": [
-        {
-          "id": "img_clinic-booking-platform_1",
-          "src": "/images/projects/clinic-booking-platform-1.svg",
-          "alt": "Clinic Booking Platform (Sample) — Doctor search",
-          "caption": "Doctor search"
-        },
-        {
-          "id": "img_clinic-booking-platform_2",
-          "src": "/images/projects/clinic-booking-platform-2.svg",
-          "alt": "Clinic Booking Platform (Sample) — Pick a time slot",
-          "caption": "Pick a time slot"
-        },
-        {
-          "id": "img_clinic-booking-platform_3",
-          "src": "/images/projects/clinic-booking-platform-3.svg",
-          "alt": "Clinic Booking Platform (Sample) — Confirmation & reminders",
-          "caption": "Confirmation & reminders"
-        }
-      ]
+      "order": 2
     },
     {
+      "id": "proj_pulse-saas-landing",
       "slug": "pulse-saas-landing",
       "title": "Pulse SaaS Landing (Sample)",
       "client": "Sample project",
@@ -449,6 +450,28 @@
       "category": "uiux",
       "platform": "uiux",
       "summary": "A glassmorphism marketing site concept for a SaaS analytics product.",
+      "cover": "/images/projects/pulse-saas-landing-cover.svg",
+      "coverAlt": "Pulse SaaS Landing (Sample) cover artwork",
+      "gallery": [
+        {
+          "id": "img_pulse-saas-landing_1",
+          "src": "/images/projects/pulse-saas-landing-1.svg",
+          "alt": "Pulse SaaS Landing (Sample) — Hero section",
+          "caption": "Hero section"
+        },
+        {
+          "id": "img_pulse-saas-landing_2",
+          "src": "/images/projects/pulse-saas-landing-2.svg",
+          "alt": "Pulse SaaS Landing (Sample) — Feature glass cards",
+          "caption": "Feature glass cards"
+        },
+        {
+          "id": "img_pulse-saas-landing_3",
+          "src": "/images/projects/pulse-saas-landing-3.svg",
+          "alt": "Pulse SaaS Landing (Sample) — Pricing section",
+          "caption": "Pricing section"
+        }
+      ],
       "liveUrl": "",
       "repoUrl": "",
       "tags": [
@@ -483,32 +506,10 @@
         }
       ],
       "featured": false,
-      "order": 3,
-      "id": "proj_pulse-saas-landing",
-      "cover": "/images/projects/pulse-saas-landing-cover.svg",
-      "coverAlt": "Pulse SaaS Landing (Sample) cover artwork",
-      "gallery": [
-        {
-          "id": "img_pulse-saas-landing_1",
-          "src": "/images/projects/pulse-saas-landing-1.svg",
-          "alt": "Pulse SaaS Landing (Sample) — Hero section",
-          "caption": "Hero section"
-        },
-        {
-          "id": "img_pulse-saas-landing_2",
-          "src": "/images/projects/pulse-saas-landing-2.svg",
-          "alt": "Pulse SaaS Landing (Sample) — Feature glass cards",
-          "caption": "Feature glass cards"
-        },
-        {
-          "id": "img_pulse-saas-landing_3",
-          "src": "/images/projects/pulse-saas-landing-3.svg",
-          "alt": "Pulse SaaS Landing (Sample) — Pricing section",
-          "caption": "Pricing section"
-        }
-      ]
+      "order": 3
     },
     {
+      "id": "proj_delivery-ui-kit",
       "slug": "delivery-ui-kit",
       "title": "Delivery UI Kit (Sample)",
       "client": "Sample project",
@@ -516,6 +517,28 @@
       "category": "uiux",
       "platform": "uiux",
       "summary": "A reusable UI kit for food-delivery apps: menus, cart, tracking and ratings.",
+      "cover": "/images/projects/delivery-ui-kit-cover.svg",
+      "coverAlt": "Delivery UI Kit (Sample) cover artwork",
+      "gallery": [
+        {
+          "id": "img_delivery-ui-kit_1",
+          "src": "/images/projects/delivery-ui-kit-1.svg",
+          "alt": "Delivery UI Kit (Sample) — Restaurant list",
+          "caption": "Restaurant list"
+        },
+        {
+          "id": "img_delivery-ui-kit_2",
+          "src": "/images/projects/delivery-ui-kit-2.svg",
+          "alt": "Delivery UI Kit (Sample) — Menu & cart",
+          "caption": "Menu & cart"
+        },
+        {
+          "id": "img_delivery-ui-kit_3",
+          "src": "/images/projects/delivery-ui-kit-3.svg",
+          "alt": "Delivery UI Kit (Sample) — Live order tracking",
+          "caption": "Live order tracking"
+        }
+      ],
       "liveUrl": "",
       "repoUrl": "",
       "tags": [
@@ -550,32 +573,10 @@
         }
       ],
       "featured": false,
-      "order": 4,
-      "id": "proj_delivery-ui-kit",
-      "cover": "/images/projects/delivery-ui-kit-cover.svg",
-      "coverAlt": "Delivery UI Kit (Sample) cover artwork",
-      "gallery": [
-        {
-          "id": "img_delivery-ui-kit_1",
-          "src": "/images/projects/delivery-ui-kit-1.svg",
-          "alt": "Delivery UI Kit (Sample) — Restaurant list",
-          "caption": "Restaurant list"
-        },
-        {
-          "id": "img_delivery-ui-kit_2",
-          "src": "/images/projects/delivery-ui-kit-2.svg",
-          "alt": "Delivery UI Kit (Sample) — Menu & cart",
-          "caption": "Menu & cart"
-        },
-        {
-          "id": "img_delivery-ui-kit_3",
-          "src": "/images/projects/delivery-ui-kit-3.svg",
-          "alt": "Delivery UI Kit (Sample) — Live order tracking",
-          "caption": "Live order tracking"
-        }
-      ]
+      "order": 4
     },
     {
+      "id": "proj_folio-portfolio-template",
       "slug": "folio-portfolio-template",
       "title": "Folio Portfolio Template (Sample)",
       "client": "Sample project",
@@ -583,6 +584,28 @@
       "category": "frontend",
       "platform": "vue",
       "summary": "A portfolio template with a content dashboard — the same idea powering this very site.",
+      "cover": "/images/projects/folio-portfolio-template-cover.svg",
+      "coverAlt": "Folio Portfolio Template (Sample) cover artwork",
+      "gallery": [
+        {
+          "id": "img_folio-portfolio-template_1",
+          "src": "/images/projects/folio-portfolio-template-1.svg",
+          "alt": "Folio Portfolio Template (Sample) — Home page",
+          "caption": "Home page"
+        },
+        {
+          "id": "img_folio-portfolio-template_2",
+          "src": "/images/projects/folio-portfolio-template-2.svg",
+          "alt": "Folio Portfolio Template (Sample) — Project gallery",
+          "caption": "Project gallery"
+        },
+        {
+          "id": "img_folio-portfolio-template_3",
+          "src": "/images/projects/folio-portfolio-template-3.svg",
+          "alt": "Folio Portfolio Template (Sample) — Content dashboard",
+          "caption": "Content dashboard"
+        }
+      ],
       "liveUrl": "",
       "repoUrl": "",
       "tags": [
@@ -618,30 +641,7 @@
         }
       ],
       "featured": false,
-      "order": 5,
-      "id": "proj_folio-portfolio-template",
-      "cover": "/images/projects/folio-portfolio-template-cover.svg",
-      "coverAlt": "Folio Portfolio Template (Sample) cover artwork",
-      "gallery": [
-        {
-          "id": "img_folio-portfolio-template_1",
-          "src": "/images/projects/folio-portfolio-template-1.svg",
-          "alt": "Folio Portfolio Template (Sample) — Home page",
-          "caption": "Home page"
-        },
-        {
-          "id": "img_folio-portfolio-template_2",
-          "src": "/images/projects/folio-portfolio-template-2.svg",
-          "alt": "Folio Portfolio Template (Sample) — Project gallery",
-          "caption": "Project gallery"
-        },
-        {
-          "id": "img_folio-portfolio-template_3",
-          "src": "/images/projects/folio-portfolio-template-3.svg",
-          "alt": "Folio Portfolio Template (Sample) — Content dashboard",
-          "caption": "Content dashboard"
-        }
-      ]
+      "order": 5
     }
   ],
   "testimonials": [
