@@ -1,0 +1,93 @@
+name: Deploy portfolio + dashboard to GitHub Pages
+
+# Works under ANY repository name: the Pages base path is derived from
+# github.event.repository.name at build time.
+#   - Project site  (<owner>/<repo>)            -> base /<repo>/
+#   - User site     (<owner>/<owner>.github.io) -> base /
+# The portfolio is served at the base, the dashboard at <base>dashboard/.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Derive Pages base path from repository name
+        id: base
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          repo_lc="$(printf '%s' "$REPO_NAME" | tr '[:upper:]' '[:lower:]')"
+          owner_lc="$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')"
+          if [ "$repo_lc" = "${owner_lc}.github.io" ]; then
+            base="/"
+          else
+            base="/${REPO_NAME}/"
+          fi
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
+          echo "Repository ${REPO_OWNER}/${REPO_NAME} -> Pages base ${base} (dashboard at ${base}dashboard/)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            apps/portfolio/package-lock.json
+            apps/dashboard/package-lock.json
+
+      - name: Build portfolio (served at the Pages base)
+        working-directory: apps/portfolio
+        env:
+          VITE_BASE: ${{ steps.base.outputs.base }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build dashboard (served at <base>dashboard/)
+        working-directory: apps/dashboard
+        env:
+          VITE_BASE: ${{ steps.base.outputs.base }}dashboard/
+        run: |
+          npm ci
+          npm run build
+
+      - name: Assemble Pages artifact
+        run: |
+          mkdir -p _site/dashboard
+          cp -r apps/portfolio/dist/. _site/
+          cp -r apps/dashboard/dist/. _site/dashboard/
+          # SPA fallback: GitHub Pages serves 404.html for unknown paths,
+          # so deep links like <base>work/<slug> load the portfolio app.
+          cp _site/index.html _site/404.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
