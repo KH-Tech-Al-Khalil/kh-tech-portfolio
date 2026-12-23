@@ -1,7 +1,7 @@
 import { normalizeContent, type PortfolioContent } from '@kh-tech/shared'
 import raw from '../data/content.json'
 
-/** THE content source — committed by the dashboard / mobile managers. */
+/** THE content source — committed by the dashboard manager. */
 export const content: PortfolioContent = normalizeContent(raw)
 
 /** Resolve a content image path against Vite's BASE_URL (e.g. /<repo>/). */

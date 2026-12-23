@@ -56,8 +56,8 @@ downloads.
 Drafts, GitHub settings and the token live in the app's local storage
 (`~/.config/KH-TECH Dashboard/`, Electron `userData`), separate from the
 web dashboard's browser storage, and the token is sent only to
-`api.github.com`. The same token can be pasted into web, desktop and
-mobile, or each can have its own.
+`api.github.com`. The same token can be pasted into web and desktop,
+or each can have its own.
 
 Desktop extras: single-instance (relaunching focuses the open window),
 remembered window size/position/maximized, native menu
@@ -163,7 +163,7 @@ to `electron-builder.yml`, add the `electron-updater` dependency, call
 - Image previews of not-yet-published `/images/…` paths show
   "Preview unavailable" until the image is committed/published (same as
   the web dashboard); pending uploads preview locally before upload.
-- Drafts/token are per-install: desktop, web and mobile each keep their
+- Drafts/token are per-install: desktop and web each keep their
   own local storage (publish/load via GitHub is the sync point).
 - The renderer is the dashboard as-is, so desktop inherits its
   behaviour — including that a token with Contents write access to the

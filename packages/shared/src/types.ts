@@ -1,11 +1,14 @@
 /*
  * KH-TECH shared content model — single source of truth for:
  *   • apps/portfolio  (public site)
- *   • apps/dashboard  (web content manager, served at /dashboard/)
- *   • apps/mobile     (Expo / React Native content manager)
+ *   • apps/dashboard  (web content manager + installable PWA, /dashboard/)
+ *   • apps/desktop    (Electron shell wrapping the dashboard)
+ *
+ * (The former Expo mobile manager is archived on the
+ * archive/mobile-app branch; the dashboard PWA is the mobile manager.)
  *
  * The data itself lives in apps/portfolio/src/data/content.json and is
- * edited through the dashboard or the mobile app, which commit it back
+ * edited through the dashboard, which commits it back
  * to GitHub (triggering the GitHub Pages deploy).
  */
 
@@ -21,10 +24,10 @@ export const CONTENT_VERSION = 2
  * Where the managers read/write content on GitHub.
  *
  * The defaults below point at the live KH-TECH repository so the
- * dashboard, mobile and desktop managers work out of the box (the user
+ * dashboard and desktop managers work out of the box (the user
  * only adds a fine-grained PAT). Every value stays editable in each
- * app's settings (persisted locally: browser localStorage / phone
- * AsyncStorage / desktop localStorage) for forks or renames.
+ * app's settings (persisted locally: browser / desktop localStorage)
+ * for forks or renames.
  */
 export interface GitHubRepoSettings {
   /** GitHub username / organisation that owns the repository. */
