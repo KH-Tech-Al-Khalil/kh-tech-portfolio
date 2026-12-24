@@ -8,7 +8,7 @@ web **dashboard** (also an installable **PWA** — the mobile manager) and an
 Live deployment (this repository, `khalilSarme/kh-tech-portfolio`):
 
 - Live site: https://khalilsarme.github.io/kh-tech-portfolio/
-- Dashboard: https://khalilsarme.github.io/kh-tech-portfolio/dashboard/
+- Dashboard (login-gated, team only): https://kh-tech-dashboard.pages.dev
 - Ubuntu AppImage/.deb: see **Releases** on GitHub (`desktop-v*` tags).
 - Phone: install the dashboard PWA from the dashboard URL (below).
 
@@ -20,7 +20,8 @@ is still derived from the repository name, so renaming just works.
 For a fork named `<repo>` owned by `<owner>`:
 
 (If you name the repo `<owner>.github.io`, the site serves at
-`https://<owner>.github.io/` and the dashboard at `/dashboard/`.)
+`https://<owner>.github.io/`.) The dashboard is never part of the public
+Pages site — it is hosted separately behind a login gate (below).
 
 ## Architecture
 
@@ -39,7 +40,7 @@ kh-tech-portfolio/
 │   ├── dashboard/         # Vue 3 + Vite + TS + Tailwind v4 (web/PWA manager)
 │   └── desktop/           # Electron shell wrapping the dashboard (Ubuntu)
 └── .github/workflows/
-    ├── deploy-pages.yml   # builds portfolio at / and dashboard at /dashboard/
+    ├── deploy-pages.yml   # builds + deploys the portfolio only (GitHub Pages)
     └── build-desktop.yml  # builds AppImage + .deb, attaches to a Release
 ```
 
@@ -51,7 +52,8 @@ kh-tech-portfolio/
    image galleries, testimonials), and **publish by committing the updated
    `content.json`** back to this repo via the GitHub Contents API.
 3. That commit triggers the GitHub Pages workflow, which rebuilds the
-   portfolio + dashboard and redeploys. Live in ~1–2 minutes.
+   portfolio and redeploys it (the dashboard redeploys separately on
+   Cloudflare Pages). Live in ~1–2 minutes.
 4. Uploaded images are committed to `apps/portfolio/public/images/...` the
    same way and referenced as `/images/...`.
 5. The dashboard autosaves **offline drafts** (browser `localStorage`),
@@ -94,8 +96,9 @@ private repo requires a paid plan).
    "GitHub Actions"**.
 4. The `deploy-pages.yml` workflow derives the base path from the repository
    name (`/<repo>/`, or `/` for a `<owner>.github.io` repo), builds the
-   portfolio at that base and the dashboard at `<base>dashboard/`, assembles
-   one Pages artifact (with a `404.html` SPA fallback for deep links), and
+   portfolio at that base, assembles one Pages artifact (with a `404.html`
+   SPA fallback for deep links; no dashboard — it is login-gated on
+   Cloudflare Pages), and
    deploys. Every later push to `main` — including content publishes from the
    dashboard — redeploys automatically. Renaming the repo later
    just works; update the owner/repo fields in the managers to match.
@@ -107,9 +110,9 @@ Keep `apps/*/package-lock.json` committed — CI uses `npm ci`.
 All managers ship preset to owner `khalilSarme`, repository
 `kh-tech-portfolio`, branch `main`. On first run you only add your token:
 
-1. **Dashboard** (https://khalilsarme.github.io/kh-tech-portfolio/dashboard/)
-   → **Publish / GitHub**: paste your token (below), **Test connection**,
-   then **Load from GitHub**.
+1. **Dashboard** (https://kh-tech-dashboard.pages.dev — sign in with your
+   own GitHub token at the login gate first) → **Publish / GitHub**: paste
+   your token (below), **Test connection**, then **Load from GitHub**.
 2. **Ubuntu desktop app** → **Publish**: same — paste the token, test,
    load. (Owner/repository fields remain editable.)
 3. **Phone**: install the dashboard PWA (next section) and do step 1 in it.
@@ -120,8 +123,8 @@ Settings and the token persist only on the device (browser / desktop
 ### Install the dashboard as a phone app (PWA)
 
 The web dashboard is also an installable PWA — the easiest manager on
-Android: open https://khalilsarme.github.io/kh-tech-portfolio/dashboard/
-in Chrome and tap **Install app** (in-app banner, or Chrome menu ⋮ →
+Android: open https://kh-tech-dashboard.pages.dev in Chrome, sign in at
+the login gate with your token, and tap **Install app** (in-app banner, or Chrome menu ⋮ →
 **Install app** / **Add to Home screen**). On iOS Safari use Share →
 **Add to Home Screen**. It runs full-screen, opens offline (drafts keep
 autosaving; publishing needs a connection), offers Projects/Publish

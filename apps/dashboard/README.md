@@ -3,7 +3,10 @@
 Web content manager for the KH-TECH portfolio. Edits every field of
 `apps/portfolio/src/data/content.json` (via the shared types in
 `packages/shared`) and publishes by committing to GitHub, which triggers
-the GitHub Pages deploy.
+the GitHub Pages deploy of the portfolio. The dashboard itself is hosted
+separately on Cloudflare Pages behind a login gate —
+**https://kh-tech-dashboard.pages.dev** (team only; it is not part of
+the public GitHub Pages site).
 
 ## Develop
 
@@ -15,9 +18,8 @@ npm run preview    # serve dist/
 npm run typecheck
 ```
 
-Deploy base path: `VITE_BASE=/<repo>/dashboard/ npm run build`
-(defaults to `/` for local dev; the Pages workflow derives `<repo>`
-from the repository name automatically).
+Deploy base path: `VITE_BASE=/ npm run build` (root of its own
+Cloudflare Pages site; also the default for local dev).
 
 ## How it works
 
@@ -87,7 +89,8 @@ never share the owner's PAT.
 2. Each member creates a fine-grained PAT from their own account:
    only this repository, **Contents: Read and write** +
    **Pull requests: Read and write**, with an expiry (e.g. 90 days).
-3. On their own device they open the dashboard, select **Pull request**
+3. On their own device they open https://kh-tech-dashboard.pages.dev,
+   sign in at the login gate with their token, select **Pull request**
    mode in Publish / GitHub, paste their token, and Test connection
    (shows "Publishing as @login" and their `content/<login>` branch).
 4. **Submit for review** opens a PR; the owner reviews/merges on
@@ -95,14 +98,16 @@ never share the owner's PAT.
 5. Revoking a member = remove them from Collaborators; their token
    stops working immediately and nobody else is affected.
 
-Recommended branch protection on `main` (repo → Settings → Branches):
-require a pull request before merging, require **1 approval**, dismiss
-stale approvals, block force pushes and deletions — with the owner
-allowed to bypass (admin bypass) so Direct mode keeps working for them.
+Branch protection on `main` (repo → Settings → Branches): require a
+pull request before merging, require **1 approval** and **review from
+Code Owners** (`.github/CODEOWNERS` assigns everything to
+`@khalilSarme`), dismiss stale approvals, block force pushes and
+deletions — with the owner allowed to bypass (admin bypass) so Direct
+mode keeps working for them.
 
 ## Standalone hosting behind the login gate (Cloudflare Pages)
 
-The dashboard also builds as its own site at root base
+The dashboard builds as its own site at root base
 (`VITE_BASE=/ npm run build`) for Cloudflare Pages
 (`wrangler.jsonc`, `public/_headers`, `public/_redirects`), where
 Pages Functions in `functions/` gate every route behind a team login:
