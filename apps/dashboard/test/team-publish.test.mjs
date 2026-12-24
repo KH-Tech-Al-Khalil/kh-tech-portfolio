@@ -102,4 +102,36 @@ mockFetch((path, method) => {
 await assert.rejects(() => gh.publishViaPullRequest(settings, content, 'msg'), /Nothing to submit/)
 assert.ok(!calls.some(c => c.method === 'PUT' || (c.path.endsWith('/pulls') && c.method === 'POST')))
 
+// 6) mode forcing: known non-owner always pull-request; owner/unknown keep stored
+assert.equal(gh.effectivePublishMode('esmaeel', 'khalilSarme', 'direct'), 'pull-request')
+assert.equal(gh.effectivePublishMode('esmaeel', 'khalilSarme', 'pull-request'), 'pull-request')
+assert.equal(gh.effectivePublishMode('KhalilSarme', 'khalilSarme', 'direct'), 'direct')
+assert.equal(gh.effectivePublishMode('khalilSarme', 'khalilSarme', 'pull-request'), 'pull-request')
+assert.equal(gh.effectivePublishMode('', 'khalilSarme', 'direct'), 'direct')
+assert.ok(gh.isNonOwner('esmaeel', 'khalilSarme') && !gh.isNonOwner('', 'khalilSarme') && !gh.isNonOwner('KHALILSARME', 'khalilSarme'))
+
+// 7) image upload: member with stored "direct" still commits to member branch
+const fakeFile = { name: 'Shot.PNG', arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }
+mockFetch((path, method) => {
+  if (path === '/user') return { status: 200, body: { login: 'esmaeel' } }
+  if (path.endsWith('/git/ref/heads/main')) return { status: 200, body: { object: { sha: 'base1' } } }
+  if (path.endsWith('/git/ref/heads/content/esmaeel')) return { status: 200, body: { object: { sha: 'base1' } } }
+  if (path.includes('/pulls?')) return { status: 200, body: [] }
+  if (path.includes('/contents/') && method === 'GET') return { status: 404, body: { message: 'Not Found' } }
+  if (path.includes('/contents/') && method === 'PUT') return { status: 200, body: { content: { sha: 'img1' }, commit: { html_url: 'https://x/c' } } }
+  throw new Error('unexpected ' + method + ' ' + path)
+})
+await gh.uploadImage({ ...settings, publishMode: 'direct' }, fakeFile, 'projects')
+assert.equal(calls.find(c => c.method === 'PUT').body.branch, 'content/esmaeel')
+
+// 8) image upload: owner in direct mode still commits to main
+mockFetch((path, method) => {
+  if (path === '/user') return { status: 200, body: { login: 'khalilSarme' } }
+  if (path.includes('/contents/') && method === 'GET') return { status: 404, body: { message: 'Not Found' } }
+  if (path.includes('/contents/') && method === 'PUT') return { status: 200, body: { content: { sha: 'img2' }, commit: { html_url: 'https://x/c' } } }
+  throw new Error('unexpected ' + method + ' ' + path)
+})
+await gh.uploadImage({ ...settings, publishMode: 'direct' }, fakeFile, 'projects')
+assert.equal(calls.find(c => c.method === 'PUT').body.branch, 'main')
+
 console.log('team-publish tests: all passed')

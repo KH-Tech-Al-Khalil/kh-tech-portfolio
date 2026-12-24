@@ -27,6 +27,25 @@ export const defaultGitHubSettings = (): GitHubSettings => ({
   publishMode: 'direct',
 })
 
+/** True when the token's login is the repository owner (case-insensitive). */
+export function isRepoOwner(login: string, owner: string): boolean {
+  return !!login.trim() && login.trim().toLowerCase() === owner.trim().toLowerCase()
+}
+
+/** True only once identity is known AND it is not the owner. */
+export function isNonOwner(login: string, owner: string): boolean {
+  return !!login.trim() && !isRepoOwner(login, owner)
+}
+
+/**
+ * Effective publish mode: a known non-owner is ALWAYS pull-request,
+ * whatever is stored. Unknown identity (no token yet) keeps the stored
+ * mode so first-run setup is unaffected; the owner keeps their choice.
+ */
+export function effectivePublishMode(login: string, owner: string, stored: PublishMode): PublishMode {
+  return isNonOwner(login, owner) ? 'pull-request' : stored
+}
+
 const KEY = 'kh-tech-github'
 
 export function loadGitHubSettings(): GitHubSettings {
@@ -168,11 +187,13 @@ export function sanitizeFilename(name: string): string {
  * return its public path ("/images/<subdir>/<name>").
  */
 export async function uploadImage(s: GitHubSettings, file: File, subdir: string): Promise<string> {
-  // In pull-request mode images must land on the member branch, never on
-  // the protected base branch; they join the PR at submit time.
+  // Images must land on the member branch for team members, never on the
+  // protected base branch; they join the PR at submit time. Identity is
+  // checked even in stored "direct" mode so a member who never opened
+  // Publish settings still cannot commit uploads to main.
   let targetBranch = s.branch
-  if (s.publishMode === 'pull-request') {
-    const login = await fetchLogin(s)
+  const login = await fetchLogin(s)
+  if (effectivePublishMode(login, s.owner, s.publishMode) === 'pull-request') {
     targetBranch = (await ensureMemberBranch(s, login)).branch
   }
   const cleanSub = subdir.replace(/^\/+|\/+$/g, '')

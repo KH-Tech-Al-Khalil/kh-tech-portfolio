@@ -9,7 +9,7 @@ import { loadContent, memberBranchName, testConnection } from '../lib/github'
 import { sectionForPath } from '../lib/helpers'
 import {
   askConfirm, copyJson, errors, exportJson, githubConfigured, goSection, importJsonFile,
-  isDirty, publishFlow, refreshLogin, replaceContent, siteUrl, state, toast, warnings,
+  isDirty, isMember, publishFlow, refreshLogin, replaceContent, siteUrl, state, toast, warnings,
 } from '../lib/store'
 
 const commitMessage = ref('content: update portfolio content via dashboard')
@@ -122,25 +122,37 @@ function onImport(e: Event) {
 </script>
 <template>
   <div class="space-y-4">
-    <SectionCard title="GitHub connection" subtitle="First-run setup: owner/repository are preset to khalilSarme/kh-tech-portfolio — just paste a fine-grained token scoped to it (both fields stay editable for forks/renames). Settings + token are stored only on this device (localStorage) and sent only to api.github.com.">
+    <SectionCard title="GitHub connection" subtitle="First-run setup: owner/repository are preset to khalilSarme/kh-tech-portfolio — just paste a fine-grained token scoped to it. Settings + token are stored only on this device (localStorage) and sent only to api.github.com.">
+      <div v-if="isMember" class="glass-soft mb-4 rounded-2xl p-4" role="status">
+        <p class="flex items-center gap-2 text-sm font-semibold"><AppIcon name="git-pull-request" :size="16" />Team member publishing</p>
+        <dl class="mt-2 grid gap-1 text-sm opacity-85 sm:grid-cols-2">
+          <div>Publishing as <strong>@{{ state.githubLogin }}</strong></div>
+          <div>Your branch: <span class="font-mono">{{ memberBranch }}</span></div>
+          <div>Target branch: <span class="font-mono">{{ state.github.branch }}</span> (after owner review)</div>
+          <div>Action: <strong>Submit for review</strong></div>
+        </dl>
+        <p class="mt-2 text-sm opacity-70">Direct publishing is owner-only. Your changes go to your branch <span class="font-mono">{{ memberBranch }}</span> and open a Pull Request for review — nothing goes live until the owner merges it.</p>
+      </div>
       <div class="grid gap-4 sm:grid-cols-2">
-        <TextField v-model="state.github.owner" label="Owner" placeholder="khalilSarme"
-          hint="Preset to khalilSarme. Change only for a fork/rename." />
-        <TextField v-model="state.github.repo" label="Repository" placeholder="kh-tech-portfolio"
-          hint="Preset to kh-tech-portfolio. Any name works; the Pages URL follows it." />
-        <TextField v-model="state.github.branch" label="Branch" hint="Usually main." />
-        <TextField v-model="state.github.contentPath" label="Content path" hint="Leave as-is unless you moved content.json." />
-        <TextField v-model="state.github.imagesDir" label="Images directory" class="sm:col-span-2"
-          hint="Uploaded images are committed here and served as /images/…" />
+        <TextField v-model="state.github.owner" label="Owner" placeholder="khalilSarme" :readonly="isMember"
+          :hint="isMember ? 'Locked for team members.' : 'Preset to khalilSarme. Change only for a fork/rename.'" />
+        <TextField v-model="state.github.repo" label="Repository" placeholder="kh-tech-portfolio" :readonly="isMember"
+          :hint="isMember ? 'Locked for team members.' : 'Preset to kh-tech-portfolio. Any name works; the Pages URL follows it.'" />
+        <TextField v-model="state.github.branch" label="Branch (base)" :readonly="isMember"
+          :hint="isMember ? `Base branch — your work is committed to ${memberBranch} and merged into ${state.github.branch} after review.` : 'Usually main. Team members commit to their own content/<login> branch and merge into this branch after review.'" />
+        <TextField v-model="state.github.contentPath" label="Content path" :readonly="isMember"
+          :hint="isMember ? 'Locked for team members.' : 'Leave as-is unless you moved content.json.'" />
+        <TextField v-model="state.github.imagesDir" label="Images directory" class="sm:col-span-2" :readonly="isMember"
+          :hint="isMember ? 'Locked for team members. Your uploads are committed to your branch.' : 'Uploaded images are committed here and served as /images/…'" />
         <div class="sm:col-span-2">
           <p class="mb-2 text-sm font-semibold">Publish mode</p>
           <div class="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Publish mode">
-            <button type="button" role="radio" :aria-checked="!isPrMode"
-              class="rounded-2xl border p-4 text-left transition"
+            <button type="button" role="radio" :aria-checked="!isPrMode" :disabled="isMember"
+              class="rounded-2xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-45"
               :class="!isPrMode ? 'border-current/60 bg-white/25 dark:bg-white/10' : 'border-current/15 hover:bg-white/15'"
               @click="state.github.publishMode = 'direct'">
-              <span class="flex items-center gap-2 font-medium"><AppIcon name="rocket" :size="16" />Direct publish</span>
-              <span class="mt-1 block text-sm opacity-70">Owner only. Commits straight to {{ state.github.branch }} and the live site redeploys immediately.</span>
+              <span class="flex items-center gap-2 font-medium"><AppIcon :name="isMember ? 'lock' : 'rocket'" :size="16" />Direct publish</span>
+              <span class="mt-1 block text-sm opacity-70">{{ isMember ? `Direct publishing is owner-only. Your changes go to your branch ${memberBranch} and open a Pull Request for review.` : `Owner only. Commits straight to ${state.github.branch} and the live site redeploys immediately.` }}</span>
             </button>
             <button type="button" role="radio" :aria-checked="isPrMode"
               class="rounded-2xl border p-4 text-left transition"
