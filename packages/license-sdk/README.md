@@ -25,7 +25,7 @@ initialize it once, as early as possible on page load:
     apiUrl: 'https://kh-tech-dashboard.pages.dev/api/license',
     licenseKey: 'KH-XXXX-XXXX-XXXX', // the customer's key
     product: 'my-app',               // product id from the License Manager
-    publicKey: 'MCowBQYDK2VwAyEA...', // base64 SPKI Ed25519 public key
+    publicKey: 'MCowBQYDK2VwAyEA...', // from GET /api/license/public-key
     graceDays: 7,
     contact: 'support@your-domain.com',
     onStatus: (s) => {
@@ -144,23 +144,19 @@ dispatched as a `kh-license-status` window event) looks like:
 ## Embedding the public key
 
 The License Manager signs tokens with an Ed25519 private key that never
-leaves the server. Embed only the matching public key, as base64-encoded
-SPKI (DER) - the same form WebCrypto's `importKey('spki', ...)` expects.
-Export it from the server key pair once, for example with Node:
-
-```js
-import { createPublicKey } from 'node:crypto';
-
-const publicKey = createPublicKey(privateKeyPemOrJwk);
-const spkiBase64 = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
-console.log(spkiBase64); // paste this into the SDK config as publicKey
-```
-
-Or with OpenSSL, from a PEM public key file:
+leaves the server (the keypair auto-provisions server-side on first
+use). Embed only the matching public key, as base64-encoded SPKI (DER) -
+the same form WebCrypto's `importKey('spki', ...)` expects. Fetch it
+once from the License Manager and paste it into the SDK config:
 
 ```sh
-openssl pkey -pubin -in public.pem -outform DER | base64 -w0
+curl https://kh-tech-dashboard.pages.dev/api/license/public-key
+# { "ok": true, "public_key": "MCowBQYDK2VwAyEA..." }
 ```
+
+It is also displayed in the dashboard's Licenses section. Fetch it at
+build/integration time and embed the value in the client — do not fetch
+it at runtime, or a substituted response could swap the trust anchor.
 
 The public key is not a secret; it is safe to ship in client code. Rotating
 the signing key means shipping an SDK config update with the new public key,

@@ -16,6 +16,7 @@ function fakeDb() {
   const licenses = new Map()
   const activations = []
   const audit = []
+  const settings = new Map()
   const prepare = (sql) => {
     let binds = []
     const stmt = {
@@ -31,6 +32,11 @@ function fakeDb() {
         if (sql.startsWith('INSERT INTO activations')) {
           const [id, license_id, device_id, domain, first_seen, last_seen] = binds
           activations.push({ id, license_id, device_id, domain, first_seen, last_seen })
+          return {}
+        }
+        if (sql.startsWith('INSERT OR IGNORE INTO settings')) {
+          const [key, value, updated_at] = binds
+          if (!settings.has(key)) settings.set(key, { key, value, updated_at })
           return {}
         }
         if (sql.startsWith('INSERT INTO audit_log')) {
@@ -62,6 +68,7 @@ function fakeDb() {
         throw new Error(`fakeDb run: unhandled SQL: ${sql}`)
       },
       async first() {
+        if (sql.includes('FROM settings WHERE key')) return settings.get(binds[0]) ?? null
         if (sql.includes('FROM licenses WHERE key_hash')) {
           return [...licenses.values()].find((l) => l.key_hash === binds[0]) ?? null
         }
@@ -96,7 +103,7 @@ function fakeDb() {
       last_seen_at: mine.length ? mine.map((a) => a.last_seen).sort().at(-1) : null,
     }
   }
-  return { prepare, licenses, activations, audit }
+  return { prepare, licenses, activations, audit, settings }
 }
 
 /* ---------------- fixtures ---------------- */
@@ -247,14 +254,53 @@ let trialKey, trialId
   check('audit log recorded events', db.audit.some((a) => a.event === 'license.issued') && db.audit.some((a) => a.event === 'license.revoked'))
 }
 
-/* 8. Missing config -> clear 503 */
+/* 8. Missing D1 -> clear 503; env keypair still overrides */
 {
   const noDb = await lic.handlePublicLicense(publicReq('/api/license/validate', { licenseKey: trialKey, deviceId: 'x' }), { ...env, DB: undefined }, { ...deps, db: undefined })
   check('missing D1 binding -> 503 config', noDb.status === 503 && (await noDb.json()).error === 'license-server-not-configured')
-  const noKey = await lic.handlePublicLicense(publicReq('/api/license/validate', { licenseKey: trialKey, deviceId: 'x' }), { ...env, LICENSE_SIGNING_KEY: '' }, deps)
-  check('missing signing key -> 503 config', noKey.status === 503)
+  const noDbKey = await lic.handleLicensePublicKey(new Request(ORIGIN + '/api/license/public-key'), { ...env, DB: undefined, LICENSE_SIGNING_KEY: '', LICENSE_PUBLIC_KEY: '' }, { ...deps, db: undefined })
+  check('public-key without D1 or env -> 503', noDbKey.status === 503)
+  const envKey = await lic.handleLicensePublicKey(new Request(ORIGIN + '/api/license/public-key'), env, deps)
+  const envKeyData = await envKey.json()
+  check('env override serves env public key', envKey.status === 200 && envKeyData.public_key === publicKey)
+  check('env override never leaks private key', !JSON.stringify(envKeyData).includes(signingKey))
   const preflight = await lic.handlePublicLicense(new Request(ORIGIN + '/api/license/validate', { method: 'OPTIONS' }), env, deps)
   check('CORS preflight -> 204', preflight.status === 204 && preflight.headers.get('access-control-allow-origin') === '*')
+}
+
+/* 9. Auto-provisioned keypair: no env secret, stored in D1 settings */
+{
+  const autoDb = fakeDb()
+  const autoEnv = { ALLOWED_LOGINS: env.ALLOWED_LOGINS, GITHUB_REPO: env.GITHUB_REPO, DB: autoDb }
+  const autoDeps = { ...deps, db: autoDb }
+  const issued = await lic.issueLicense(autoDb, { clientName: 'Delta', projectName: 'Delta site', plan: 'trial' }, 'khalilSarme', now)
+  check('no keypair stored before first use', autoDb.settings.size === 0)
+  const res = await lic.handlePublicLicense(publicReq('/api/license/activate', {
+    licenseKey: issued.key, deviceId: 'dev-auto',
+  }), autoEnv, autoDeps)
+  check('validate works with no signing secret configured', res.status === 200)
+  const data = await res.json()
+  check('keypair auto-provisioned into settings', autoDb.settings.has('signing_keypair'))
+  const storedPair = JSON.parse(autoDb.settings.get('signing_keypair').value)
+  check('validate returns the provisioned public key', data.publicKey === storedPair.publicKey)
+  check('private key absent from validate response', !JSON.stringify(data).includes(storedPair.privateKey))
+  const [payloadB64, sigB64] = data.token.split('.')
+  const verifyKey = await crypto.subtle.importKey('spki', Buffer.from(storedPair.publicKey, 'base64'), { name: 'Ed25519' }, false, ['verify'])
+  check('token verifies with provisioned public key',
+    await crypto.subtle.verify('Ed25519', verifyKey, Buffer.from(sigB64, 'base64url'), Buffer.from(payloadB64, 'base64url')))
+
+  const keyRes = await lic.handleLicensePublicKey(new Request(ORIGIN + '/api/license/public-key'), autoEnv, autoDeps)
+  const keyData = await keyRes.json()
+  check('GET public-key -> { public_key }', keyRes.status === 200 && keyData.public_key === storedPair.publicKey)
+  check('public-key endpoint never leaks private key', !JSON.stringify(keyData).includes(storedPair.privateKey))
+  const keyAgain = await (await lic.handleLicensePublicKey(new Request(ORIGIN + '/api/license/public-key'), autoEnv, autoDeps)).json()
+  check('public key stable across calls (no regeneration)', keyAgain.public_key === storedPair.publicKey)
+  const wrongMethod = await lic.handleLicensePublicKey(publicReq('/api/license/public-key', {}), autoEnv, autoDeps)
+  check('public-key POST -> 405', wrongMethod.status === 405)
+
+  const list = await (await lic.handleAdminLicenses(adminReq('/api/admin/licenses', 'GET', 'pat-owner'), autoEnv, autoDeps)).json()
+  check('admin list configured without secret + exposes public key only',
+    list.configured === true && list.publicKey === storedPair.publicKey && !JSON.stringify(list).includes(storedPair.privateKey))
 }
 
 console.log(`\nAll ${passed} license checks passed.`)

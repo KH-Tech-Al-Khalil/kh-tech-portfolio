@@ -7,31 +7,39 @@ themselves when a license is revoked or expired.
 - **Admin UI:** dashboard → **Licenses** (owner only; team members
   never see the section, and the API returns 403 for them).
 - **Public API:** `POST https://kh-tech-dashboard.pages.dev/api/license/activate`
-  and `.../validate` (same payload; activate is just the first call).
+  and `.../validate` (same payload; activate is just the first call), plus
+  `GET .../api/license/public-key` → `{ public_key }`.
 - **SDK:** `packages/license-sdk/` — drop into each client web product.
 
 Defaults: trial **14 days**, offline grace **7 days**, daily heartbeat
 validation, revocation reaches an online product within 24 hours.
 
-## One-time setup (owner / parent agent)
+## One-time setup (done — no secrets to manage)
 
-1. **Create the D1 database** (Cloudflare dashboard → Workers & Pages →
-   D1 → Create, name `kh-tech-licenses`, free plan), then bind it to the
-   `kh-tech-dashboard` Pages project: Settings → Bindings → Add →
-   D1 database, variable name **`DB`**, select `kh-tech-licenses`.
-   (Or uncomment `d1_databases` in `apps/dashboard/wrangler.jsonc` and
-   fill in the database UUID.) Tables are created automatically on
-   first use; `apps/dashboard/migrations/0001_licenses.sql` documents
-   the schema.
-2. **Generate the signing keypair:**
-   `node apps/dashboard/scripts/gen-license-keys.mjs`
-3. **Set the secret:** Pages project → Settings → Variables and
-   secrets → add **`LICENSE_SIGNING_KEY`** (type: Secret) with the
-   private key, and **`LICENSE_PUBLIC_KEY`** (plain variable) with the
-   public key. Redeploy.
-4. Embed the same public key in each client product's SDK config.
+The D1 database **`kh-tech-licenses`** is bound as **`DB`** in
+`apps/dashboard/wrangler.jsonc` (production and preview). Because that
+file manages the Pages config, bindings/secrets cannot be edited in the
+Cloudflare dashboard UI — config changes go through the repo. Tables
+are created automatically on first use;
+`apps/dashboard/migrations/0001_licenses.sql` documents the schema.
 
-Until steps 1–3 are done, the API answers `503
+The Ed25519 signing keypair **auto-provisions on first use**: the server
+generates it and stores it in the D1 `settings` table (server-side
+only; the private key is never returned by any API). Fetch the public
+half once and embed it in each client product's SDK config:
+
+```sh
+curl https://kh-tech-dashboard.pages.dev/api/license/public-key
+# { "ok": true, "public_key": "MCowBQYDK2VwAyEA..." }
+```
+
+It is also shown in the dashboard's Licenses section. Optional override:
+setting env `LICENSE_SIGNING_KEY` (PKCS8 base64 secret) +
+`LICENSE_PUBLIC_KEY` (SPKI base64) replaces the stored pair — see
+`apps/dashboard/scripts/gen-license-keys.mjs`. Rotating keys invalidates
+outstanding signed tokens; clients re-validate online for fresh ones.
+
+If the D1 binding is ever missing, the API answers `503
 license-server-not-configured` and the Licenses section shows a setup
 warning — nothing else in the dashboard is affected.
 
@@ -39,8 +47,9 @@ warning — nothing else in the dashboard is affected.
 
 1. Demo on a KH-TECH staging URL. Issue a **Trial** license (14 days),
    optionally bound to the demo/client domain.
-2. Integrate the SDK into the product with the license key and public
-   key (see `packages/license-sdk/README.md`).
+2. Integrate the SDK into the product with the license key and the
+   public key from `GET /api/license/public-key` (see
+   `packages/license-sdk/README.md`).
 3. Client pays → **Convert to 1-year subscription** (or Renew) in the
    Licenses section. Same key, no re-delivery.
 4. Client does not pay / breaks the agreement → **Revoke**. The product
@@ -64,8 +73,10 @@ warning — nothing else in the dashboard is affected.
   `graceUntil` (7 days, never past expiry) without a connection.
 - `403 { ok: false, error }` — `invalid-key`, `revoked`, `expired`,
   `domain-mismatch`, or `activation-limit`.
-- `503 license-server-not-configured` — D1 binding or signing secret
-  missing (setup above).
+- `503 license-server-not-configured` — D1 binding missing (setup above).
+
+`GET /api/license/public-key` → `200 { ok, public_key }` (SPKI DER
+base64). Public by design; the private key never leaves the server.
 
 Admin API (`/api/admin/licenses`, gate cookie + owner check):
 `GET` list, `POST` issue (returns the full key once),

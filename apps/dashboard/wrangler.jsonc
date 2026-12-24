@@ -15,13 +15,18 @@
     // unioned in as a fail-safe so the owner is never locked out.
     "ALLOWED_LOGINS": "khalilSarme",
     "GITHUB_REPO": "khalilSarme/kh-tech-portfolio"
-    // License Manager: also set LICENSE_PUBLIC_KEY (var) and
-    // LICENSE_SIGNING_KEY (secret) — see docs/license-manager.md.
-  }
-  // License Manager storage. Create the database, then uncomment and
-  // fill database_id (or add the binding in the Pages dashboard UI:
-  // Settings -> Bindings -> D1 database, variable name DB).
-  // "d1_databases": [
-  //   { "binding": "DB", "database_name": "kh-tech-licenses", "database_id": "<uuid>" }
-  // ]
+    // License Manager signing keypair auto-provisions into D1 on first
+    // use; no secret needed. LICENSE_SIGNING_KEY / LICENSE_PUBLIC_KEY
+    // env vars override it if ever set. See docs/license-manager.md.
+  },
+  // License Manager storage (D1). Config is managed by this file, so
+  // bindings/secrets cannot be edited in the Cloudflare dashboard UI.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kh-tech-licenses",
+      "database_id": "5d3b4438-6de1-4833-9878-386ce7192212",
+      "preview_database_id": "5d3b4438-6de1-4833-9878-386ce7192212"
+    }
+  ]
 }

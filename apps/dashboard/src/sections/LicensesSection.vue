@@ -31,6 +31,7 @@ interface License {
 
 const licenses = ref<License[]>([])
 const configured = ref(true)
+const publicKey = ref('')
 const loading = ref(true)
 const busy = ref('')
 const error = ref('')
@@ -85,6 +86,7 @@ async function load() {
     const data = await api('/api/admin/licenses')
     licenses.value = (data.licenses as License[]) ?? []
     configured.value = data.configured !== false
+    publicKey.value = typeof data.publicKey === 'string' ? data.publicKey : ''
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Could not load licenses.'
   } finally {
@@ -213,7 +215,12 @@ const statusChip: Record<License['status'], string> = {
         {{ error }} Setup steps are in docs/license-manager.md.
       </p>
       <p v-if="isOwner && !configured && !error" class="mb-3 rounded-2xl border border-amber-400/50 bg-amber-500/10 p-3 text-sm" role="alert">
-        The signing key secret (LICENSE_SIGNING_KEY) is not set yet, so client products cannot validate. See docs/license-manager.md.
+        The license database (D1 binding DB) is not available, so client products cannot validate. See docs/license-manager.md.
+      </p>
+
+      <p v-if="isOwner && publicKey" class="mb-3 break-all rounded-2xl border border-current/15 p-3 text-xs opacity-80">
+        SDK public key (embed in client products; also at /api/license/public-key):
+        <code class="font-mono">{{ publicKey }}</code>
       </p>
 
       <div v-if="newKey" class="mb-4 rounded-2xl border border-emerald-400/50 bg-emerald-500/10 p-4">
