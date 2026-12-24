@@ -30,11 +30,22 @@ from the repository name automatically).
   `api.github.com`. Create a fine-grained PAT scoped to that one
   repository with **Contents: Read and write** — see the in-app
   Settings / Help section for step-by-step instructions.
-- **Load from GitHub** fetches and normalizes `content.json` (remembering
-  its blob SHA); **Publish** commits it back (409 = someone else
-  published first; load again). Image uploads commit to
+- **Load from GitHub** fetches and normalizes `content.json` from the
+  base branch (remembering its blob SHA). Image uploads commit to
   `apps/portfolio/public/images/<subdir>/` and are referenced as
   `/images/<subdir>/<name>`.
+- **Publish modes** (Publish / GitHub → Publish mode):
+  - *Direct* (default, owner): **Publish** commits straight to the base
+    branch; Pages redeploys (409 = someone else published first; load
+    again). Token needs **Contents: Read and write**.
+  - *Pull request* (team member): **Submit for review** commits content
+    and image uploads to the member's own `content/<login>` branch and
+    opens/updates a pull request into the base branch; the owner
+    reviews and merges, and only then does the site redeploy. Token
+    needs **Contents + Pull requests: Read and write**. The branch is
+    created from base HEAD when missing, reused while its PR is open,
+    and reset to base HEAD only when it exactly matches a closed/merged
+    PR head (pending unreviewed work is never wiped).
 - Validation (`validateContent` from `@kh-tech/shared`) runs live;
   errors block publishing, warnings don't.
 
@@ -65,3 +76,26 @@ there when the Expo mobile app was archived to the
 `archive/mobile-app` branch — the PWA is the mobile manager now). The service worker registers only on http(s)
 production builds, so the Electron desktop build (`file://`) is
 unaffected. Section deep links use hashes (`#/projects`, `#/publish`).
+
+## Team publishing (secure, per-member)
+
+Each team member uses **their own GitHub account and their own token** —
+never share the owner's PAT.
+
+1. Owner invites each member as a collaborator with **Write** access
+   (repo → Settings → Collaborators).
+2. Each member creates a fine-grained PAT from their own account:
+   only this repository, **Contents: Read and write** +
+   **Pull requests: Read and write**, with an expiry (e.g. 90 days).
+3. On their own device they open the dashboard, select **Pull request**
+   mode in Publish / GitHub, paste their token, and Test connection
+   (shows "Publishing as @login" and their `content/<login>` branch).
+4. **Submit for review** opens a PR; the owner reviews/merges on
+   GitHub. Re-submitting updates the same open PR.
+5. Revoking a member = remove them from Collaborators; their token
+   stops working immediately and nobody else is affected.
+
+Recommended branch protection on `main` (repo → Settings → Branches):
+require a pull request before merging, require **1 approval**, dismiss
+stale approvals, block force pushes and deletions — with the owner
+allowed to bypass (admin bypass) so Direct mode keeps working for them.

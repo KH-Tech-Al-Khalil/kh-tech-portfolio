@@ -137,7 +137,8 @@ content. Create it once:
 2. **Repository access:** "Only select repositories" → your new repository
    (e.g. `kh-tech-portfolio`).
 3. **Permissions → Repository permissions → Contents: Read and write.**
-   (Nothing else is needed.)
+   Team members publishing via pull request also need
+   **Pull requests: Read and write**. (Nothing else is needed.)
 4. Generate, copy the token, and paste it into the dashboard's
    *Publish / GitHub* section.
 
@@ -146,6 +147,23 @@ desktop `localStorage`) and is sent **only** to
 `api.github.com`. It is never committed to the repo. Anyone with the token
 could edit that one repo's contents — treat it like a password, and revoke
 it in GitHub settings if a device is lost.
+
+## Team publishing
+
+The dashboard has two publish modes (Publish / GitHub → Publish mode).
+**Direct** is for the owner: commits go straight to `main` and the site
+redeploys. **Pull request** is for team members: each member is invited
+as a collaborator (Write), creates their **own** fine-grained token
+(Contents + Pull requests: Read and write, this repo only, with expiry —
+never share the owner's token), selects Pull-request mode on their own
+device, and **Submit for review** commits to their `content/<login>`
+branch and opens a pull request for the owner to review and merge.
+Removing a collaborator instantly revokes that member only.
+
+Recommended branch protection on `main`: require a pull request before
+merging + 1 approval, block force pushes/deletions, owner (admin)
+bypass allowed so Direct mode still works for the owner. See
+`apps/dashboard/README.md` for the full flow.
 
 ## Local development
 

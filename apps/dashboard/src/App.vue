@@ -15,10 +15,10 @@ import ProjectsSection from './sections/ProjectsSection.vue'
 import TestimonialsSection from './sections/TestimonialsSection.vue'
 import PublishSection from './sections/PublishSection.vue'
 import HelpSection from './sections/HelpSection.vue'
-import { loadContent, publishContent } from './lib/github'
+import { loadContent } from './lib/github'
 import { SECTIONS } from './lib/helpers'
 import {
-  askConfirm, dashTheme, errors, githubConfigured, goSection, isDirty, markPublished,
+  askConfirm, dashTheme, errors, githubConfigured, goSection, isDirty, publishFlow,
   replaceContent, siteUrl, startAutosave, state, toast, toasts, toggleDashTheme,
 } from './lib/store'
 
@@ -63,18 +63,27 @@ async function quickLoad() {
   finally { state.busy = '' }
 }
 
+const isPrMode = computed(() => state.github.publishMode === 'pull-request')
+
 async function quickPublish() {
   if (!githubConfigured.value || errors.value.length) { goSection('publish'); return }
-  if (!(await askConfirm({
+  if (!(await askConfirm(isPrMode.value ? {
+    title: 'Submit for review?',
+    message: `Commits your changes to your branch and opens a pull request into ${state.github.branch} for the owner to review and merge. The live site updates only after the merge.`,
+    confirmLabel: 'Submit for review',
+  } : {
     title: 'Publish to GitHub?',
     message: `Commits content.json to ${state.github.owner}/${state.github.repo} (${state.github.branch}) and triggers the Pages redeploy. Use Publish / GitHub to review the diff and commit message first.`,
     confirmLabel: 'Publish',
   }))) return
-  state.busy = 'Publishing…'
+  state.busy = isPrMode.value ? 'Submitting for review…' : 'Publishing…'
   try {
-    const result = await publishContent(state.github, state.content, 'content: update portfolio content via dashboard', state.blobSha)
-    markPublished(result.sha)
-    toast('success', 'Published! GitHub Pages is redeploying.')
+    const result = await publishFlow('content: update portfolio content via dashboard')
+    if (result.mode === 'pull-request' && result.pr) {
+      toast('success', `Submitted for review — pull request #${result.pr.number} awaiting the owner's merge.`)
+    } else {
+      toast('success', 'Published! GitHub Pages is redeploying.')
+    }
   } catch (err) { toast('error', err instanceof Error ? err.message : 'Publish failed.') }
   finally { state.busy = '' }
 }
@@ -129,7 +138,7 @@ async function quickPublish() {
         <button type="button" class="rounded-xl border border-current/20 px-3 py-2 text-sm font-medium hover:bg-white/20"
           :disabled="!!state.busy" @click="quickLoad"><span class="inline-flex items-center gap-1.5"><AppIcon name="download" :size="16" /><span class="hidden sm:inline">Load</span></span></button>
         <button type="button" class="btn-accent rounded-xl px-4 py-2 text-sm font-medium"
-          :disabled="!!state.busy" @click="quickPublish"><span class="inline-flex items-center gap-1.5"><AppIcon name="rocket" :size="16" />Publish</span></button>
+          :disabled="!!state.busy" @click="quickPublish"><span class="inline-flex items-center gap-1.5"><AppIcon :name="isPrMode ? 'git-pull-request' : 'rocket'" :size="16" />{{ isPrMode ? 'Submit for review' : 'Publish' }}</span></button>
       </header>
 
       <main class="mx-auto w-full max-w-5xl p-4 sm:p-6">
