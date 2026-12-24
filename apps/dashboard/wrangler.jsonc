@@ -8,10 +8,11 @@
   "compatibility_date": "2026-12-24",
   "vars": {
     "VITE_BASE": "/",
-    // Login gate (functions/_lib/gate.ts): GitHub logins allowed in,
-    // comma-separated. Add a member by committing their login here —
-    // the next deploy picks it up. They also need Collaborator (Write)
-    // access to the repo and their own fine-grained PAT.
+    // Login gate (functions/_lib/gate.ts): fallback allowlist only.
+    // The owner manages the real list in the dashboard (Publish / GitHub
+    // -> Team access), which commits allowlist.json to the repo root;
+    // the gate reads it within ~1 minute. This env var + the owner are
+    // unioned in as a fail-safe so the owner is never locked out.
     "ALLOWED_LOGINS": "khalilSarme",
     "GITHUB_REPO": "khalilSarme/kh-tech-portfolio"
   }

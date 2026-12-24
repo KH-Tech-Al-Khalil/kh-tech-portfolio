@@ -37,12 +37,23 @@ const TOKENS = {
   'pat-outsider': { login: 'someone-else', push: true },
   'pat-readonly': { login: 'EsmaeelDev', push: false },
   'pat-unscoped': { login: 'khalilSarme', repoStatus: 404 },
+  'pat-mobile': { login: 'mobile-dev', push: true },
 }
+// Owner-managed allowlist.json served from raw.githubusercontent.com.
+// null = 404 (not committed yet), 'fail' = network error, array = logins.
+let repoAllowlist = null
 let githubCalls = []
 const mockFetch = async (url, init = {}) => {
   const u = new URL(url)
   const token = (init.headers?.Authorization ?? '').replace('Bearer ', '')
-  githubCalls.push({ path: u.pathname, token })
+  githubCalls.push({ host: u.hostname, path: u.pathname, token })
+  if (u.hostname === 'raw.githubusercontent.com') {
+    if (repoAllowlist === 'fail') throw new Error('network down')
+    if (!repoAllowlist) return new Response('404: Not Found', { status: 404 })
+    return new Response(JSON.stringify({ logins: repoAllowlist }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    })
+  }
   const record = TOKENS[token]
   const respond = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
   if (u.pathname === '/user') {
@@ -57,7 +68,7 @@ const mockFetch = async (url, init = {}) => {
   return respond(404, { message: 'Not Found' })
 }
 
-const deps = (cache) => ({ fetchFn: mockFetch, cache, waitUntil: (p) => p })
+const deps = (cache, now) => ({ fetchFn: mockFetch, cache, waitUntil: (p) => p, ...(now ? { now } : {}) })
 const next = async () => new Response('dashboard', { status: 200 })
 const nav = (path, cookie) => new Request(ORIGIN + path, {
   headers: { Accept: 'text/html', ...(cookie ? { Cookie: cookie } : {}) },
@@ -141,18 +152,22 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   const cache = fakeCache()
   githubCalls = []
   const cookie = 'kh_auth=pat-khalil'
+  const apiCalls = () => githubCalls.filter((c) => c.host === 'api.github.com').length
   let res = await gate.handleMiddleware(nav('/', cookie), env, next, deps(cache))
   assert.equal(res.status, 200)
-  assert.equal(githubCalls.length, 2) // /user + /repos
+  assert.equal(apiCalls(), 2) // /user + /repos (allowlist.json 404 -> env fallback)
   res = await gate.handleMiddleware(asset('/assets/index-abc.js', cookie), env, next, deps(cache))
   assert.equal(res.status, 200)
-  assert.equal(githubCalls.length, 2, 'second request must use the validation cache')
+  assert.equal(apiCalls(), 2, 'second request must use the validation cache')
   // cached entry stores login only, never the token
   for (const [key, value] of cache.store) {
     assert.ok(!key.includes('pat-khalil') && !value.body.includes('pat-khalil'))
   }
-  // removing the member from the allowlist takes effect despite warm cache
-  res = await gate.handleMiddleware(nav('/', cookie), { ...env, ALLOWED_LOGINS: 'EsmaeelDev' }, next, deps(cache))
+  // removing a member from the allowlist takes effect despite warm cache
+  // (the owner himself is always allowed — fail-safe, see test 12)
+  res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-esmaeel'), env, next, deps(cache))
+  assert.equal(res.status, 200)
+  res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-esmaeel'), { ...env, ALLOWED_LOGINS: 'khalilSarme' }, next, deps(cache))
   assert.equal(res.status, 302)
   assert.match(res.headers.get('set-cookie'), /Max-Age=0/)
   console.log('ok 5 cached validation + allowlist removal')
@@ -204,6 +219,56 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   assert.match(html, /action="\/auth\/login"/)
   assert.ok(!/src="https?:/.test(html), 'no external assets')
   console.log('ok 9 login page')
+}
+
+// 10) repo allowlist.json grants a member not in env (owner-managed list)
+{
+  repoAllowlist = ['khalilSarme', 'Mobile-Dev']
+  const envOwnerOnly = { ALLOWED_LOGINS: 'khalilSarme', GITHUB_REPO: env.GITHUB_REPO }
+  const cache = fakeCache()
+  const res = await gate.handleLogin(loginJson('pat-mobile'), envOwnerOnly, deps(cache))
+  assert.equal(res.status, 200)
+  assert.equal((await res.json()).login, 'mobile-dev')
+  // allowlist was fetched from raw.githubusercontent.com and cached
+  assert.ok(githubCalls.some((c) => c.host === 'raw.githubusercontent.com' && c.path.endsWith('/main/allowlist.json')))
+  console.log('ok 10 repo allowlist.json grants member')
+}
+
+// 11) removal from allowlist.json denies after the ~60s allowlist cache expires
+{
+  const envOwnerOnly = { ALLOWED_LOGINS: 'khalilSarme', GITHUB_REPO: env.GITHUB_REPO }
+  const cache = fakeCache()
+  let nowMs = 1_000_000
+  const now = () => nowMs
+  repoAllowlist = ['khalilSarme', 'mobile-dev']
+  let res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-mobile'), envOwnerOnly, next, deps(cache, now))
+  assert.equal(res.status, 200)
+  // Owner removes the member; within the cache window the old list still applies…
+  repoAllowlist = ['khalilSarme']
+  res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-mobile'), envOwnerOnly, next, deps(cache, now))
+  assert.equal(res.status, 200)
+  // …and after ~60s the gate re-fetches and denies, despite warm validation cache.
+  nowMs += 61_000
+  res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-mobile'), envOwnerOnly, next, deps(cache, now))
+  assert.equal(res.status, 302)
+  assert.match(res.headers.get('set-cookie'), /Max-Age=0/)
+  console.log('ok 11 allowlist removal effective after cache expiry')
+}
+
+// 12) allowlist fetch failure falls back to env + owner (never lock Khalil out)
+{
+  repoAllowlist = 'fail'
+  // env member still gets in
+  let res = await gate.handleLogin(loginJson('pat-esmaeel'), env, deps(fakeCache()))
+  assert.equal(res.status, 200)
+  // owner gets in even if env list is wrong/empty of him
+  res = await gate.handleLogin(loginJson('pat-khalil'), { ALLOWED_LOGINS: 'someone-else', GITHUB_REPO: env.GITHUB_REPO }, deps(fakeCache()))
+  assert.equal(res.status, 200)
+  // a member only in the (unreachable) repo list is denied, not let in
+  res = await gate.handleLogin(loginJson('pat-mobile'), { ALLOWED_LOGINS: 'khalilSarme', GITHUB_REPO: env.GITHUB_REPO }, deps(fakeCache()))
+  assert.equal(res.status, 403)
+  repoAllowlist = null
+  console.log('ok 12 fetch failure falls back to env + owner')
 }
 
 console.log('\nAll gate tests passed.')

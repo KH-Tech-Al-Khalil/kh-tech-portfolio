@@ -210,8 +210,9 @@ in `apps/dashboard/assets/`.)
 The dashboard runs on its own Cloudflare Pages site
 (`kh-tech-dashboard.pages.dev`) behind a server-side login gate
 (Pages Functions): each team member signs in with their own GitHub
-token, checked against an allowlist. After the gate verifies live it
-is removed from the public GitHub Pages deploy. Member steps,
+token, checked against an allowlist the owner manages in the
+dashboard (Publish / GitHub → Team access, stored as `allowlist.json`).
+It is removed from the public GitHub Pages deploy. Member steps,
 allowlist management and cutover checklist:
 [`docs/dashboard-gate.md`](docs/dashboard-gate.md).
 

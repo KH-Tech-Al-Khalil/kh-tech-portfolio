@@ -14,7 +14,12 @@
  */
 
 export interface GateEnv {
-  /** Comma-separated GitHub logins allowed in. Default: khalilSarme. */
+  /**
+   * Comma-separated GitHub logins allowed in — fallback only. The owner
+   * manages the real list from the dashboard (Team access), which commits
+   * allowlist.json to the repo root; the gate fetches it (see below).
+   * Default: khalilSarme.
+   */
   ALLOWED_LOGINS?: string
   /** owner/repo the token must have push access to. */
   GITHUB_REPO?: string
@@ -45,6 +50,7 @@ export interface GateDeps {
 export const COOKIE_NAME = 'kh_auth'
 const COOKIE_MAX_AGE = 30 * 24 * 60 * 60 // 30 days
 const VALIDATION_CACHE_TTL = 300 // seconds
+const ALLOWLIST_CACHE_TTL = 60 // seconds — owner edits apply within ~1 minute
 const RATE_LIMIT_MAX = 10
 const RATE_LIMIT_WINDOW = 600 // seconds
 const DEFAULT_ALLOWED = 'khalilSarme'
@@ -61,6 +67,66 @@ export function parseAllowlist(env: GateEnv): Set<string> {
 
 export function repoSlug(env: GateEnv): string {
   return (env.GITHUB_REPO ?? '').trim() || DEFAULT_REPO
+}
+
+/** Repo owner login — always allowed, so Khalil can never lock himself out. */
+export function ownerLogin(env: GateEnv): string {
+  return repoSlug(env).split('/')[0]?.toLowerCase() || DEFAULT_ALLOWED.toLowerCase()
+}
+
+/**
+ * Owner-managed allowlist: `allowlist.json` at the repo root, edited from
+ * the dashboard's Team access card (committed to main with the owner's
+ * token). Fetched unauthenticated from raw.githubusercontent.com and
+ * cached ~60s, so additions/removals take effect within about a minute.
+ * Returns null on any failure — the caller falls back to env + owner.
+ */
+export async function fetchRepoAllowlist(env: GateEnv, deps: GateDeps = {}): Promise<Set<string> | null> {
+  const { fetchFn, cache, now, waitUntil } = resolveDeps(deps)
+  const cacheKey = `https://kh-auth.cache/allowlist/${repoSlug(env)}`
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheKey)
+      if (hit) {
+        const data = (await hit.json()) as { logins?: unknown; at?: number }
+        if (Array.isArray(data.logins) && typeof data.at === 'number' && now() - data.at < ALLOWLIST_CACHE_TTL * 1000) {
+          return new Set(data.logins.filter((l): l is string => typeof l === 'string').map((l) => l.toLowerCase()))
+        }
+      }
+    } catch { /* fall through to fetch */ }
+  }
+  try {
+    const res = await fetchFn(`https://raw.githubusercontent.com/${repoSlug(env)}/main/allowlist.json`, {
+      headers: { 'User-Agent': 'KH-TECH-Dashboard-Gate' },
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as { logins?: unknown }
+    if (!Array.isArray(data.logins)) return null
+    const logins = data.logins
+      .filter((l): l is string => typeof l === 'string' && l.trim().length > 0)
+      .map((l) => l.trim().toLowerCase())
+    if (cache) {
+      waitUntil(cache.put(cacheKey, new Response(JSON.stringify({ logins, at: now() }), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ALLOWLIST_CACHE_TTL}` },
+      })))
+    }
+    return new Set(logins)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Effective allowlist = repo allowlist.json ∪ env ALLOWED_LOGINS ∪ owner.
+ * Fail-safe: if the repo file can't be fetched, env + owner still apply,
+ * so the owner is never locked out by a GitHub/raw outage or a bad edit.
+ */
+export async function effectiveAllowlist(env: GateEnv, deps: GateDeps = {}): Promise<Set<string>> {
+  const allowlist = parseAllowlist(env)
+  allowlist.add(ownerLogin(env))
+  const repoList = await fetchRepoAllowlist(env, deps)
+  if (repoList) for (const login of repoList) allowlist.add(login)
+  return allowlist
 }
 
 /**
@@ -149,7 +215,7 @@ async function githubGet(fetchFn: typeof fetch, path: string, token: string): Pr
 
 export async function validateToken(token: string, env: GateEnv, deps: GateDeps = {}): Promise<Validation> {
   const { fetchFn, cache, waitUntil } = resolveDeps(deps)
-  const allowlist = parseAllowlist(env)
+  const allowlist = await effectiveAllowlist(env, deps)
   const cacheKey = cache ? await validationCacheKey(token, env) : null
 
   if (cache && cacheKey) {
@@ -159,7 +225,8 @@ export async function validateToken(token: string, env: GateEnv, deps: GateDeps 
         const data = (await hit.json()) as { login?: string }
         if (data.login) {
           // Re-check the CURRENT allowlist so removing a member takes
-          // effect immediately, even with a warm validation cache.
+          // effect within ~1 minute (allowlist cache TTL), even with a
+          // warm validation cache.
           if (!allowlist.has(data.login.toLowerCase())) {
             waitUntil(cache.delete?.(cacheKey) ?? Promise.resolve(false))
             return { ok: false, status: 403, error: 'not-allowlisted' }

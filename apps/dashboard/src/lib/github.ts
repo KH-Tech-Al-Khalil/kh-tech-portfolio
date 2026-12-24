@@ -210,6 +210,66 @@ export function formatBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(2)} MB`
 }
 
+/* ---------- owner-managed gate allowlist (allowlist.json) ---------- */
+
+/**
+ * The login gate reads `allowlist.json` from the repo root on `main`
+ * (see functions/_lib/gate.ts). Only the owner can change it in practice:
+ * main is branch-protected and CODEOWNERS review is required, so members
+ * cannot add themselves. Env ALLOWED_LOGINS + the owner remain a
+ * fail-safe fallback in the gate.
+ */
+export const ALLOWLIST_PATH = 'allowlist.json'
+export const ALLOWLIST_BRANCH = 'main'
+
+export interface AllowlistFile { logins: string[]; sha: string | null }
+
+export async function loadAllowlist(s: GitHubSettings): Promise<AllowlistFile> {
+  try {
+    const data = await api<{ content: string; sha: string }>(
+      s,
+      `/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}/contents/${ALLOWLIST_PATH}?ref=${ALLOWLIST_BRANCH}`,
+    )
+    const parsed = JSON.parse(decodeBase64(data.content)) as { logins?: unknown }
+    const logins = Array.isArray(parsed.logins)
+      ? parsed.logins.filter((l): l is string => typeof l === 'string' && l.trim().length > 0).map((l) => l.trim())
+      : []
+    return { logins, sha: data.sha }
+  } catch (e) {
+    if (e instanceof GitHubError && e.status === 404) return { logins: [s.owner], sha: null }
+    throw e
+  }
+}
+
+export async function saveAllowlist(s: GitHubSettings, logins: string[], sha: string | null): Promise<PublishResult> {
+  const body: Record<string, unknown> = {
+    message: 'chore: update dashboard team allowlist via dashboard',
+    content: encodeBase64(JSON.stringify({ logins }, null, 2) + '\n'),
+    branch: ALLOWLIST_BRANCH,
+  }
+  if (sha) body.sha = sha
+  const data = await api<{ content: { sha: string }; commit: { html_url: string } }>(
+    s,
+    `/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}/contents/${ALLOWLIST_PATH}`,
+    { method: 'PUT', body: JSON.stringify(body) },
+  )
+  return { commitUrl: data.commit.html_url, sha: data.content.sha }
+}
+
+export interface GitHubUserInfo { login: string; name: string | null; avatar_url: string }
+
+/** Verify a username exists; returns canonical-case login + avatar. */
+export async function lookupUser(s: GitHubSettings, login: string): Promise<GitHubUserInfo> {
+  try {
+    return await api<GitHubUserInfo>(s, `/users/${encodeURIComponent(login.trim())}`)
+  } catch (e) {
+    if (e instanceof GitHubError && e.status === 404) {
+      throw new GitHubError(`No GitHub account named "${login.trim()}" was found. Check the username and try again.`, 404)
+    }
+    throw e
+  }
+}
+
 /* ---------- team publishing: member branch + pull request ---------- */
 
 export interface PullRequestInfo { number: number; html_url: string; title: string }

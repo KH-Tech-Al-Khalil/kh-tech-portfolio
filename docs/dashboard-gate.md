@@ -25,7 +25,11 @@ Pages Functions in `apps/dashboard/functions/`:
   the same token they use for publishing.
 - `POST /auth/login` validates the token server-side against GitHub:
   1. `GET /user` — whose token is this?
-  2. The login must be in the `ALLOWED_LOGINS` allowlist.
+  2. The login must be on the allowlist: `allowlist.json` at the repo
+     root (owner-managed from the dashboard, see below), fetched from
+     `raw.githubusercontent.com/<repo>/main/allowlist.json` and cached
+     ~60 seconds — unioned with the `ALLOWED_LOGINS` env var and the
+     repo owner as a fail-safe fallback.
   3. `GET /repos/khalilSarme/kh-tech-portfolio` must report
      `permissions.push: true` (owner and Write collaborators pass;
      a token not scoped to the repo gets 404 → denied).
@@ -57,7 +61,9 @@ Prerequisites (Khalil does these once per member):
 
 1. Invite them as a **Collaborator with Write access** on
    `khalilSarme/kh-tech-portfolio` (they accept the invitation).
-2. Add their GitHub login to `ALLOWED_LOGINS` (see below).
+2. Add their GitHub username in the dashboard under
+   **Publish / GitHub → Team access** (see below). Both are required:
+   the list alone or the invitation alone is not enough.
 
 Each member, on their own device:
 
@@ -78,26 +84,42 @@ Each member, on their own device:
 5. When the token expires, create a new one and sign in again with it
    (both at the gate and in Publish / GitHub).
 
-## Adding / removing a member (allowlist)
+## Adding / removing a member (owner-managed allowlist)
 
-Edit `ALLOWED_LOGINS` in `apps/dashboard/wrangler.jsonc`
-(comma-separated GitHub logins, case-insensitive):
+Khalil controls the list himself — no code edits, no redeploy:
 
-```jsonc
-"ALLOWED_LOGINS": "khalilSarme,esmaeel-login,mobile-dev-login"
+1. Sign in to the dashboard and open **Publish / GitHub**.
+2. The **Team access · صلاحيات الفريق** card appears only for the repo
+   owner (connected token login == owner). It lists current logins
+   with avatars; the owner row cannot be removed.
+3. Type the member's GitHub username → **Add** (the dashboard verifies
+   the account exists and normalizes the case) → **Save**. Removing:
+   **Remove** next to the member → confirm → **Save**.
+4. Saving commits `allowlist.json` to `main` with the owner's token.
+   The gate re-reads it within **about a minute** (60s cache), so
+   additions and removals take effect without a redeploy.
+
+The file is plain JSON at the repo root and can also be edited on
+GitHub directly:
+
+```json
+{ "logins": ["khalilSarme", "esmaeel-login", "mobile-dev-login"] }
 ```
 
-Commit to `main` — Cloudflare Pages redeploys automatically and the
-new list is live. Removal takes effect on the member's next request
-(the cached validation re-checks the current allowlist). For full
-revocation also remove them from the repo Collaborators; their token
-then fails the push-access check immediately. Defaults if the vars are
-ever missing: `ALLOWED_LOGINS=khalilSarme`,
-`GITHUB_REPO=khalilSarme/kh-tech-portfolio` (safe fallbacks in code).
+Fail-safe: the effective list is `allowlist.json` ∪ `ALLOWED_LOGINS`
+env var ∪ repo owner. If the file is missing, malformed or GitHub raw
+is unreachable, env + owner still apply — Khalil can never lock
+himself out. `ALLOWED_LOGINS` in `apps/dashboard/wrangler.jsonc` is
+now only that fallback, not the day-to-day list.
 
-> The vars live in `wrangler.jsonc`, which is the source of truth for
-> the Pages project — set them by committing, not in the Cloudflare
-> dashboard UI (dashboard edits would be overwritten by the config).
+Members cannot add themselves: `allowlist.json` lives on `main`,
+which is branch-protected with required CODEOWNERS review, so a
+member's only route is a PR that Khalil reviews and merges. The Team
+access card itself is hidden for non-owners.
+
+For full revocation also remove the member from the repo
+Collaborators; their token then fails the push-access check
+immediately.
 
 ## Cloudflare Pages project settings (already created)
 
@@ -123,7 +145,8 @@ ever missing: `ALLOWED_LOGINS=khalilSarme`,
   instantly.
 - **Validation cache:** a revoked/expired token may keep passing the
   gate for up to ~5 minutes (cache TTL); publishing would still fail
-  at GitHub immediately. Allowlist removal is instant (re-checked).
+  at GitHub immediately. Allowlist removal takes effect within
+  ~1 minute (the cached validation re-checks the current list).
 - **Rate limiting** is best-effort (Cache API is per-datacenter and
   eventually consistent) — enough to blunt guessing, and tokens are
   long random strings, so guessing is not a realistic vector.
@@ -141,8 +164,9 @@ ever missing: `ALLOWED_LOGINS=khalilSarme`,
 - [x] Incognito: `https://kh-tech-dashboard.pages.dev` redirects to
       `/login`; assets return 401; Khalil signed in with his token and
       Load from GitHub succeeded (verified 2026-12-24).
-- [ ] Add Esmaeel + mobile developer logins to `ALLOWED_LOGINS`,
-      send Collaborator invitations, members sign in + install PWA.
+- [ ] Add Esmaeel + mobile developer in Publish / GitHub → Team
+      access, send Collaborator invitations, members sign in +
+      install PWA.
 - [x] Remove the dashboard build/assembly from
       `.github/workflows/deploy-pages.yml` (portfolio only).
 - [x] Update README links: dashboard URL →
