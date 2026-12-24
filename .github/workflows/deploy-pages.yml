@@ -1,10 +1,10 @@
-name: Deploy portfolio + dashboard to GitHub Pages
+name: Deploy portfolio to GitHub Pages
 
 # Works under ANY repository name: the Pages base path is derived from
 # github.event.repository.name at build time.
-#   - Project site  (<owner>/<repo>)            -> base /<repo>/
-#   - User site     (<owner>/<owner>.github.io) -> base /
-# The portfolio is served at the base, the dashboard at <base>dashboard/.
+# The portfolio is served at the base. The dashboard is NOT deployed here:
+# it lives on Cloudflare Pages behind a login gate
+# (https://kh-tech-dashboard.pages.dev, see docs/dashboard-gate.md).
 
 on:
   push:
@@ -29,7 +29,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Derive Pages base path from repository name
         id: base
         env:
@@ -44,17 +43,12 @@ jobs:
             base="/${REPO_NAME}/"
           fi
           echo "base=${base}" >> "$GITHUB_OUTPUT"
-          echo "Repository ${REPO_OWNER}/${REPO_NAME} -> Pages base ${base} (dashboard at ${base}dashboard/)" >> "$GITHUB_STEP_SUMMARY"
-
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: |
-            apps/portfolio/package-lock.json
-            apps/dashboard/package-lock.json
-
+          cache-dependency-path: apps/portfolio/package-lock.json
       - name: Build portfolio (served at the Pages base)
         working-directory: apps/portfolio
         env:
@@ -62,32 +56,17 @@ jobs:
         run: |
           npm ci
           npm run build
-
-      - name: Build dashboard (served at <base>dashboard/)
-        working-directory: apps/dashboard
-        env:
-          VITE_BASE: ${{ steps.base.outputs.base }}dashboard/
-        run: |
-          npm ci
-          npm run build
-
       - name: Assemble Pages artifact
         run: |
-          mkdir -p _site/dashboard
+          mkdir -p _site
           cp -r apps/portfolio/dist/. _site/
-          cp -r apps/dashboard/dist/. _site/dashboard/
-          # SPA fallback: GitHub Pages serves 404.html for unknown paths,
-          # so deep links like <base>work/<slug> load the portfolio app.
           cp _site/index.html _site/404.html
-
       - name: Configure Pages
         uses: actions/configure-pages@v5
-
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
