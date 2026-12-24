@@ -134,5 +134,5 @@ jobs:
               expected for this download.
             - No auto-update yet: download the newer release here when one
               is published. Your drafts/token carry over.
-            - Web version stays available at
-              https://khalilsarme.github.io/kh-tech-portfolio/dashboard/
+            - The web dashboard is private (login-gated); ask the repository
+              owner for the URL if you need it.

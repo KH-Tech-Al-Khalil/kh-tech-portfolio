@@ -22,7 +22,7 @@ initialize it once, as early as possible on page load:
   import { initLicense } from './kh-license.js';
 
   const status = await initLicense({
-    apiUrl: 'https://kh-tech-dashboard.pages.dev/api/license',
+    apiUrl: 'https://<private-license-host>/api/license', // supplied by the owner
     licenseKey: 'KH-XXXX-XXXX-XXXX', // the customer's key
     product: 'my-app',               // product id from the License Manager
     publicKey: 'MCowBQYDK2VwAyEA...', // from GET /api/license/public-key
@@ -79,7 +79,7 @@ dispatched as a `kh-license-status` window event) looks like:
 
 | Option       | Type     | Default                                              | Description |
 |--------------|----------|------------------------------------------------------|-------------|
-| `apiUrl`     | string   | `https://kh-tech-dashboard.pages.dev/api/license`    | License API base URL. A full `.../validate` or `.../activate` URL is also accepted and normalized. |
+| `apiUrl`     | string   | `/api/license` (same origin)                          | License API base URL — pass the private License Manager host supplied by the owner. A full `.../validate` or `.../activate` URL is also accepted and normalized. |
 | `licenseKey` | string   | none                                                 | The customer's license key. If omitted, the lock overlay asks for one. A key entered in the overlay overrides this value and is remembered in `localStorage`. |
 | `product`    | string   | `kh-tech-app`                                        | Product identifier registered in the License Manager. Also namespaces this SDK's storage keys, so several licensed apps can share one origin. |
 | `publicKey`  | string   | none                                                 | Base64-encoded SPKI (DER) Ed25519 public key used to verify token signatures. See "Embedding the public key" below. |
@@ -150,7 +150,8 @@ the same form WebCrypto's `importKey('spki', ...)` expects. Fetch it
 once from the License Manager and paste it into the SDK config:
 
 ```sh
-curl https://kh-tech-dashboard.pages.dev/api/license/public-key
+# <private-license-host> is supplied by the owner (not published in this repo)
+curl https://<private-license-host>/api/license/public-key
 # { "ok": true, "public_key": "MCowBQYDK2VwAyEA..." }
 ```
 

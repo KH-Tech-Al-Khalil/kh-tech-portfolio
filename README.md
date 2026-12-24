@@ -8,9 +8,9 @@ web **dashboard** (also an installable **PWA** — the mobile manager) and an
 Live deployment (this repository, `khalilSarme/kh-tech-portfolio`):
 
 - Live site: https://khalilsarme.github.io/kh-tech-portfolio/
-- Dashboard (login-gated, team only): https://kh-tech-dashboard.pages.dev
+- Dashboard (login-gated, team only): private URL — ask the repository owner for access.
 - Ubuntu AppImage/.deb: see **Releases** on GitHub (`desktop-v*` tags).
-- Phone: install the dashboard PWA from the dashboard URL (below).
+- Phone: install the dashboard PWA from the private URL supplied by the owner.
 
 The managers ship preset to publish to `khalilSarme/kh-tech-portfolio`
 (owner/repo/branch editable in each app's Publish settings for forks or
@@ -110,7 +110,7 @@ Keep `apps/*/package-lock.json` committed — CI uses `npm ci`.
 All managers ship preset to owner `khalilSarme`, repository
 `kh-tech-portfolio`, branch `main`. On first run you only add your token:
 
-1. **Dashboard** (https://kh-tech-dashboard.pages.dev — sign in with your
+1. **Dashboard** (private URL supplied by the owner — sign in with your
    own GitHub token at the login gate first) → **Publish / GitHub**: paste
    your token (below), **Test connection**, then **Load from GitHub**.
 2. **Ubuntu desktop app** → **Publish**: same — paste the token, test,
@@ -123,7 +123,7 @@ Settings and the token persist only on the device (browser / desktop
 ### Install the dashboard as a phone app (PWA)
 
 The web dashboard is also an installable PWA — the easiest manager on
-Android: open https://kh-tech-dashboard.pages.dev in Chrome, sign in at
+Android: open the private dashboard URL supplied by the owner in Chrome, sign in at
 the login gate with your token, and tap **Install app** (in-app banner, or Chrome menu ⋮ →
 **Install app** / **Add to Home screen**). On iOS Safari use Share →
 **Add to Home Screen**. It runs full-screen, opens offline (drafts keep
@@ -207,8 +207,8 @@ in `apps/dashboard/assets/`.)
 
 ## Dashboard access protection (login gate)
 
-The dashboard runs on its own Cloudflare Pages site
-(`kh-tech-dashboard.pages.dev`) behind a server-side login gate
+The dashboard runs on its own private Cloudflare Pages site behind a
+server-side login gate
 (Pages Functions): each team member signs in with their own GitHub
 token, checked against an allowlist the owner manages in the
 dashboard (Publish / GitHub → Team access, stored as `allowlist.json`).
