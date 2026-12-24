@@ -207,14 +207,15 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   console.log('ok 8 rate limit')
 }
 
-// 9) login page: bilingual, self-contained, error message, no-store
+// 9) login page: English only, self-contained, error message, no-store
 {
   const res = gate.loginPage(new Request(ORIGIN + '/login?error=invalid'))
   assert.equal(res.status, 200)
   assert.equal(res.headers.get('cache-control'), 'no-store')
   const html = await res.text()
   assert.match(html, /KH-/)
-  assert.match(html, /تسجيل الدخول/)
+  assert.match(html, /Sign in/)
+  assert.ok(!/[\u0600-\u06FF]/.test(html), 'no Arabic text on login page')
   assert.match(html, /not accepted by GitHub/)
   assert.match(html, /action="\/auth\/login"/)
   assert.ok(!/src="https?:/.test(html), 'no external assets')

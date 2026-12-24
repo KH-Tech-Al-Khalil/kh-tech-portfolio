@@ -96,7 +96,7 @@ async function save() {
     const result = await saveAllowlist(state.github, logins.value, sha.value)
     sha.value = result.sha
     savedLogins.value = [...logins.value]
-    toast('success', 'Team access saved — sign-in changes take effect within about a minute. · تم الحفظ، يسري التغيير خلال دقيقة تقريبًا.')
+    toast('success', 'Team access saved — sign-in changes take effect within about a minute.')
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Could not save the allowlist.'
     toast('error', error.value)
@@ -105,11 +105,8 @@ async function save() {
 </script>
 <template>
   <SectionCard v-if="isOwner" icon="shield"
-    title="Team access · صلاحيات الفريق"
+    title="Team access"
     subtitle="Who may sign in to this dashboard. You control this list — changes apply within about a minute after saving.">
-    <p class="mb-4 text-sm opacity-70" dir="rtl" lang="ar">
-      من يحق له تسجيل الدخول إلى هذه اللوحة. أنت من يتحكم بهذه القائمة، ويسري التغيير خلال دقيقة تقريبًا بعد الحفظ.
-    </p>
 
     <p v-if="error" class="mb-3 rounded-2xl border border-red-400/50 bg-red-500/10 p-3 text-sm text-red-500" role="alert">{{ error }}</p>
     <p v-if="!loaded && busy" class="text-sm opacity-60">{{ busy }}</p>
@@ -122,7 +119,7 @@ async function save() {
             class="h-9 w-9 rounded-full border border-current/15" loading="lazy" />
           <span class="min-w-0 flex-1">
             <span class="block truncate font-medium">@{{ login }}</span>
-            <span class="block text-xs opacity-60">{{ isOwnerLogin(login) ? 'Owner · المالك' : 'Team member · عضو فريق' }}</span>
+            <span class="block text-xs opacity-60">{{ isOwnerLogin(login) ? 'Owner' : 'Team member' }}</span>
           </span>
           <span v-if="isOwnerLogin(login)" class="chip"><AppIcon name="shield" :size="13" />Owner</span>
           <button v-else type="button" :disabled="!!busy"
@@ -135,7 +132,7 @@ async function save() {
 
       <form class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="addMember">
         <label class="min-w-56 flex-1">
-          <span class="mb-1.5 block text-sm font-semibold">Add GitHub username · إضافة اسم مستخدم GitHub</span>
+          <span class="mb-1.5 block text-sm font-semibold">Add GitHub username</span>
           <input v-model="newLogin" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
             placeholder="e.g. esmaeel-username"
             class="w-full rounded-xl border border-current/20 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:border-current/50" />
@@ -147,11 +144,11 @@ async function save() {
         <button type="button" :disabled="!!busy || !dirty"
           class="btn-accent inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-medium"
           @click="save">
-          <AppIcon name="check" :size="16" />{{ busy === 'Saving team access…' ? 'Saving…' : 'Save · حفظ' }}
+          <AppIcon name="check" :size="16" />{{ busy === 'Saving team access…' ? 'Saving…' : 'Save' }}
         </button>
       </form>
       <p v-if="dirty" class="mt-2 text-sm text-amber-600 dark:text-amber-400">
-        Unsaved changes — press Save to apply them. · تغييرات غير محفوظة، اضغط «حفظ» لتطبيقها.
+        Unsaved changes — press Save to apply them.
       </p>
 
       <div class="glass-soft mt-4 rounded-2xl p-4 text-sm leading-relaxed opacity-90">
@@ -164,9 +161,6 @@ async function save() {
             <a :href="collaboratorsUrl" target="_blank" rel="noopener"
               class="inline-flex items-center gap-1 font-medium underline">Manage collaborators<AppIcon name="external-link" :size="13" /></a>
           </span>
-        </p>
-        <p class="mt-2" dir="rtl" lang="ar">
-          شرطان لدخول العضو: وجوده في هذه القائمة، ودعوة Collaborator بصلاحية Write على المستودع يقبلها — ثم يسجل دخوله بتوكنه الخاص.
         </p>
       </div>
     </template>
