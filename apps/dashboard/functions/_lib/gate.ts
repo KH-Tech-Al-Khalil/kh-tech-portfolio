@@ -1,0 +1,508 @@
+/*
+ * KH-TECH dashboard login gate — Cloudflare Pages Functions.
+ *
+ * Replaces Cloudflare Access (which required a payment card to activate
+ * Zero Trust, declined by Khalil). No OAuth app and no server secret:
+ * each member signs in with their OWN GitHub fine-grained PAT — the same
+ * token they use for publishing. The function validates it against the
+ * GitHub API (identity + allowlist + push access to the portfolio repo)
+ * and stores it in an HttpOnly cookie; middleware re-validates it
+ * (Cache-API cached for ~5 minutes) on every request.
+ *
+ * The token is never logged and never returned in a response body.
+ * See docs/dashboard-gate.md for member steps and security limits.
+ */
+
+export interface GateEnv {
+  /** Comma-separated GitHub logins allowed in. Default: khalilSarme. */
+  ALLOWED_LOGINS?: string
+  /** owner/repo the token must have push access to. */
+  GITHUB_REPO?: string
+}
+
+export interface PagesContext {
+  request: Request
+  env: GateEnv
+  next: () => Promise<Response>
+  waitUntil: (promise: Promise<unknown>) => void
+}
+
+/** Minimal subset of the Cache API the gate needs (injectable for tests). */
+export interface GateCache {
+  match: (request: Request | string) => Promise<Response | undefined>
+  put: (request: Request | string, response: Response) => Promise<void>
+  delete?: (request: Request | string) => Promise<boolean>
+}
+
+export interface GateDeps {
+  fetchFn?: typeof fetch
+  /** null disables caching/rate-limiting (tests, local dev without Cache API). */
+  cache?: GateCache | null
+  now?: () => number
+  waitUntil?: (promise: Promise<unknown>) => void
+}
+
+export const COOKIE_NAME = 'kh_auth'
+const COOKIE_MAX_AGE = 30 * 24 * 60 * 60 // 30 days
+const VALIDATION_CACHE_TTL = 300 // seconds
+const RATE_LIMIT_MAX = 10
+const RATE_LIMIT_WINDOW = 600 // seconds
+const DEFAULT_ALLOWED = 'khalilSarme'
+const DEFAULT_REPO = 'khalilSarme/kh-tech-portfolio'
+
+/* ------------------------------------------------------------------ */
+/* Small pure helpers                                                  */
+/* ------------------------------------------------------------------ */
+
+export function parseAllowlist(env: GateEnv): Set<string> {
+  const raw = (env.ALLOWED_LOGINS ?? '').trim() || DEFAULT_ALLOWED
+  return new Set(raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
+}
+
+export function repoSlug(env: GateEnv): string {
+  return (env.GITHUB_REPO ?? '').trim() || DEFAULT_REPO
+}
+
+/**
+ * Paths reachable without a session. The manifest and icons reveal
+ * nothing and must stay public so browsers can offer PWA install;
+ * the HTML shell, JS, CSS and sw.js stay protected.
+ */
+export function isPublicPath(pathname: string): boolean {
+  return (
+    pathname === '/login' ||
+    pathname === '/auth/login' ||
+    pathname === '/auth/logout' ||
+    pathname === '/manifest.webmanifest' ||
+    pathname === '/favicon.ico' ||
+    pathname.startsWith('/icons/')
+  )
+}
+
+export function readCookie(request: Request, name: string): string | null {
+  const header = request.headers.get('cookie')
+  if (!header) return null
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=')
+    if (eq === -1) continue
+    if (part.slice(0, eq).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim())
+      } catch {
+        return part.slice(eq + 1).trim()
+      }
+    }
+  }
+  return null
+}
+
+export function sessionCookie(token: string): string {
+  return `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${COOKIE_MAX_AGE}`
+}
+
+export function clearedCookie(): string {
+  return `${COOKIE_NAME}=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0`
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input))
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+function defaultCache(): GateCache | null {
+  const caches = (globalThis as { caches?: { default?: GateCache } }).caches
+  return caches?.default ?? null
+}
+
+function resolveDeps(deps: GateDeps): Required<Omit<GateDeps, 'cache'>> & { cache: GateCache | null } {
+  return {
+    fetchFn: deps.fetchFn ?? fetch,
+    cache: deps.cache === undefined ? defaultCache() : deps.cache,
+    now: deps.now ?? Date.now,
+    waitUntil: deps.waitUntil ?? (() => {}),
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Token validation                                                    */
+/* ------------------------------------------------------------------ */
+
+export type Validation =
+  | { ok: true; login: string; cached: boolean }
+  | { ok: false; status: 401 | 403 | 502; error: 'invalid-token' | 'not-allowlisted' | 'no-repo-access' | 'github-unreachable' }
+
+async function validationCacheKey(token: string, env: GateEnv): Promise<string> {
+  // Keyed by a hash of the token — the token itself is never stored.
+  return `https://kh-auth.cache/v1/${await sha256Hex(`${token}|${repoSlug(env)}`)}`
+}
+
+async function githubGet(fetchFn: typeof fetch, path: string, token: string): Promise<Response> {
+  return fetchFn(`https://api.github.com${path}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'KH-TECH-Dashboard-Gate',
+    },
+  })
+}
+
+export async function validateToken(token: string, env: GateEnv, deps: GateDeps = {}): Promise<Validation> {
+  const { fetchFn, cache, waitUntil } = resolveDeps(deps)
+  const allowlist = parseAllowlist(env)
+  const cacheKey = cache ? await validationCacheKey(token, env) : null
+
+  if (cache && cacheKey) {
+    try {
+      const hit = await cache.match(cacheKey)
+      if (hit) {
+        const data = (await hit.json()) as { login?: string }
+        if (data.login) {
+          // Re-check the CURRENT allowlist so removing a member takes
+          // effect immediately, even with a warm validation cache.
+          if (!allowlist.has(data.login.toLowerCase())) {
+            waitUntil(cache.delete?.(cacheKey) ?? Promise.resolve(false))
+            return { ok: false, status: 403, error: 'not-allowlisted' }
+          }
+          return { ok: true, login: data.login, cached: true }
+        }
+      }
+    } catch {
+      // Cache trouble must never lock the team out — fall through to GitHub.
+    }
+  }
+
+  let login: string
+  try {
+    const userRes = await githubGet(fetchFn, '/user', token)
+    if (userRes.status === 401) return { ok: false, status: 401, error: 'invalid-token' }
+    if (!userRes.ok) return { ok: false, status: 502, error: 'github-unreachable' }
+    const user = (await userRes.json()) as { login?: string }
+    if (!user.login) return { ok: false, status: 401, error: 'invalid-token' }
+    login = user.login
+  } catch {
+    return { ok: false, status: 502, error: 'github-unreachable' }
+  }
+
+  if (!allowlist.has(login.toLowerCase())) {
+    return { ok: false, status: 403, error: 'not-allowlisted' }
+  }
+
+  try {
+    const repoRes = await githubGet(fetchFn, `/repos/${repoSlug(env)}`, token)
+    // A fine-grained PAT not scoped to this repo gets 404; a token
+    // without Contents write still shows the repo but push !== true
+    // for read-only collaborators.
+    if (repoRes.status === 404 || repoRes.status === 403) {
+      return { ok: false, status: 403, error: 'no-repo-access' }
+    }
+    if (!repoRes.ok) return { ok: false, status: 502, error: 'github-unreachable' }
+    const repo = (await repoRes.json()) as { permissions?: { push?: boolean } }
+    if (repo.permissions?.push !== true) {
+      return { ok: false, status: 403, error: 'no-repo-access' }
+    }
+  } catch {
+    return { ok: false, status: 502, error: 'github-unreachable' }
+  }
+
+  if (cache && cacheKey) {
+    // Store only the login — never the token.
+    waitUntil(
+      cache.put(
+        cacheKey,
+        new Response(JSON.stringify({ login }), {
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': `public, max-age=${VALIDATION_CACHE_TTL}`,
+          },
+        }),
+      ),
+    )
+  }
+  return { ok: true, login, cached: false }
+}
+
+/* ------------------------------------------------------------------ */
+/* Login rate limiting (best-effort, per IP, Cache API counter)        */
+/* ------------------------------------------------------------------ */
+
+async function rateLimited(request: Request, deps: GateDeps): Promise<boolean> {
+  const { cache, now, waitUntil } = resolveDeps(deps)
+  if (!cache) return false
+  const ip =
+    request.headers.get('cf-connecting-ip') ??
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+    'unknown'
+  const key = `https://kh-auth.cache/rate/${await sha256Hex(ip)}`
+  const nowSec = Math.floor(now() / 1000)
+  let count = 0
+  let start = nowSec
+  try {
+    const hit = await cache.match(key)
+    if (hit) {
+      const data = (await hit.json()) as { count?: number; start?: number }
+      if (typeof data.count === 'number' && typeof data.start === 'number' && nowSec - data.start < RATE_LIMIT_WINDOW) {
+        count = data.count
+        start = data.start
+      }
+    }
+  } catch {
+    return false // never lock out on cache trouble
+  }
+  count += 1
+  const remaining = Math.max(1, RATE_LIMIT_WINDOW - (nowSec - start))
+  waitUntil(
+    cache.put(
+      key,
+      new Response(JSON.stringify({ count, start }), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${remaining}` },
+      }),
+    ),
+  )
+  return count > RATE_LIMIT_MAX
+}
+
+/* ------------------------------------------------------------------ */
+/* Responses                                                           */
+/* ------------------------------------------------------------------ */
+
+function wantsJson(request: Request): boolean {
+  return (request.headers.get('accept') ?? '').includes('application/json')
+}
+
+function json(body: unknown, status: number, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extraHeaders },
+  })
+}
+
+function redirect(location: string, status: number, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(null, { status, headers: { Location: location, 'Cache-Control': 'no-store', ...extraHeaders } })
+}
+
+/* ------------------------------------------------------------------ */
+/* Middleware                                                          */
+/* ------------------------------------------------------------------ */
+
+export async function handleMiddleware(
+  request: Request,
+  env: GateEnv,
+  next: () => Promise<Response>,
+  deps: GateDeps = {},
+): Promise<Response> {
+  const { pathname } = new URL(request.url)
+  if (isPublicPath(pathname)) return next()
+
+  const token = readCookie(request, COOKIE_NAME)
+  const deny = (clear: boolean): Response => {
+    const headers: Record<string, string> = clear ? { 'Set-Cookie': clearedCookie() } : {}
+    const isNavigation =
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      (request.headers.get('accept') ?? '').includes('text/html')
+    if (isNavigation) return redirect('/login', 302, headers)
+    return json({ error: 'unauthorized' }, 401, headers)
+  }
+
+  if (!token) return deny(false)
+
+  const result = await validateToken(token, env, deps)
+  if (result.ok) return next()
+  if (result.status === 502) {
+    // GitHub unreachable: fail closed but keep the cookie — the
+    // session may still be valid once GitHub is back.
+    return json({ error: 'github-unreachable' }, 503)
+  }
+  return deny(true)
+}
+
+/* ------------------------------------------------------------------ */
+/* Login / logout                                                      */
+/* ------------------------------------------------------------------ */
+
+export async function handleLogin(request: Request, env: GateEnv, deps: GateDeps = {}): Promise<Response> {
+  if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405)
+
+  if (await rateLimited(request, deps)) {
+    return wantsJson(request)
+      ? json({ error: 'rate-limited' }, 429)
+      : redirect('/login?error=rate', 303)
+  }
+
+  let token = ''
+  try {
+    const contentType = request.headers.get('content-type') ?? ''
+    if (contentType.includes('application/json')) {
+      const body = (await request.json()) as { token?: string }
+      token = (body.token ?? '').trim()
+    } else {
+      const form = await request.formData()
+      token = String(form.get('token') ?? '').trim()
+    }
+  } catch {
+    token = ''
+  }
+  if (!token) {
+    return wantsJson(request) ? json({ error: 'missing-token' }, 400) : redirect('/login?error=missing', 303)
+  }
+
+  const result = await validateToken(token, env, deps)
+  if (!result.ok) {
+    if (wantsJson(request)) return json({ error: result.error }, result.status)
+    const code = result.status === 401 ? 'invalid' : result.status === 403 ? 'forbidden' : 'upstream'
+    return redirect(`/login?error=${code}`, 303)
+  }
+
+  const headers = { 'Set-Cookie': sessionCookie(token) }
+  return wantsJson(request) ? json({ ok: true, login: result.login }, 200, headers) : redirect('/', 303, headers)
+}
+
+export async function handleLogout(request: Request, env: GateEnv, deps: GateDeps = {}): Promise<Response> {
+  if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405)
+  const { cache, waitUntil } = resolveDeps(deps)
+  const token = readCookie(request, COOKIE_NAME)
+  if (token && cache) {
+    // Drop the cached validation too, so this device is fully out.
+    const key = await validationCacheKey(token, env)
+    waitUntil(cache.delete?.(key) ?? Promise.resolve(false))
+  }
+  const headers = { 'Set-Cookie': clearedCookie() }
+  return wantsJson(request) ? json({ ok: true }, 200, headers) : redirect('/login', 303, headers)
+}
+
+/* ------------------------------------------------------------------ */
+/* Login page (self-contained, bilingual, no external assets)          */
+/* ------------------------------------------------------------------ */
+
+const ERROR_MESSAGES: Record<string, { en: string; ar: string }> = {
+  invalid: {
+    en: 'That token was not accepted by GitHub. Check it and try again.',
+    ar: 'لم يقبل GitHub هذا التوكن. تحقق منه وحاول مجددًا.',
+  },
+  forbidden: {
+    en: 'This GitHub account is not on the KH-TECH team list, or the token has no write access to the portfolio repo.',
+    ar: 'هذا الحساب ليس ضمن فريق KH-TECH، أو أن التوكن لا يملك صلاحية الكتابة على مستودع المعرض.',
+  },
+  missing: { en: 'Paste your GitHub token to continue.', ar: 'الصق توكن GitHub للمتابعة.' },
+  rate: {
+    en: 'Too many attempts. Wait a few minutes and try again.',
+    ar: 'محاولات كثيرة جدًا. انتظر بضع دقائق وحاول مجددًا.',
+  },
+  upstream: {
+    en: 'GitHub could not be reached just now. Try again in a moment.',
+    ar: 'تعذر الوصول إلى GitHub حاليًا. حاول بعد لحظات.',
+  },
+}
+
+export function loginPage(request: Request): Response {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return json({ error: 'method-not-allowed' }, 405)
+  }
+  const errorCode = new URL(request.url).searchParams.get('error') ?? ''
+  const error = ERROR_MESSAGES[errorCode]
+  const errorHtml = error
+    ? `<div class="error" role="alert"><p>${error.en}</p><p dir="rtl" lang="ar">${error.ar}</p></div>`
+    : ''
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#000000" />
+<title>KH-TECH Dashboard — Sign in</title>
+<link rel="icon" href="/icons/icon-1024.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 20px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #e8eefc;
+    background:
+      radial-gradient(60rem 40rem at 15% -10%, rgba(56, 120, 255, .35), transparent 60%),
+      radial-gradient(50rem 36rem at 110% 110%, rgba(0, 200, 255, .22), transparent 60%),
+      #05070d;
+  }
+  .card {
+    width: min(420px, 100%); padding: 32px 28px; border-radius: 24px;
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  .brand svg { flex: none; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  h1 .accent { background: linear-gradient(90deg, #4da3ff, #38e1ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin: 2px 0 0; font-size: 13px; opacity: .65; }
+  .intro { font-size: 14px; line-height: 1.55; opacity: .85; margin: 18px 0 6px; }
+  .intro-ar { font-size: 14px; line-height: 1.8; opacity: .85; margin: 0 0 18px; text-align: right; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  label .ar { font-weight: 400; opacity: .7; }
+  input {
+    width: 100%; padding: 13px 14px; border-radius: 14px; font-size: 15px; color: #fff;
+    background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .2); outline: none;
+  }
+  input:focus { border-color: #4da3ff; box-shadow: 0 0 0 3px rgba(77, 163, 255, .3); }
+  button {
+    width: 100%; margin-top: 16px; padding: 13px; border: 0; border-radius: 14px; cursor: pointer;
+    font-size: 15px; font-weight: 700; color: #04101f;
+    background: linear-gradient(90deg, #4da3ff, #38e1ff);
+  }
+  button:hover { filter: brightness(1.08); }
+  .error {
+    border: 1px solid rgba(255, 99, 99, .55); background: rgba(255, 60, 60, .12);
+    border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; font-size: 13.5px; line-height: 1.55;
+  }
+  .error p { margin: 0; }
+  .error p + p { margin-top: 4px; }
+  .note { margin-top: 18px; font-size: 12.5px; line-height: 1.6; opacity: .6; }
+  .note p { margin: 0; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <svg width="46" height="46" viewBox="0 0 48 48" role="img" aria-label="KH-TECH">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="48" y2="48">
+            <stop offset="0" stop-color="#4da3ff" /><stop offset="1" stop-color="#38e1ff" />
+          </linearGradient>
+        </defs>
+        <rect x="2" y="2" width="44" height="44" rx="13" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.18)" />
+        <path d="M17 13v22M31 13 19.5 24.5M21 26l11 9" fill="none" stroke="url(#g)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <div>
+        <h1>KH-<span class="accent">TECH</span></h1>
+        <p class="sub">Content dashboard · لوحة التحكم</p>
+      </div>
+    </div>
+    <p class="intro">Team members only. Sign in with your own GitHub fine-grained token — the same one you use for publishing.</p>
+    <p class="intro-ar" dir="rtl" lang="ar">لأعضاء الفريق فقط. سجّل الدخول بتوكن GitHub الخاص بك — نفسه الذي تستخدمه للنشر.</p>
+    ${errorHtml}
+    <form method="post" action="/auth/login">
+      <label for="token">GitHub token <span class="ar" dir="rtl" lang="ar">· توكن GitHub</span></label>
+      <input id="token" name="token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="github_pat_…" />
+      <button type="submit">Sign in · <span dir="rtl" lang="ar">تسجيل الدخول</span></button>
+    </form>
+    <div class="note">
+      <p>Your token is checked with GitHub and kept only in a secure cookie on this device. It is never shared with other members.</p>
+      <p dir="rtl" lang="ar">يُتحقق من التوكن لدى GitHub ويُحفظ فقط في ملف تعريف آمن على هذا الجهاز، ولا يُشارك مع بقية الأعضاء.</p>
+    </div>
+  </main>
+</body>
+</html>`
+
+  return new Response(request.method === 'HEAD' ? null : html, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Robots-Tag': 'noindex, nofollow',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    },
+  })
+}

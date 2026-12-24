@@ -100,11 +100,13 @@ require a pull request before merging, require **1 approval**, dismiss
 stale approvals, block force pushes and deletions — with the owner
 allowed to bypass (admin bypass) so Direct mode keeps working for them.
 
-## Standalone hosting behind Cloudflare Access (planned cutover)
+## Standalone hosting behind the login gate (Cloudflare Pages)
 
 The dashboard also builds as its own site at root base
 (`VITE_BASE=/ npm run build`) for Cloudflare Pages
-(`wrangler.jsonc`, `public/_headers`, `public/_redirects`), so it can
-sit behind Cloudflare Access with an email allowlist instead of the
-public GitHub Pages URL. Full setup + cutover checklist:
-[`docs/cloudflare-access.md`](../../docs/cloudflare-access.md).
+(`wrangler.jsonc`, `public/_headers`, `public/_redirects`), where
+Pages Functions in `functions/` gate every route behind a team login:
+members sign in with their own GitHub PAT, validated server-side
+against the `ALLOWED_LOGINS` allowlist and repo push access. Full
+setup, member steps and cutover checklist:
+[`docs/dashboard-gate.md`](../../docs/dashboard-gate.md).

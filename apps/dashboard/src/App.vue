@@ -65,6 +65,19 @@ async function quickLoad() {
 
 const isPrMode = computed(() => state.github.publishMode === 'pull-request')
 
+// The login gate only exists on the Cloudflare Pages host; hide the
+// logout button on GitHub Pages and in the desktop (file://) app.
+const showLogout = typeof window !== 'undefined'
+  && window.location.protocol.startsWith('http')
+  && !window.location.hostname.endsWith('github.io')
+
+async function logout() {
+  try {
+    await fetch('/auth/logout', { method: 'POST', headers: { Accept: 'application/json' } })
+  } catch { /* cookie may already be gone; go to login either way */ }
+  window.location.href = '/login'
+}
+
 async function quickPublish() {
   if (!githubConfigured.value || errors.value.length) { goSection('publish'); return }
   if (!(await askConfirm(isPrMode.value ? {
@@ -117,6 +130,9 @@ async function quickPublish() {
       <div class="p-4 text-xs opacity-60">
         <p>{{ savedLabel }}</p>
         <p v-if="isDirty" class="mt-0.5 flex items-center gap-1.5 text-amber-600 dark:text-amber-400"><span class="inline-block h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />Unpublished changes</p>
+        <button v-if="showLogout" type="button"
+          class="mt-3 flex items-center gap-2 rounded-xl border border-current/20 px-3 py-2 text-xs font-medium opacity-100 transition hover:bg-white/20 dark:hover:bg-white/10"
+          @click="logout"><AppIcon name="log-out" :size="15" />Log out</button>
       </div>
     </aside>
 

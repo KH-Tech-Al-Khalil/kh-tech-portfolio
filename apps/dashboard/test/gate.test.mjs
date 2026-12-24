@@ -1,0 +1,209 @@
+// Mocked-fetch tests for the Cloudflare Pages login gate.
+// Run: node test/gate.test.mjs   (bundles functions/_lib/gate.ts with esbuild)
+import { build } from 'esbuild'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert'
+
+const outfile = '/tmp/kh-gate-bundle.mjs'
+await build({
+  entryPoints: [fileURLToPath(new URL('../functions/_lib/gate.ts', import.meta.url))],
+  bundle: true, format: 'esm', outfile, logLevel: 'silent',
+})
+const gate = await import(outfile)
+
+const env = { ALLOWED_LOGINS: 'khalilSarme,EsmaeelDev', GITHUB_REPO: 'khalilSarme/kh-tech-portfolio' }
+const ORIGIN = 'https://kh-tech-dashboard.pages.dev'
+
+// Fake Cache API: stores response bodies by key.
+function fakeCache() {
+  const store = new Map()
+  return {
+    store,
+    async match(key) {
+      const hit = store.get(String(key))
+      return hit ? new Response(hit.body, { headers: hit.headers }) : undefined
+    },
+    async put(key, response) {
+      store.set(String(key), { body: await response.text(), headers: Object.fromEntries(response.headers) })
+    },
+    async delete(key) { return store.delete(String(key)) },
+  }
+}
+
+// Mock GitHub: token -> login / repo permissions.
+const TOKENS = {
+  'pat-khalil': { login: 'khalilSarme', push: true },
+  'pat-esmaeel': { login: 'esmaeeldev', push: true }, // case differs from allowlist on purpose
+  'pat-outsider': { login: 'someone-else', push: true },
+  'pat-readonly': { login: 'EsmaeelDev', push: false },
+  'pat-unscoped': { login: 'khalilSarme', repoStatus: 404 },
+}
+let githubCalls = []
+const mockFetch = async (url, init = {}) => {
+  const u = new URL(url)
+  const token = (init.headers?.Authorization ?? '').replace('Bearer ', '')
+  githubCalls.push({ path: u.pathname, token })
+  const record = TOKENS[token]
+  const respond = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  if (u.pathname === '/user') {
+    if (!record) return respond(401, { message: 'Bad credentials' })
+    return respond(200, { login: record.login })
+  }
+  if (u.pathname === '/repos/khalilSarme/kh-tech-portfolio') {
+    if (!record) return respond(401, { message: 'Bad credentials' })
+    if (record.repoStatus) return respond(record.repoStatus, { message: 'Not Found' })
+    return respond(200, { permissions: { push: record.push, pull: true } })
+  }
+  return respond(404, { message: 'Not Found' })
+}
+
+const deps = (cache) => ({ fetchFn: mockFetch, cache, waitUntil: (p) => p })
+const next = async () => new Response('dashboard', { status: 200 })
+const nav = (path, cookie) => new Request(ORIGIN + path, {
+  headers: { Accept: 'text/html', ...(cookie ? { Cookie: cookie } : {}) },
+})
+const asset = (path, cookie) => new Request(ORIGIN + path, {
+  headers: { Accept: '*/*', ...(cookie ? { Cookie: cookie } : {}) },
+})
+const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'cf-connecting-ip': ip },
+  body: JSON.stringify({ token }),
+})
+
+// 1) unauthenticated navigation -> redirect to /login; asset -> 401
+{
+  const cache = fakeCache()
+  const res = await gate.handleMiddleware(nav('/'), env, next, deps(cache))
+  assert.equal(res.status, 302)
+  assert.equal(res.headers.get('location'), '/login')
+  const res2 = await gate.handleMiddleware(asset('/assets/index-abc.js'), env, next, deps(cache))
+  assert.equal(res2.status, 401)
+  // public paths pass through untouched
+  for (const p of ['/login', '/auth/login', '/manifest.webmanifest', '/icons/icon-1024.png']) {
+    const r = await gate.handleMiddleware(asset(p), env, next, deps(cache))
+    assert.equal(r.status, 200, p)
+  }
+  console.log('ok 1 unauthenticated redirect / 401 / public paths')
+}
+
+// 2) bad token -> 401, no cookie set
+{
+  const res = await gate.handleLogin(loginJson('pat-nope'), env, deps(fakeCache()))
+  assert.equal(res.status, 401)
+  assert.equal(res.headers.get('set-cookie'), null)
+  assert.equal((await res.json()).error, 'invalid-token')
+  console.log('ok 2 bad token 401')
+}
+
+// 3) valid token but not allowlisted -> 403; allowlisted but no push -> 403; unscoped -> 403
+{
+  const cache = fakeCache()
+  let res = await gate.handleLogin(loginJson('pat-outsider'), env, deps(cache))
+  assert.equal(res.status, 403)
+  assert.equal((await res.json()).error, 'not-allowlisted')
+  res = await gate.handleLogin(loginJson('pat-readonly'), env, deps(cache))
+  assert.equal(res.status, 403)
+  assert.equal((await res.json()).error, 'no-repo-access')
+  res = await gate.handleLogin(loginJson('pat-unscoped'), env, deps(cache))
+  assert.equal(res.status, 403)
+  assert.equal((await res.json()).error, 'no-repo-access')
+  console.log('ok 3 non-allowlist / no-push / unscoped 403')
+}
+
+// 4) allowlisted + push -> cookie set (HttpOnly, Secure, SameSite=Strict, 30d), token not in body
+{
+  const cache = fakeCache()
+  const res = await gate.handleLogin(loginJson('pat-esmaeel'), env, deps(cache))
+  assert.equal(res.status, 200)
+  const cookie = res.headers.get('set-cookie')
+  assert.match(cookie, /^kh_auth=pat-esmaeel;/)
+  assert.match(cookie, /HttpOnly/)
+  assert.match(cookie, /Secure/)
+  assert.match(cookie, /SameSite=Strict/)
+  assert.match(cookie, /Max-Age=2592000/)
+  const body = await res.text()
+  assert.ok(!body.includes('pat-esmaeel'), 'token must not appear in body')
+  assert.equal(JSON.parse(body).login, 'esmaeeldev')
+
+  // form post variant -> 303 to / with cookie
+  const form = new FormData()
+  form.set('token', 'pat-khalil')
+  const res2 = await gate.handleLogin(new Request(ORIGIN + '/auth/login', { method: 'POST', body: form }), env, deps(cache))
+  assert.equal(res2.status, 303)
+  assert.equal(res2.headers.get('location'), '/')
+  assert.match(res2.headers.get('set-cookie'), /^kh_auth=pat-khalil;/)
+  console.log('ok 4 login success sets cookie')
+}
+
+// 5) middleware with valid cookie passes; validation cached (no GitHub calls on 2nd request)
+{
+  const cache = fakeCache()
+  githubCalls = []
+  const cookie = 'kh_auth=pat-khalil'
+  let res = await gate.handleMiddleware(nav('/', cookie), env, next, deps(cache))
+  assert.equal(res.status, 200)
+  assert.equal(githubCalls.length, 2) // /user + /repos
+  res = await gate.handleMiddleware(asset('/assets/index-abc.js', cookie), env, next, deps(cache))
+  assert.equal(res.status, 200)
+  assert.equal(githubCalls.length, 2, 'second request must use the validation cache')
+  // cached entry stores login only, never the token
+  for (const [key, value] of cache.store) {
+    assert.ok(!key.includes('pat-khalil') && !value.body.includes('pat-khalil'))
+  }
+  // removing the member from the allowlist takes effect despite warm cache
+  res = await gate.handleMiddleware(nav('/', cookie), { ...env, ALLOWED_LOGINS: 'EsmaeelDev' }, next, deps(cache))
+  assert.equal(res.status, 302)
+  assert.match(res.headers.get('set-cookie'), /Max-Age=0/)
+  console.log('ok 5 cached validation + allowlist removal')
+}
+
+// 6) invalid cookie -> redirect + cookie cleared
+{
+  const res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-nope'), env, next, deps(fakeCache()))
+  assert.equal(res.status, 302)
+  assert.match(res.headers.get('set-cookie'), /^kh_auth=;.*Max-Age=0/)
+  console.log('ok 6 invalid cookie cleared')
+}
+
+// 7) logout clears cookie and drops cached validation
+{
+  const cache = fakeCache()
+  await gate.handleMiddleware(nav('/', 'kh_auth=pat-khalil'), env, next, deps(cache))
+  assert.equal(cache.store.size, 1)
+  const res = await gate.handleLogout(new Request(ORIGIN + '/auth/logout', {
+    method: 'POST', headers: { Accept: 'application/json', Cookie: 'kh_auth=pat-khalil' },
+  }), env, deps(cache))
+  assert.equal(res.status, 200)
+  assert.match(res.headers.get('set-cookie'), /Max-Age=0/)
+  assert.equal(cache.store.size, 0)
+  console.log('ok 7 logout clears cookie + cache')
+}
+
+// 8) rate limit: 11th attempt from same IP -> 429
+{
+  const cache = fakeCache()
+  let res
+  for (let i = 0; i < 11; i++) res = await gate.handleLogin(loginJson('pat-nope', '9.9.9.9'), env, deps(cache))
+  assert.equal(res.status, 429)
+  // a different IP is unaffected
+  res = await gate.handleLogin(loginJson('pat-khalil', '8.8.8.8'), env, deps(cache))
+  assert.equal(res.status, 200)
+  console.log('ok 8 rate limit')
+}
+
+// 9) login page: bilingual, self-contained, error message, no-store
+{
+  const res = gate.loginPage(new Request(ORIGIN + '/login?error=invalid'))
+  assert.equal(res.status, 200)
+  assert.equal(res.headers.get('cache-control'), 'no-store')
+  const html = await res.text()
+  assert.match(html, /KH-/)
+  assert.match(html, /تسجيل الدخول/)
+  assert.match(html, /not accepted by GitHub/)
+  assert.match(html, /action="\/auth\/login"/)
+  assert.ok(!/src="https?:/.test(html), 'no external assets')
+  console.log('ok 9 login page')
+}
+
+console.log('\nAll gate tests passed.')

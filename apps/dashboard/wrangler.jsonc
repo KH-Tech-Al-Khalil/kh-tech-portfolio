@@ -1,12 +1,18 @@
 {
-  // Cloudflare Pages project for the standalone, Access-protected dashboard.
-  // Git integration settings (dashboard UI) must match docs/cloudflare-access.md:
+  // Cloudflare Pages project for the standalone, login-gated dashboard.
+  // Git integration settings (dashboard UI) must match docs/dashboard-gate.md:
   // root directory apps/dashboard, build command "npm run build", output dist.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "kh-tech-dashboard",
   "pages_build_output_dir": "dist",
   "compatibility_date": "2026-12-24",
   "vars": {
-    "VITE_BASE": "/"
+    "VITE_BASE": "/",
+    // Login gate (functions/_lib/gate.ts): GitHub logins allowed in,
+    // comma-separated. Add a member by committing their login here —
+    // the next deploy picks it up. They also need Collaborator (Write)
+    // access to the repo and their own fine-grained PAT.
+    "ALLOWED_LOGINS": "khalilSarme",
+    "GITHUB_REPO": "khalilSarme/kh-tech-portfolio"
   }
 }
