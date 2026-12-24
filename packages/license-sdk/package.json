@@ -1,0 +1,1 @@
+{"description":"KH-TECH License Manager web SDK: license validation, signed-token offline grace, lock overlay, and expiry warnings for browser apps.","exports":{".":"./kh-license.js"},"license":"UNLICENSED","main":"kh-license.js","name":"@kh-tech/license-sdk","private":true,"type":"module","version":"1.0.0"}
