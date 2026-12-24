@@ -189,7 +189,29 @@
       "order": 3
     }
   ],
-  "team": [],
+  "team": [
+    {
+      "id": "member_au40n2ne9lp",
+      "name": "Khalil F Sarme",
+      "role": "Front End Development ",
+      "track": "frontend",
+      "bio": "IT - Network & Systems Engineer ( 5 yrs ) ,  Web Developer  ( 7 yrs )",
+      "location": "Hama, Syria",
+      "initials": "",
+      "photo": "/images/team/khalilprofile.jpeg",
+      "skills": [
+        "Web Development",
+        "System Design",
+        "IT - Engineer"
+      ],
+      "hue": 210,
+      "socials": {
+        "github": "https://github.com/khalilSarme",
+        "website": "https://khalilsarme.github.io/kh-tech-portfolio/"
+      },
+      "order": 0
+    }
+  ],
   "projects": [
     {
       "id": "proj_t40ndgsj6q1",
