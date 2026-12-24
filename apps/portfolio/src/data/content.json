@@ -190,6 +190,82 @@
     }
   ],
   "team": [],
-  "projects": [],
+  "projects": [
+    {
+      "id": "proj_t40ndgsj6q1",
+      "slug": "quick-menu",
+      "title": "Quick Menu",
+      "client": "Ali Al-hatem",
+      "year": "2026",
+      "category": "product",
+      "platform": "react",
+      "summary": "Most restaurants and cafés still rely on PDF images or paper menus that wear out whenever prices change.\nThis fast, convenient and digital menu lets you browse and order with complete ease and comfort.",
+      "cover": "/images/projects/screenshot-2026-12-21-034646-112432.png",
+      "coverAlt": "Quick Menu",
+      "gallery": [
+        {
+          "id": "img_a38nr02854v",
+          "src": "/images/projects/screenshot-2026-12-22-015720.jpg",
+          "alt": "Screenshot 2026 12 22 015720",
+          "caption": ""
+        },
+        {
+          "id": "img_a70248cvic1",
+          "src": "/images/projects/screenshot-2026-12-22-015844.jpg",
+          "alt": "Screenshot 2026 12 22 015844",
+          "caption": ""
+        },
+        {
+          "id": "img_afhkmdx45oz",
+          "src": "/images/projects/screenshot-2026-12-22-015913.jpg",
+          "alt": "Screenshot 2026 12 22 015913",
+          "caption": ""
+        },
+        {
+          "id": "img_amkghpkawsy",
+          "src": "/images/projects/screenshot-2026-12-22-015943.jpg",
+          "alt": "Screenshot 2026 12 22 015943",
+          "caption": ""
+        },
+        {
+          "id": "img_axgo9b05dxd",
+          "src": "/images/projects/screenshot-2026-12-22-020014.jpg",
+          "alt": "Screenshot 2026 12 22 020014",
+          "caption": ""
+        },
+        {
+          "id": "img_b5a9ek426v6",
+          "src": "/images/projects/screenshot-2026-12-22-020123.jpg",
+          "alt": "Screenshot 2026 12 22 020123",
+          "caption": ""
+        }
+      ],
+      "liveUrl": "",
+      "repoUrl": "",
+      "tags": [
+        "Menu",
+        "Quick Menu"
+      ],
+      "services": [
+        "Delivery",
+        "e Payment"
+      ],
+      "stack": [
+        "React",
+        "Vite 8",
+        "Figma"
+      ],
+      "deliverables": [
+        "Design System",
+        "Prototyping"
+      ],
+      "challenge": "",
+      "approach": "",
+      "outcome": "",
+      "metrics": [],
+      "featured": true,
+      "order": 0
+    }
+  ],
   "testimonials": []
 }
