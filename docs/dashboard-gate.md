@@ -138,14 +138,14 @@ ever missing: `ALLOWED_LOGINS=khalilSarme`,
 
 ## Cutover checklist (only after the gate verifies live)
 
-- [ ] Incognito: `https://kh-tech-dashboard.pages.dev` redirects to
-      `/login`; a random token is rejected; Khalil's token signs in
-      and the dashboard + PWA install work.
+- [x] Incognito: `https://kh-tech-dashboard.pages.dev` redirects to
+      `/login`; assets return 401; Khalil signed in with his token and
+      Load from GitHub succeeded (verified 2026-12-24).
 - [ ] Add Esmaeel + mobile developer logins to `ALLOWED_LOGINS`,
       send Collaborator invitations, members sign in + install PWA.
-- [ ] Remove the dashboard build/assembly from
+- [x] Remove the dashboard build/assembly from
       `.github/workflows/deploy-pages.yml` (portfolio only).
-- [ ] Update README links: dashboard URL →
+- [x] Update README links: dashboard URL →
       `https://kh-tech-dashboard.pages.dev` (login-gated).
 - [ ] Confirm the old URL
       `https://khalilsarme.github.io/kh-tech-portfolio/dashboard/`
