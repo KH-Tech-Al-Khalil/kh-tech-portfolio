@@ -66,8 +66,8 @@
     ]
   },
   "theme": {
-    "defaultMode": "dark",
-    "accentHue": 258
+    "defaultMode": "system",
+    "accentHue": 340
   },
   "services": [
     {
