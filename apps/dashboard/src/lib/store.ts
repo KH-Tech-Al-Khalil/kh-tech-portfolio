@@ -3,7 +3,10 @@ import {
   cloneContent, contentHealth, isGitHubRepoConfigured, normalizeContent,
   pagesSiteUrl, seedContent, validateContent, type PortfolioContent,
 } from '@kh-tech/shared'
-import { loadGitHubSettings, saveGitHubSettings, type GitHubSettings } from './github'
+import {
+  fetchLogin, loadGitHubSettings, publishContent, publishViaPullRequest, saveGitHubSettings,
+  type GitHubSettings, type PullRequestInfo,
+} from './github'
 import type { SectionId } from './helpers'
 
 const DRAFT_KEY = 'kh-tech-draft'
@@ -34,6 +37,10 @@ export const state = reactive({
   snapshot: null as string | null,
   blobSha: null as string | null,
   github: loadGitHubSettings() as GitHubSettings,
+  /** GitHub login behind the current token (cached after first lookup). */
+  githubLogin: '' as string,
+  /** Last pull request opened/updated in pull-request mode. */
+  lastPr: null as PullRequestInfo | null,
   busy: '' as string,
 })
 
@@ -112,6 +119,43 @@ export function replaceContent(content: PortfolioContent, opts: { snapshot?: boo
 export function markPublished(sha: string): void {
   state.blobSha = sha
   state.snapshot = JSON.stringify(state.content)
+}
+
+/** PR submitted: clean vs submitted content, but NOT live until merged. */
+export function markSubmitted(): void {
+  state.blobSha = null
+  state.snapshot = JSON.stringify(state.content)
+}
+
+export interface PublishOutcome {
+  mode: 'direct' | 'pull-request'
+  commitUrl: string | null
+  pr: PullRequestInfo | null
+  prCreated: boolean
+  login: string
+  branch: string
+}
+
+/** Single publish pipeline honoring the configured mode. */
+export async function publishFlow(message: string): Promise<PublishOutcome> {
+  const s = state.github
+  if (s.publishMode === 'pull-request') {
+    const r = await publishViaPullRequest(s, state.content, message)
+    state.githubLogin = r.login
+    state.lastPr = r.pr
+    markSubmitted()
+    return { mode: 'pull-request', commitUrl: r.commitUrl, pr: r.pr, prCreated: r.prCreated, login: r.login, branch: r.branch }
+  }
+  const r = await publishContent(s, state.content, message, state.blobSha)
+  markPublished(r.sha)
+  return { mode: 'direct', commitUrl: r.commitUrl, pr: null, prCreated: false, login: state.githubLogin, branch: s.branch }
+}
+
+/** Resolve (and cache) the login behind the current token. */
+export async function refreshLogin(): Promise<string> {
+  const login = await fetchLogin(state.github)
+  state.githubLogin = login
+  return login
 }
 
 export async function resetToSeed(): Promise<void> {

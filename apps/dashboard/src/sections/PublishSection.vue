@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import type { PortfolioContent } from '@kh-tech/shared'
 import SectionCard from '../components/SectionCard.vue'
 import TextField from '../components/TextField.vue'
-import { loadContent, publishContent, testConnection } from '../lib/github'
+import { loadContent, memberBranchName, testConnection } from '../lib/github'
 import { sectionForPath } from '../lib/helpers'
 import {
   askConfirm, copyJson, errors, exportJson, githubConfigured, goSection, importJsonFile,
-  isDirty, markPublished, replaceContent, siteUrl, state, toast, warnings,
+  isDirty, publishFlow, refreshLogin, replaceContent, siteUrl, state, toast, warnings,
 } from '../lib/store'
 
 const commitMessage = ref('content: update portfolio content via dashboard')
@@ -57,9 +57,21 @@ async function run(label: string, fn: () => Promise<void>) {
   } finally { state.busy = '' }
 }
 
+const isPrMode = computed(() => state.github.publishMode === 'pull-request')
+const memberBranch = computed(() => state.githubLogin ? memberBranchName(state.githubLogin) : '')
+
+// Show "Publishing as @login" in PR mode; refresh when token/mode changes.
+async function ensureIdentity() {
+  if (!isPrMode.value || !state.github.token.trim()) return
+  try { await refreshLogin() } catch { state.githubLogin = '' }
+}
+onMounted(ensureIdentity)
+watch(() => [state.github.publishMode, state.github.token], ensureIdentity)
+
 const doTest = () => run('Testing connection…', async () => {
   const repo = await testConnection(state.github)
-  status.value = `Connected to ${repo.full_name} (default branch: ${repo.default_branch}${repo.private ? ', private' : ''}).`
+  const login = await refreshLogin().catch(() => '')
+  status.value = `Connected to ${repo.full_name} (default branch: ${repo.default_branch}${repo.private ? ', private' : ''})${login ? ` as @${login}` : ''}.`
   toast('success', `Connected to ${repo.full_name}.`)
 })
 
@@ -75,18 +87,28 @@ const doLoad = () => run('Loading from GitHub…', async () => {
   toast('success', 'Content loaded from GitHub.')
 })
 
-const doPublish = () => run('Publishing…', async () => {
+const doPublish = () => run(isPrMode.value ? 'Submitting for review…' : 'Publishing…', async () => {
   if (errors.value.length) throw new Error(`Fix ${errors.value.length} validation error(s) before publishing.`)
-  if (!(await askConfirm({
+  if (!(await askConfirm(isPrMode.value ? {
+    title: 'Submit for review?',
+    message: `This commits your changes to your branch (${memberBranch.value || 'content/<your-login>'}) and opens a pull request into ${state.github.branch}. The owner reviews and merges it — the live site updates only after the merge.`,
+    confirmLabel: 'Submit for review',
+  } : {
     title: 'Publish to GitHub?',
     message: `This commits content.json to ${state.github.owner}/${state.github.repo} (${state.github.branch}) and triggers the GitHub Pages redeploy. The live site updates in a minute or two.`,
     confirmLabel: 'Publish',
   }))) return
-  const result = await publishContent(state.github, state.content, commitMessage.value, state.blobSha)
-  markPublished(result.sha)
-  lastCommitUrl.value = result.commitUrl
-  status.value = 'Published! GitHub Pages is redeploying automatically — the live site updates shortly.'
-  toast('success', 'Published to GitHub. Pages redeploy in progress.')
+  const result = await publishFlow(commitMessage.value)
+  lastCommitUrl.value = result.commitUrl ?? ''
+  if (result.mode === 'pull-request' && result.pr) {
+    status.value = result.prCreated
+      ? `Pull request #${result.pr.number} opened from ${result.branch} — awaiting review. The live site updates after the owner merges it.`
+      : `Pull request #${result.pr.number} updated with your latest changes — awaiting review. The live site updates after the owner merges it.`
+    toast('success', `Submitted for review (PR #${result.pr.number}).`)
+  } else {
+    status.value = 'Published! GitHub Pages is redeploying automatically — the live site updates shortly.'
+    toast('success', 'Published to GitHub. Pages redeploy in progress.')
+  }
 })
 
 function onImport(e: Event) {
@@ -109,10 +131,38 @@ function onImport(e: Event) {
         <TextField v-model="state.github.imagesDir" label="Images directory" class="sm:col-span-2"
           hint="Uploaded images are committed here and served as /images/…" />
         <div class="sm:col-span-2">
+          <p class="mb-2 text-sm font-semibold">Publish mode</p>
+          <div class="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Publish mode">
+            <button type="button" role="radio" :aria-checked="!isPrMode"
+              class="rounded-2xl border p-4 text-left transition"
+              :class="!isPrMode ? 'border-current/60 bg-white/25 dark:bg-white/10' : 'border-current/15 hover:bg-white/15'"
+              @click="state.github.publishMode = 'direct'">
+              <span class="flex items-center gap-2 font-medium"><AppIcon name="rocket" :size="16" />Direct publish</span>
+              <span class="mt-1 block text-sm opacity-70">Owner only. Commits straight to {{ state.github.branch }} and the live site redeploys immediately.</span>
+            </button>
+            <button type="button" role="radio" :aria-checked="isPrMode"
+              class="rounded-2xl border p-4 text-left transition"
+              :class="isPrMode ? 'border-current/60 bg-white/25 dark:bg-white/10' : 'border-current/15 hover:bg-white/15'"
+              @click="state.github.publishMode = 'pull-request'">
+              <span class="flex items-center gap-2 font-medium"><AppIcon name="git-pull-request" :size="16" />Pull request</span>
+              <span class="mt-1 block text-sm opacity-70">Team member. Commits to your own branch and opens a pull request — the owner reviews and merges before anything goes live.</span>
+            </button>
+          </div>
+          <p v-if="isPrMode" class="mt-3 text-sm opacity-80">
+            <template v-if="state.githubLogin">Publishing as <strong>@{{ state.githubLogin }}</strong> · branch <span class="font-mono">{{ memberBranch }}</span> · base <span class="font-mono">{{ state.github.branch }}</span></template>
+            <template v-else>Add your own token below to see your publishing identity and branch.</template>
+          </p>
+          <p class="mt-2 text-xs opacity-60">
+            Each team member uses their own GitHub account and their own fine-grained token (this repository only, with an expiry date) — never share the owner's token. Direct mode needs Contents: Read and write; Pull-request mode also needs Pull requests: Read and write.
+          </p>
+        </div>
+        <div class="sm:col-span-2">
           <TextField v-model="state.github.token" label="Personal access token (fine-grained)"
             :type="showToken ? 'text' : 'password'" autocomplete="off"
             placeholder="github_pat_…"
-            hint="Needs Contents: Read and write on this repo only. See Settings / Help for step-by-step creation." />
+            :hint="isPrMode
+              ? 'Your OWN fine-grained token: this repo only, Contents + Pull requests: Read and write. Never use someone else\'s token.'
+              : 'Needs Contents: Read and write on this repo only. See Settings / Help for step-by-step creation.'" />
           <label class="mt-1 flex cursor-pointer items-center gap-2 text-xs opacity-70">
             <input v-model="showToken" type="checkbox" class="h-3.5 w-3.5" /> Show token
           </label>
@@ -128,7 +178,7 @@ function onImport(e: Event) {
       </div>
     </SectionCard>
 
-    <SectionCard title="Publish" subtitle="Commits content.json — GitHub Pages redeploys automatically.">
+    <SectionCard title="Publish" :subtitle="isPrMode ? 'Submits your changes as a pull request for the owner to review and merge.' : 'Commits content.json — GitHub Pages redeploys automatically.'">
       <div class="glass-soft rounded-2xl p-4">
         <p class="text-sm font-semibold">Changes vs loaded version</p>
         <ul class="mt-1 list-inside list-disc text-sm opacity-80">
@@ -156,9 +206,10 @@ function onImport(e: Event) {
       <div class="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" class="btn-accent rounded-xl px-6 py-2.5 font-medium"
           :disabled="!!state.busy || !githubConfigured || errors.length > 0" @click="doPublish">
-          <span class="inline-flex items-center gap-2"><AppIcon name="rocket" :size="17" />{{ state.busy === 'Publishing…' ? 'Publishing…' : 'Publish to GitHub' }}</span>
+          <span class="inline-flex items-center gap-2"><AppIcon :name="isPrMode ? 'git-pull-request' : 'rocket'" :size="17" />{{ state.busy ? state.busy : isPrMode ? 'Submit for review' : 'Publish to GitHub' }}</span>
         </button>
         <a v-if="lastCommitUrl" :href="lastCommitUrl" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm font-medium underline">View commit<AppIcon name="external-link" :size="14" /></a>
+        <a v-if="state.lastPr" :href="state.lastPr.html_url" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm font-medium underline"><AppIcon name="git-pull-request" :size="14" />Pull request #{{ state.lastPr.number }}<AppIcon name="external-link" :size="14" /></a>
         <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm font-medium underline">Live site<AppIcon name="external-link" :size="14" /></a>
       </div>
       <p v-if="status" class="mt-3 text-sm opacity-80" role="status">{{ status }}</p>
