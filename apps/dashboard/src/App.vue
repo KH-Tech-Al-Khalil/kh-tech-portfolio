@@ -19,11 +19,14 @@ import { loadContent } from './lib/github'
 import { SECTIONS } from './lib/helpers'
 import {
   askConfirm, dashTheme, errors, githubConfigured, goSection, isDirty, publishFlow,
-  replaceContent, siteUrl, startAutosave, state, toast, toasts, toggleDashTheme,
+  refreshLogin, replaceContent, siteUrl, startAutosave, state, toast, toasts, toggleDashTheme,
 } from './lib/store'
 
 onMounted(() => {
   startAutosave()
+  // Resolve identity early so a team member is forced into pull-request
+  // mode (header button included) before ever opening Publish settings.
+  if (state.github.token.trim()) void refreshLogin().catch(() => { state.githubLogin = '' })
   // Deep links / PWA shortcuts: #/projects, #/publish, …
   const fromHash = () => {
     const id = window.location.hash.replace(/^#\//, '')

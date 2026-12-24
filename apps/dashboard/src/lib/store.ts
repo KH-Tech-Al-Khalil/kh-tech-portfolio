@@ -4,7 +4,8 @@ import {
   pagesSiteUrl, seedContent, validateContent, type PortfolioContent,
 } from '@kh-tech/shared'
 import {
-  fetchLogin, loadGitHubSettings, publishContent, publishViaPullRequest, saveGitHubSettings,
+  effectivePublishMode, fetchLogin, isNonOwner, isRepoOwner, loadGitHubSettings,
+  publishContent, publishViaPullRequest, saveGitHubSettings,
   type GitHubSettings, type PullRequestInfo,
 } from './github'
 import type { SectionId } from './helpers'
@@ -54,6 +55,10 @@ export const isDirty = computed(() =>
 export const githubConfigured = computed(() =>
   !!(state.github.token.trim() && isGitHubRepoConfigured(state.github)),
 )
+/** Identity resolved and it is the repo owner. */
+export const isOwner = computed(() => isRepoOwner(state.githubLogin, state.github.owner))
+/** Identity resolved and it is NOT the owner — PR mode + locked settings. */
+export const isMember = computed(() => isNonOwner(state.githubLogin, state.github.owner))
 /** Live GitHub Pages URL derived from the configured owner/repo ('' until set). */
 export const siteUrl = computed(() => pagesSiteUrl(state.github))
 
@@ -139,7 +144,12 @@ export interface PublishOutcome {
 /** Single publish pipeline honoring the configured mode. */
 export async function publishFlow(message: string): Promise<PublishOutcome> {
   const s = state.github
-  if (s.publishMode === 'pull-request') {
+  // Safety net: never let a non-owner publish direct, even if identity
+  // had not resolved when the header button was pressed.
+  if (s.publishMode === 'direct' && s.token.trim()) {
+    await refreshLogin().catch(() => '')
+  }
+  if (effectivePublishMode(state.githubLogin, s.owner, s.publishMode) === 'pull-request') {
     const r = await publishViaPullRequest(s, state.content, message)
     state.githubLogin = r.login
     state.lastPr = r.pr
@@ -151,10 +161,19 @@ export async function publishFlow(message: string): Promise<PublishOutcome> {
   return { mode: 'direct', commitUrl: r.commitUrl, pr: null, prCreated: false, login: state.githubLogin, branch: s.branch }
 }
 
-/** Resolve (and cache) the login behind the current token. */
+/**
+ * Resolve (and cache) the login behind the current token. A non-owner is
+ * forced into pull-request mode (persisted) — direct publishing to the
+ * base branch is owner-only.
+ */
 export async function refreshLogin(): Promise<string> {
   const login = await fetchLogin(state.github)
   state.githubLogin = login
+  const forced = effectivePublishMode(login, state.github.owner, state.github.publishMode)
+  if (forced !== state.github.publishMode) {
+    state.github.publishMode = forced
+    saveGitHubSettings(state.github)
+  }
   return login
 }
 
