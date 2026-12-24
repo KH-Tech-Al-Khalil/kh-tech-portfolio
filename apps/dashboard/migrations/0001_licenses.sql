@@ -40,3 +40,11 @@ CREATE TABLE IF NOT EXISTS audit_log (
 
 CREATE INDEX IF NOT EXISTS idx_activations_license ON activations (license_id);
 CREATE INDEX IF NOT EXISTS idx_audit_license ON audit_log (license_id, created_at);
+
+-- Server-side settings; holds the auto-provisioned Ed25519 signing
+-- keypair (single JSON row). The private key must never leave the server.
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);

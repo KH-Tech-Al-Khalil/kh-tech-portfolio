@@ -8,9 +8,11 @@
  * CREATE TABLE IF NOT EXISTS; see migrations/0001_licenses.sql).
  * License keys are stored only as SHA-256 hashes. Successful validation
  * returns an Ed25519-signed token the SDK can verify offline during the
- * 7-day grace period. Signing key: env LICENSE_SIGNING_KEY (PKCS8,
- * base64) — generate with scripts/gen-license-keys.mjs, set as a Pages
- * secret, never commit it. See docs/license-manager.md.
+ * 7-day grace period. Signing keypair: auto-provisioned on first use and
+ * stored server-side only in the D1 `settings` table (the private key is
+ * never returned by any API; GET /api/license/public-key serves the public
+ * half). Env LICENSE_SIGNING_KEY / LICENSE_PUBLIC_KEY override it if set.
+ * See docs/license-manager.md.
  */
 
 import {
@@ -35,9 +37,10 @@ export interface D1Database {
 
 export interface LicenseEnv extends GateEnv {
   DB?: D1Database
-  /** Ed25519 private key, PKCS8 DER base64. Pages secret. */
+  /** Optional override: Ed25519 private key, PKCS8 DER base64 (secret).
+   *  When unset, a keypair is auto-provisioned into D1 `settings`. */
   LICENSE_SIGNING_KEY?: string
-  /** Ed25519 public key, SPKI DER base64 (also embedded in the SDK). */
+  /** Optional override pair: Ed25519 public key, SPKI DER base64. */
   LICENSE_PUBLIC_KEY?: string
 }
 
@@ -120,6 +123,12 @@ function base64UrlEncode(bytes: Uint8Array): string {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
+function base64Encode(bytes: Uint8Array): string {
+  let bin = ''
+  for (const b of bytes) bin += String.fromCharCode(b)
+  return btoa(bin)
+}
+
 function base64Decode(b64: string): Uint8Array {
   const bin = atob(b64.replace(/\s+/g, ''))
   return Uint8Array.from(bin, (c) => c.charCodeAt(0))
@@ -137,23 +146,85 @@ export interface LicenseTokenPayload {
   grace_until: number
 }
 
-let signingKeyCache: { raw: string; key: CryptoKey } | null = null
+interface SigningMaterial {
+  key: CryptoKey
+  publicKey: string | null
+}
 
-async function signingKey(env: LicenseEnv): Promise<CryptoKey | null> {
+let envSigningCache: { raw: string; material: SigningMaterial } | null = null
+const dbSigningCache = new WeakMap<object, SigningMaterial>()
+
+const SETTINGS_KEYPAIR = 'signing_keypair'
+
+async function importSigningKey(privateB64: string): Promise<CryptoKey> {
+  return crypto.subtle.importKey('pkcs8', base64Decode(privateB64) as BufferSource, { name: 'Ed25519' }, false, ['sign'])
+}
+
+/**
+ * Resolve the signing keypair. Env LICENSE_SIGNING_KEY wins when set.
+ * Otherwise the keypair lives in the D1 `settings` table (single JSON row,
+ * so concurrent first requests cannot interleave mismatched halves):
+ * generated on first use, INSERT OR IGNORE, then re-read so every isolate
+ * converges on the stored pair. The private key never leaves the server.
+ */
+async function resolveSigning(env: LicenseEnv, db: D1Database | null): Promise<SigningMaterial | null> {
   const raw = (env.LICENSE_SIGNING_KEY ?? '').trim()
-  if (!raw) return null
-  if (signingKeyCache?.raw === raw) return signingKeyCache.key
-  const key = await crypto.subtle.importKey('pkcs8', base64Decode(raw) as BufferSource, { name: 'Ed25519' }, false, ['sign'])
-  signingKeyCache = { raw, key }
-  return key
+  if (raw) {
+    if (envSigningCache?.raw === raw) return envSigningCache.material
+    const material: SigningMaterial = {
+      key: await importSigningKey(raw),
+      publicKey: (env.LICENSE_PUBLIC_KEY ?? '').trim() || null,
+    }
+    envSigningCache = { raw, material }
+    return material
+  }
+  if (!db) return null
+  const cached = dbSigningCache.get(db)
+  if (cached) return cached
+  await ensureSchema(db)
+  const readStored = async (): Promise<{ privateKey: string; publicKey: string } | null> => {
+    const row = await db.prepare('SELECT value FROM settings WHERE key = ?')
+      .bind(SETTINGS_KEYPAIR).first<{ value: string }>()
+    if (!row?.value) return null
+    try {
+      const parsed = JSON.parse(row.value) as { privateKey?: string; publicKey?: string }
+      return parsed.privateKey && parsed.publicKey
+        ? { privateKey: parsed.privateKey, publicKey: parsed.publicKey }
+        : null
+    } catch { return null }
+  }
+  let stored = await readStored()
+  if (!stored) {
+    const pair = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']) as CryptoKeyPair
+    const generated = {
+      privateKey: base64Encode(new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey))),
+      publicKey: base64Encode(new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey))),
+    }
+    await db.prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind(SETTINGS_KEYPAIR, JSON.stringify(generated), new Date().toISOString()).run()
+    stored = (await readStored()) ?? generated
+  }
+  const material: SigningMaterial = {
+    key: await importSigningKey(stored.privateKey),
+    publicKey: stored.publicKey,
+  }
+  dbSigningCache.set(db, material)
+  return material
+}
+
+/** Public half only — safe to serve and embed in client products. */
+export async function getLicensePublicKey(env: LicenseEnv, db: D1Database | null): Promise<string | null> {
+  return (await resolveSigning(env, db))?.publicKey ?? null
 }
 
 /** Returns `base64url(payload).base64url(signature)`, or null if unconfigured. */
-export async function signLicenseToken(payload: LicenseTokenPayload, env: LicenseEnv): Promise<string | null> {
-  const key = await signingKey(env)
-  if (!key) return null
+export async function signLicenseToken(
+  payload: LicenseTokenPayload, env: LicenseEnv, db: D1Database | null = null,
+): Promise<string | null> {
+  const material = await resolveSigning(env, db)
+  if (!material) return null
   const payloadBytes = new TextEncoder().encode(JSON.stringify(payload))
-  const signature = await crypto.subtle.sign('Ed25519', key, payloadBytes as BufferSource)
+  const signature = await crypto.subtle.sign('Ed25519', material.key, payloadBytes as BufferSource)
   return `${base64UrlEncode(payloadBytes)}.${base64UrlEncode(new Uint8Array(signature))}`
 }
 
@@ -196,6 +267,13 @@ const SCHEMA = [
    )`,
   `CREATE INDEX IF NOT EXISTS idx_activations_license ON activations (license_id)`,
   `CREATE INDEX IF NOT EXISTS idx_audit_license ON audit_log (license_id, created_at)`,
+  // Server-side settings; holds the auto-provisioned signing keypair.
+  // The private key in here must never be returned by any API.
+  `CREATE TABLE IF NOT EXISTS settings (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   )`,
 ]
 
 const schemaReady = new WeakSet<object>()
@@ -374,7 +452,7 @@ export async function validateLicense(
     iat: Math.floor(now / 1000),
     // Offline grace never extends past the license expiry itself.
     grace_until: expiresSec === null ? graceUntilSec : Math.min(graceUntilSec, expiresSec),
-  }, env)
+  }, env, db)
   if (!token) return { ok: false, httpStatus: 503, error: 'license-server-not-configured' }
 
   return {
@@ -393,7 +471,7 @@ export async function validateLicense(
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Max-Age': '86400',
 }
@@ -448,9 +526,6 @@ function configError(env: LicenseEnv, deps: LicenseDeps): Response | null {
   if (!resolveDb(env, deps)) {
     return json({ ok: false, error: 'license-server-not-configured', detail: 'D1 binding DB is missing.' }, 503, CORS_HEADERS)
   }
-  if (!(env.LICENSE_SIGNING_KEY ?? '').trim()) {
-    return json({ ok: false, error: 'license-server-not-configured', detail: 'LICENSE_SIGNING_KEY secret is missing.' }, 503, CORS_HEADERS)
-  }
   return null
 }
 
@@ -494,8 +569,35 @@ export async function handlePublicLicense(
       expiresAt: result.expiresAt,
       token: result.token,
       graceUntil: result.graceUntil,
-      publicKey: (env.LICENSE_PUBLIC_KEY ?? '').trim() || undefined,
+      publicKey: (await getLicensePublicKey(env, resolveDb(env, deps))) ?? undefined,
     }, 200, CORS_HEADERS)
+  } catch {
+    return json({ ok: false, error: 'license-server-error' }, 500, CORS_HEADERS)
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Public API: GET /api/license/public-key                             */
+/* Serves ONLY the Ed25519 public key (SPKI DER base64) so the owner   */
+/* can fetch it once and embed it in a client product's SDK config.    */
+/* ------------------------------------------------------------------ */
+
+export async function handleLicensePublicKey(
+  request: Request, env: LicenseEnv, deps: LicenseDeps = {},
+): Promise<Response> {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS })
+  if (request.method !== 'GET') return json({ ok: false, error: 'method-not-allowed' }, 405, CORS_HEADERS)
+  const cfg = configError(env, deps)
+  if (cfg) return cfg
+  if (await publicRateLimited(request, deps)) {
+    return json({ ok: false, error: 'rate-limited' }, 429, CORS_HEADERS)
+  }
+  try {
+    const publicKey = await getLicensePublicKey(env, resolveDb(env, deps))
+    if (!publicKey) {
+      return json({ ok: false, error: 'license-server-not-configured', detail: 'No public key available; set LICENSE_PUBLIC_KEY alongside LICENSE_SIGNING_KEY.' }, 503, CORS_HEADERS)
+    }
+    return json({ ok: true, public_key: publicKey, publicKey }, 200, CORS_HEADERS)
   } catch {
     return json({ ok: false, error: 'license-server-error' }, 500, CORS_HEADERS)
   }
@@ -545,7 +647,10 @@ export async function handleAdminLicenses(
       ).all<LicenseRow>()
       return json({
         ok: true,
-        configured: !!(env.LICENSE_SIGNING_KEY ?? '').trim(),
+        // D1 is bound (checked above) and the signing keypair
+        // auto-provisions on first use, so the server is configured.
+        configured: true,
+        publicKey: await getLicensePublicKey(env, db),
         licenses: results.map((r) => publicLicense(r, now)),
       }, 200)
     }

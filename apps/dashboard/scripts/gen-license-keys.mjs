@@ -1,11 +1,14 @@
-// Generate the Ed25519 keypair for KH-TECH License Manager signed tokens.
+// OPTIONAL override keypair for KH-TECH License Manager signed tokens.
+// Normally unnecessary: the server auto-provisions a keypair into D1
+// `settings` on first use, and GET /api/license/public-key serves the
+// public half. Use this only to pin/rotate keys via env vars.
 //
 //   node apps/dashboard/scripts/gen-license-keys.mjs
 //
 // Output:
-//   LICENSE_SIGNING_KEY  (private, PKCS8 base64) -> set as a Cloudflare
-//                        Pages SECRET on kh-tech-dashboard. Never commit.
-//   LICENSE_PUBLIC_KEY   (public, SPKI base64)   -> Pages env var AND
+//   LICENSE_SIGNING_KEY  (private, PKCS8 base64) -> env secret override.
+//                        Never commit.
+//   LICENSE_PUBLIC_KEY   (public, SPKI base64)   -> env var override AND
 //                        embedded in the SDK config of client products.
 //
 // Rotating keys invalidates outstanding signed tokens; clients simply
@@ -17,8 +20,8 @@ const pkcs8 = await crypto.subtle.exportKey('pkcs8', pair.privateKey)
 const spki = await crypto.subtle.exportKey('spki', pair.publicKey)
 const b64 = (buf) => Buffer.from(buf).toString('base64')
 
-console.log('LICENSE_SIGNING_KEY (secret — Pages > Settings > Variables and secrets, type: Secret):')
+console.log('LICENSE_SIGNING_KEY (env secret override — never commit):')
 console.log(b64(pkcs8))
 console.log('')
-console.log('LICENSE_PUBLIC_KEY (Pages env var + SDK publicKey config):')
+console.log('LICENSE_PUBLIC_KEY (env var override + SDK publicKey config):')
 console.log(b64(spki))
