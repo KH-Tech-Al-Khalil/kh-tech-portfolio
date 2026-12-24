@@ -195,14 +195,15 @@
       "name": "Khalil F Sarme",
       "role": "Front End Development ",
       "track": "frontend",
-      "bio": "IT - Network & Systems Engineer ( 5 yrs ) ,  Web Developer  ( 7 yrs )",
+      "bio": "IT - Network & Computer Systems Engineer ( 5 yrs ) ,  Web Developer  ( 7 yrs ) , Software Developer ( 2 yrs )",
       "location": "Hama, Syria",
       "initials": "KF",
       "photo": "/images/team/khalilprofile.jpeg",
       "skills": [
         "Web Development",
         "System Design",
-        "IT - Engineer"
+        "IT - Engineering",
+        "Software Development"
       ],
       "hue": 210,
       "socials": {
@@ -216,16 +217,16 @@
       "name": "Esmaeel M Khalil",
       "role": "UI/UX Designer",
       "track": "design",
-      "bio": "IT - Network & Systems Engineer ( 5 yrs ) ,  UI/UX Designer  ( 3 yrs )",
+      "bio": "IT - Network & Computer Systems Engineer ( 5 yrs ) ,  UI/UX Designer  ( 3 yrs ) , Grphic Designer ( 1 yrs )",
       "location": "Homs, Syria",
       "initials": "EM",
       "photo": "/images/team/esmaeelprofile.jpeg",
       "skills": [
         "Motion Graphic",
         "UI/UX Design",
-        "IT - Engineer"
+        "IT - Engineering"
       ],
-      "hue": 210,
+      "hue": 149,
       "socials": {
         "linkedin": "https://www.linkedin.com/in/esmaeel-khalil-a895a0450?utm_source=share_via&utm_content=profile&utm_medium=member_android",
         "github": "https://github.com/esmaeelkhalil64-sudo",
@@ -238,14 +239,13 @@
       "name": "Mohammad A Al-Mahmoud",
       "role": "Flutter Developer",
       "track": "frontend",
-      "bio": "IT - Network & Systems Engineer ( 5 yrs ) ,  UI/UX Designer  ( 1 yrs ) ,  Mobile Application Developer ( 1 yrs )",
+      "bio": "IT - Network & Computer Systems Engineer ( 5 yrs ) ,  UI/UX Designer  ( 1 yrs ) ,  App Developer ( 1 yrs )",
       "location": "Hama, Syria",
-      "initials": "",
+      "initials": "MA",
       "photo": "/images/team/img-20261224-111830-881.jpg",
       "skills": [
-        "UI/UX Design",
-        "IT - Engineer",
-        "Flutter Developer"
+        "Software Development",
+        "IT - Engineering"
       ],
       "hue": 210,
       "socials": {},
