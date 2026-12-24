@@ -112,6 +112,8 @@ The dashboard builds as its own site at root base
 (`wrangler.jsonc`, `public/_headers`, `public/_redirects`), where
 Pages Functions in `functions/` gate every route behind a team login:
 members sign in with their own GitHub PAT, validated server-side
-against the `ALLOWED_LOGINS` allowlist and repo push access. Full
+against the owner-managed allowlist (`allowlist.json`, edited in
+Publish / GitHub → Team access; `ALLOWED_LOGINS` is a fallback) and
+repo push access. Full
 setup, member steps and cutover checklist:
 [`docs/dashboard-gate.md`](../../docs/dashboard-gate.md).

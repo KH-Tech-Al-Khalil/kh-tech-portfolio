@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import type { PortfolioContent } from '@kh-tech/shared'
 import SectionCard from '../components/SectionCard.vue'
+import TeamAccessCard from '../components/TeamAccessCard.vue'
 import TextField from '../components/TextField.vue'
 import { loadContent, memberBranchName, testConnection } from '../lib/github'
 import { sectionForPath } from '../lib/helpers'
@@ -60,9 +61,10 @@ async function run(label: string, fn: () => Promise<void>) {
 const isPrMode = computed(() => state.github.publishMode === 'pull-request')
 const memberBranch = computed(() => state.githubLogin ? memberBranchName(state.githubLogin) : '')
 
-// Show "Publishing as @login" in PR mode; refresh when token/mode changes.
+// Resolve the connected login (PR-mode identity + owner-only Team access
+// card); refresh when token/mode changes.
 async function ensureIdentity() {
-  if (!isPrMode.value || !state.github.token.trim()) return
+  if (!state.github.token.trim()) return
   try { await refreshLogin() } catch { state.githubLogin = '' }
 }
 onMounted(ensureIdentity)
@@ -177,6 +179,8 @@ function onImport(e: Event) {
         <span v-else class="chip"><AppIcon name="check" :size="13" />Token configured</span>
       </div>
     </SectionCard>
+
+    <TeamAccessCard />
 
     <SectionCard title="Publish" :subtitle="isPrMode ? 'Submits your changes as a pull request for the owner to review and merge.' : 'Commits content.json — GitHub Pages redeploys automatically.'">
       <div class="glass-soft rounded-2xl p-4">
