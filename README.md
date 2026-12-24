@@ -202,12 +202,15 @@ cd apps/mobile && npm ci && npx expo start
 (The PWA icons that used to be copied from `apps/mobile/assets/` now live
 in `apps/dashboard/assets/`.)
 
-## Dashboard access protection (Cloudflare Access, planned)
+## Dashboard access protection (login gate)
 
-The dashboard is prepared to move to its own Cloudflare Pages site
-behind Cloudflare Access (email allowlist, free plan), after which it
-will be removed from the public GitHub Pages deploy. Setup and cutover
-checklist: [`docs/cloudflare-access.md`](docs/cloudflare-access.md).
+The dashboard runs on its own Cloudflare Pages site
+(`kh-tech-dashboard.pages.dev`) behind a server-side login gate
+(Pages Functions): each team member signs in with their own GitHub
+token, checked against an allowlist. After the gate verifies live it
+is removed from the public GitHub Pages deploy. Member steps,
+allowlist management and cutover checklist:
+[`docs/dashboard-gate.md`](docs/dashboard-gate.md).
 
 ## Ubuntu desktop app (AppImage + .deb)
 

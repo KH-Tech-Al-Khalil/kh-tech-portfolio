@@ -1,0 +1,156 @@
+# Dashboard login gate (Cloudflare Pages Functions)
+
+Goal: the dashboard at `https://kh-tech-dashboard.pages.dev` is reachable
+**only** by KH-TECH team members Khalil authorizes. The portfolio stays
+public; after the gate verifies live, the dashboard is removed from the
+public GitHub Pages deploy.
+
+Cloudflare Access was the first choice, but activating Zero Trust
+demanded a payment card, which Khalil declined. This gate replaces it:
+no OAuth app, no server secret, no card.
+
+## How it works
+
+Pages Functions in `apps/dashboard/functions/`:
+
+- `_middleware.ts` protects **every** route (HTML shell, JS, CSS,
+  `sw.js`). Unauthenticated page loads redirect to `/login`;
+  unauthenticated asset requests get `401`. Only `/login`, `/auth/*`,
+  `/manifest.webmanifest` and `/icons/*` are public (they reveal
+  nothing and the browser needs them for the PWA install prompt).
+  `public/_routes.json` (`include: ["/*"]`) makes sure the middleware
+  also runs for static assets.
+- `/login` is a self-contained bilingual (EN/AR) page served by a
+  function. The member pastes **their own** GitHub fine-grained PAT —
+  the same token they use for publishing.
+- `POST /auth/login` validates the token server-side against GitHub:
+  1. `GET /user` — whose token is this?
+  2. The login must be in the `ALLOWED_LOGINS` allowlist.
+  3. `GET /repos/khalilSarme/kh-tech-portfolio` must report
+     `permissions.push: true` (owner and Write collaborators pass;
+     a token not scoped to the repo gets 404 → denied).
+- On success the token is stored in the `kh_auth` cookie
+  (`HttpOnly; Secure; SameSite=Strict`, 30 days). Middleware
+  re-validates it per request, with the result cached in the Cache API
+  for ~5 minutes keyed by a **hash** of the token (the token itself is
+  never stored or logged; the cache holds only the GitHub login).
+- Login attempts are rate-limited per IP (10 per 10 minutes → `429`),
+  best-effort via the Cache API.
+- `POST /auth/logout` (sidebar **Log out** button) clears the cookie
+  and drops the cached validation for that device.
+
+Note: the gate cookie is separate from the dashboard's own settings.
+The publishing token saved in Publish / GitHub (localStorage) is not
+touched by login/logout — logging out does not erase drafts or
+settings on the device.
+
+PWA/service worker: `/login` and `/auth/*` are network-only and never
+cached, and a redirect to `/login` can never overwrite the cached app
+shell. Offline, the installed PWA still opens from cache with local
+drafts (device-local only); the gate is re-checked on the next online
+navigation. Manifest `start_url`/`scope` are relative (`.`) and work
+at the site root.
+
+## Member login steps
+
+Prerequisites (Khalil does these once per member):
+
+1. Invite them as a **Collaborator with Write access** on
+   `khalilSarme/kh-tech-portfolio` (they accept the invitation).
+2. Add their GitHub login to `ALLOWED_LOGINS` (see below).
+
+Each member, on their own device:
+
+1. Create their own fine-grained PAT (GitHub → Settings → Developer
+   settings → Fine-grained tokens): repository access = only
+   `kh-tech-portfolio`; permissions **Contents: Read and write** and
+   **Pull requests: Read and write**; set an expiry (e.g. 90 days).
+   Never use or share Khalil's token.
+2. Open `https://kh-tech-dashboard.pages.dev` → the login page appears
+   → paste the token → **Sign in**. The dashboard opens and stays
+   signed in for 30 days on that device.
+3. Install the PWA from this URL (Chrome → Install app); remove the
+   old GitHub Pages shortcut afterwards.
+4. In Publish / GitHub, enter the same token and pick the publish
+   mode (owner: Direct; members: Pull Request). Settings and drafts
+   do not transfer from the old origin — publish or export anything
+   pending from the old dashboard first.
+5. When the token expires, create a new one and sign in again with it
+   (both at the gate and in Publish / GitHub).
+
+## Adding / removing a member (allowlist)
+
+Edit `ALLOWED_LOGINS` in `apps/dashboard/wrangler.jsonc`
+(comma-separated GitHub logins, case-insensitive):
+
+```jsonc
+"ALLOWED_LOGINS": "khalilSarme,esmaeel-login,mobile-dev-login"
+```
+
+Commit to `main` — Cloudflare Pages redeploys automatically and the
+new list is live. Removal takes effect on the member's next request
+(the cached validation re-checks the current allowlist). For full
+revocation also remove them from the repo Collaborators; their token
+then fails the push-access check immediately. Defaults if the vars are
+ever missing: `ALLOWED_LOGINS=khalilSarme`,
+`GITHUB_REPO=khalilSarme/kh-tech-portfolio` (safe fallbacks in code).
+
+> The vars live in `wrangler.jsonc`, which is the source of truth for
+> the Pages project — set them by committing, not in the Cloudflare
+> dashboard UI (dashboard edits would be overwritten by the config).
+
+## Cloudflare Pages project settings (already created)
+
+- Project `kh-tech-dashboard`, production branch `main`
+- Root directory `apps/dashboard`, build command `npm run build`,
+  output `dist`, build environment variable `VITE_BASE=/`
+- Functions deploy automatically from `apps/dashboard/functions/`
+  with the same Git integration — no extra setup, no secrets.
+
+## Security notes and limits (vs Cloudflare Access)
+
+- **What it stops:** anyone without an allowlisted team token cannot
+  load the dashboard HTML/JS/CSS at all — the URL alone is useless,
+  and the site is `noindex`. This is server-side enforcement, not
+  obscurity.
+- **Token in cookie:** the member's PAT sits in an HttpOnly cookie
+  (JavaScript cannot read it; `SameSite=Strict` blocks cross-site
+  sending). If a device is stolen while unlocked, the cookie could be
+  extracted by someone with full device access — same risk class as
+  the token saved in the dashboard settings. Mitigations: short token
+  expiry, repo-scoped fine-grained token, branch protection (members
+  can only open PRs), revoke the token on GitHub to kill access
+  instantly.
+- **Validation cache:** a revoked/expired token may keep passing the
+  gate for up to ~5 minutes (cache TTL); publishing would still fail
+  at GitHub immediately. Allowlist removal is instant (re-checked).
+- **Rate limiting** is best-effort (Cache API is per-datacenter and
+  eventually consistent) — enough to blunt guessing, and tokens are
+  long random strings, so guessing is not a realistic vector.
+- **No identity provider / MFA** beyond GitHub's own account security
+  and the token itself. Cloudflare Access would add email/GitHub SSO
+  and central session revocation; if Khalil later adds a payment
+  method, Access can be layered in front without code changes.
+- **GitHub dependency:** if the GitHub API is unreachable, the gate
+  fails closed (`503`, cookie kept) rather than letting anyone in.
+- Preview deployments (`<hash>.kh-tech-dashboard.pages.dev`) run the
+  same functions and gate — they are protected too.
+
+## Cutover checklist (only after the gate verifies live)
+
+- [ ] Incognito: `https://kh-tech-dashboard.pages.dev` redirects to
+      `/login`; a random token is rejected; Khalil's token signs in
+      and the dashboard + PWA install work.
+- [ ] Add Esmaeel + mobile developer logins to `ALLOWED_LOGINS`,
+      send Collaborator invitations, members sign in + install PWA.
+- [ ] Remove the dashboard build/assembly from
+      `.github/workflows/deploy-pages.yml` (portfolio only).
+- [ ] Update README links: dashboard URL →
+      `https://kh-tech-dashboard.pages.dev` (login-gated).
+- [ ] Confirm the old URL
+      `https://khalilsarme.github.io/kh-tech-portfolio/dashboard/`
+      returns 404 after the next Pages deploy.
+- [ ] Optional later: custom domain for the dashboard; make the
+      GitHub repo private (Cloudflare Pages deploys from private
+      repos on the free plan); layer Cloudflare Access if a payment
+      method is ever added.
