@@ -210,6 +210,28 @@
         "website": "https://khalilsarme.github.io/kh-tech-portfolio/"
       },
       "order": 0
+    },
+    {
+      "id": "member_osjdnamevkp",
+      "name": "Esmaeel M Khalil",
+      "role": "UI/UX Designer",
+      "track": "design",
+      "bio": "IT - Network & Systems Engineer ( 5 yrs ) ,  UI/UX Designer  ( 3 yrs )",
+      "location": "Homs, Syria",
+      "initials": "",
+      "photo": "/images/team/esmaeelprofile.jpeg",
+      "skills": [
+        "Motion Graphic",
+        "UI/UX Design",
+        "IT - Engineer"
+      ],
+      "hue": 210,
+      "socials": {
+        "github": "https://github.com/esmaeelkhalil64-sudo",
+        "website": "https://khalilsarme.github.io/kh-tech-portfolio/",
+        "linkedin": "https://www.linkedin.com/in/esmaeel-khalil-a895a0450?utm_source=share_via&utm_content=profile&utm_medium=member_android"
+      },
+      "order": 1
     }
   ],
   "projects": [
