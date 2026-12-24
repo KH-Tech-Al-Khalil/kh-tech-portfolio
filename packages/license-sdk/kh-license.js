@@ -8,7 +8,7 @@
  * Usage (module):
  *   import { initLicense } from './kh-license.js';
  *   const status = await initLicense({
- *     apiUrl: 'https://kh-tech-dashboard.pages.dev/api/license',
+ *     apiUrl: 'https://<private-license-host>/api/license', // supplied by the owner
  *     licenseKey: 'KH-XXXX-XXXX-XXXX',
  *     product: 'my-app',
  *     publicKey: '<base64 SPKI Ed25519 public key>',
@@ -27,7 +27,9 @@
 
 export const SDK_VERSION = '1.0.0';
 
-export const DEFAULT_API_URL = 'https://kh-tech-dashboard.pages.dev/api/license';
+// Same-origin default; client products on other domains must pass the
+// private License Manager host explicitly via `apiUrl`.
+export const DEFAULT_API_URL = '/api/license';
 export const DEFAULT_GRACE_DAYS = 7;
 export const REVALIDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const EXPIRY_WARNING_DAYS = 7;

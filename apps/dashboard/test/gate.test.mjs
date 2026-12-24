@@ -12,7 +12,7 @@ await build({
 const gate = await import(outfile)
 
 const env = { ALLOWED_LOGINS: 'khalilSarme,EsmaeelDev', GITHUB_REPO: 'khalilSarme/kh-tech-portfolio' }
-const ORIGIN = 'https://kh-tech-dashboard.pages.dev'
+const ORIGIN = 'https://dashboard.example.test'
 
 // Fake Cache API: stores response bodies by key.
 function fakeCache() {

@@ -1,7 +1,8 @@
 # Dashboard login gate (Cloudflare Pages Functions)
 
-Goal: the dashboard at `https://kh-tech-dashboard.pages.dev` is reachable
-**only** by KH-TECH team members Khalil authorizes. The portfolio stays
+Goal: the dashboard (private URL supplied by the owner, deliberately not
+published in this repository) is reachable **only** by KH-TECH team members
+Khalil authorizes. The portfolio stays
 public; after the gate verifies live, the dashboard is removed from the
 public GitHub Pages deploy.
 
@@ -72,8 +73,8 @@ Each member, on their own device:
    `kh-tech-portfolio`; permissions **Contents: Read and write** and
    **Pull requests: Read and write**; set an expiry (e.g. 90 days).
    Never use or share Khalil's token.
-2. Open `https://kh-tech-dashboard.pages.dev` → the login page appears
-   → paste the token → **Sign in**. The dashboard opens and stays
+2. Open the private dashboard URL supplied by the owner → the login page
+   appears → paste the token → **Sign in**. The dashboard opens and stays
    signed in for 30 days on that device.
 3. Install the PWA from this URL (Chrome → Install app); remove the
    old GitHub Pages shortcut afterwards.
@@ -156,23 +157,22 @@ immediately.
   method, Access can be layered in front without code changes.
 - **GitHub dependency:** if the GitHub API is unreachable, the gate
   fails closed (`503`, cookie kept) rather than letting anyone in.
-- Preview deployments (`<hash>.kh-tech-dashboard.pages.dev`) run the
+- Preview deployments (`<hash>.<private-project>.pages.dev`) run the
   same functions and gate — they are protected too.
 
 ## Cutover checklist (only after the gate verifies live)
 
-- [x] Incognito: `https://kh-tech-dashboard.pages.dev` redirects to
-      `/login`; assets return 401; Khalil signed in with his token and
+- [x] Incognito: the private dashboard URL redirects to `/login`;
+      assets return 401; Khalil signed in with his token and
       Load from GitHub succeeded (verified 2026-12-24).
 - [ ] Add Esmaeel + mobile developer in Publish / GitHub → Team
       access, send Collaborator invitations, members sign in +
       install PWA.
 - [x] Remove the dashboard build/assembly from
       `.github/workflows/deploy-pages.yml` (portfolio only).
-- [x] Update README links: dashboard URL →
-      `https://kh-tech-dashboard.pages.dev` (login-gated).
-- [ ] Confirm the old URL
-      `https://khalilsarme.github.io/kh-tech-portfolio/dashboard/`
+- [x] Hide all dashboard links in READMEs and docs (private URL supplied
+      by the owner only).
+- [ ] Confirm the old public `/dashboard/` URL on GitHub Pages
       returns 404 after the next Pages deploy.
 - [ ] Optional later: custom domain for the dashboard; make the
       GitHub repo private (Cloudflare Pages deploys from private

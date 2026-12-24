@@ -3,8 +3,8 @@ name: Deploy portfolio to GitHub Pages
 # Works under ANY repository name: the Pages base path is derived from
 # github.event.repository.name at build time.
 # The portfolio is served at the base. The dashboard is NOT deployed here:
-# it lives on Cloudflare Pages behind a login gate
-# (https://kh-tech-dashboard.pages.dev, see docs/dashboard-gate.md).
+# it lives on a private Cloudflare Pages site behind a login gate
+# (private URL supplied by the owner, see docs/dashboard-gate.md).
 
 on:
   push:

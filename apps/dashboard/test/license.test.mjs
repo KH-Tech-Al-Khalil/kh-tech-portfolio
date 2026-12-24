@@ -134,7 +134,7 @@ const env = {
 }
 let now = Date.parse('2026-12-24T12:00:00Z')
 const deps = { fetchFn: mockFetch, cache: null, now: () => now, waitUntil: (p) => p }
-const ORIGIN = 'https://kh-tech-dashboard.pages.dev'
+const ORIGIN = 'https://dashboard.example.test'
 const adminReq = (path, method, token, body) => new Request(ORIGIN + path, {
   method,
   headers: { 'Content-Type': 'application/json', ...(token ? { Cookie: `kh_auth=${token}` } : {}) },

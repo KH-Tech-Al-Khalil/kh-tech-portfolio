@@ -27,7 +27,6 @@ const BACKGROUND = '#070812'
 
 const LINKS = {
   portfolio: 'https://khalilsarme.github.io/kh-tech-portfolio/',
-  dashboardWeb: 'https://khalilsarme.github.io/kh-tech-portfolio/dashboard/',
   repo: 'https://github.com/khalilSarme/kh-tech-portfolio',
 }
 
@@ -217,7 +216,6 @@ function buildMenu() {
       label: 'Help',
       submenu: [
         { label: 'Open live portfolio', click: () => openExternal(LINKS.portfolio) },
-        { label: 'Open dashboard (web)', click: () => openExternal(LINKS.dashboardWeb) },
         { label: 'Open GitHub repo', click: () => openExternal(LINKS.repo) },
         { type: 'separator' },
         { label: `About ${APP_TITLE}`, click: () => void showAbout() },

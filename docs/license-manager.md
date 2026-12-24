@@ -6,9 +6,10 @@ themselves when a license is revoked or expired.
 
 - **Admin UI:** dashboard → **Licenses** (owner only; team members
   never see the section, and the API returns 403 for them).
-- **Public API:** `POST https://kh-tech-dashboard.pages.dev/api/license/activate`
-  and `.../validate` (same payload; activate is just the first call), plus
-  `GET .../api/license/public-key` → `{ public_key }`.
+- **Public API:** `POST /api/license/activate` and `POST /api/license/validate`
+  on the private License Manager host (URL supplied by the owner; same
+  payload, activate is just the first call), plus
+  `GET /api/license/public-key` → `{ public_key }`.
 - **SDK:** `packages/license-sdk/` — drop into each client web product.
 
 Defaults: trial **14 days**, offline grace **7 days**, daily heartbeat
@@ -29,7 +30,8 @@ only; the private key is never returned by any API). Fetch the public
 half once and embed it in each client product's SDK config:
 
 ```sh
-curl https://kh-tech-dashboard.pages.dev/api/license/public-key
+# <private-host> is supplied by the owner (not published in this repo)
+curl https://<private-host>/api/license/public-key
 # { "ok": true, "public_key": "MCowBQYDK2VwAyEA..." }
 ```
 
