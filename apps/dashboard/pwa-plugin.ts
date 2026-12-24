@@ -68,14 +68,27 @@ self.addEventListener('fetch', (event) => {
   // cross-origin request always go straight to the network.
   if (url.origin !== self.location.origin) return
 
+  // Cloudflare Access gate: when the Access session has expired, requests
+  // redirect to <team>.cloudflareaccess.com (or /cdn-cgi/access/*). Never
+  // cache those responses — a cached login page would poison the app shell
+  // and break the installed PWA. Only same-origin, non-redirected,
+  // successful responses are cacheable.
+  const cacheable = (response) =>
+    response.ok &&
+    !response.redirected &&
+    new URL(response.url).origin === self.location.origin &&
+    !new URL(response.url).pathname.startsWith('/cdn-cgi/access/')
+
   if (request.mode === 'navigate') {
     // Network-first so a fresh deploy is picked up immediately when
     // online; offline, serve the cached app shell.
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone()
-          caches.open(CACHE).then((cache) => cache.put('./index.html', copy))
+          if (cacheable(response)) {
+            const copy = response.clone()
+            caches.open(CACHE).then((cache) => cache.put('./index.html', copy))
+          }
           return response
         })
         .catch(async () => {
@@ -91,7 +104,7 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) => {
       if (cached) return cached
       return fetch(request).then((response) => {
-        if (response.ok) {
+        if (cacheable(response)) {
           const copy = response.clone()
           caches.open(CACHE).then((cache) => cache.put(request, copy))
         }

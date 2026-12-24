@@ -1,0 +1,2 @@
+# SPA fallback (section routing is hash-based, but deep links still resolve).
+/* /index.html 200
