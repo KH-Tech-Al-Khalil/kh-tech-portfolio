@@ -71,7 +71,7 @@ self.addEventListener('fetch', (event) => {
   // Login gate (Pages Functions): /login and /auth/* are network-only.
   // Never intercept or cache them — a cached login page would poison the
   // app shell and break the installed PWA.
-  if (url.pathname === '/login' || url.pathname.startsWith('/auth/')) return
+  if (url.pathname === '/login' || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/api/')) return
 
   // When the gate session has expired, navigations redirect to /login.
   // Only same-origin, non-redirected, successful responses are cacheable,

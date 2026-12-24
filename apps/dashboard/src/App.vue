@@ -14,11 +14,12 @@ import TeamSection from './sections/TeamSection.vue'
 import ProjectsSection from './sections/ProjectsSection.vue'
 import TestimonialsSection from './sections/TestimonialsSection.vue'
 import PublishSection from './sections/PublishSection.vue'
+import LicensesSection from './sections/LicensesSection.vue'
 import HelpSection from './sections/HelpSection.vue'
 import { loadContent } from './lib/github'
 import { SECTIONS } from './lib/helpers'
 import {
-  askConfirm, dashTheme, errors, githubConfigured, goSection, isDirty, publishFlow,
+  askConfirm, dashTheme, errors, githubConfigured, goSection, isDirty, isOwner, publishFlow,
   refreshLogin, replaceContent, siteUrl, startAutosave, state, toast, toasts, toggleDashTheme,
 } from './lib/store'
 
@@ -49,6 +50,8 @@ const savedLabel = computed(() => {
   return `Draft saved ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
 })
 const sectionLabel = computed(() => SECTIONS.find((s) => s.id === state.section)?.label ?? '')
+// Owner-only sections (Licenses) are hidden from team members entirely.
+const visibleSections = computed(() => SECTIONS.filter((s) => !s.ownerOnly || isOwner.value))
 
 async function quickLoad() {
   if (!githubConfigured.value) { goSection('publish'); toast('info', 'Add your GitHub token first, then load.'); return }
@@ -121,7 +124,7 @@ async function quickPublish() {
         <button type="button" class="icon-btn ml-auto lg:hidden" aria-label="Close menu" @click="state.sidebarOpen = false"><AppIcon name="x" :size="17" /></button>
       </div>
       <nav class="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        <button v-for="s in SECTIONS" :key="s.id" type="button"
+        <button v-for="s in visibleSections" :key="s.id" type="button"
           class="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-medium transition"
           :class="state.section === s.id ? 'btn-accent' : 'hover:bg-white/30 dark:hover:bg-white/10'"
           :aria-current="state.section === s.id ? 'page' : undefined"
@@ -173,6 +176,7 @@ async function quickPublish() {
         <ProjectsSection v-else-if="state.section === 'projects'" />
         <TestimonialsSection v-else-if="state.section === 'testimonials'" />
         <PublishSection v-else-if="state.section === 'publish'" />
+        <LicensesSection v-else-if="state.section === 'licenses' && isOwner" />
         <HelpSection v-else-if="state.section === 'help'" />
         <footer class="mt-8 pb-4 text-center text-xs opacity-45">
           KH-TECH dashboard · edits autosave locally · publish commits to {{ state.github.owner }}/{{ state.github.repo }}

@@ -139,6 +139,9 @@ export function isPublicPath(pathname: string): boolean {
     pathname === '/login' ||
     pathname === '/auth/login' ||
     pathname === '/auth/logout' ||
+    // License validation from client products (SDK). Admin license API
+    // (/api/admin/*) is NOT public: it needs the gate cookie + owner.
+    pathname.startsWith('/api/license/') ||
     pathname === '/manifest.webmanifest' ||
     pathname === '/favicon.ico' ||
     pathname.startsWith('/icons/')

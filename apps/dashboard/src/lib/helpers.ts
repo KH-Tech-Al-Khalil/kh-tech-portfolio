@@ -2,9 +2,9 @@ import { cloneContent, uid } from '@kh-tech/shared'
 
 export type SectionId =
   | 'overview' | 'site' | 'seo' | 'theme' | 'services' | 'process'
-  | 'team' | 'projects' | 'testimonials' | 'publish' | 'help'
+  | 'team' | 'projects' | 'testimonials' | 'publish' | 'licenses' | 'help'
 
-export const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
+export const SECTIONS: { id: SectionId; label: string; icon: string; ownerOnly?: boolean }[] = [
   { id: 'overview', label: 'Overview', icon: 'layout-dashboard' },
   { id: 'site', label: 'Site & Hero', icon: 'home' },
   { id: 'seo', label: 'SEO', icon: 'search-check' },
@@ -15,6 +15,7 @@ export const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
   { id: 'projects', label: 'Projects', icon: 'layout-grid' },
   { id: 'testimonials', label: 'Testimonials', icon: 'message-square-quote' },
   { id: 'publish', label: 'Publish / GitHub', icon: 'rocket' },
+  { id: 'licenses', label: 'Licenses', icon: 'key-round', ownerOnly: true },
   { id: 'help', label: 'Settings / Help', icon: 'sliders-horizontal' },
 ]
 

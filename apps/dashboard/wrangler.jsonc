@@ -15,5 +15,13 @@
     // unioned in as a fail-safe so the owner is never locked out.
     "ALLOWED_LOGINS": "khalilSarme",
     "GITHUB_REPO": "khalilSarme/kh-tech-portfolio"
+    // License Manager: also set LICENSE_PUBLIC_KEY (var) and
+    // LICENSE_SIGNING_KEY (secret) — see docs/license-manager.md.
   }
+  // License Manager storage. Create the database, then uncomment and
+  // fill database_id (or add the binding in the Pages dashboard UI:
+  // Settings -> Bindings -> D1 database, variable name DB).
+  // "d1_databases": [
+  //   { "binding": "DB", "database_name": "kh-tech-licenses", "database_id": "<uuid>" }
+  // ]
 }
