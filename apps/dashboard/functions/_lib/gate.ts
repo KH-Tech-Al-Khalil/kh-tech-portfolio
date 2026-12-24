@@ -438,27 +438,16 @@ export async function handleLogout(request: Request, env: GateEnv, deps: GateDep
 }
 
 /* ------------------------------------------------------------------ */
-/* Login page (self-contained, bilingual, no external assets)          */
+/* Login page (self-contained, English only, no external assets)       */
 /* ------------------------------------------------------------------ */
 
-const ERROR_MESSAGES: Record<string, { en: string; ar: string }> = {
-  invalid: {
-    en: 'That token was not accepted by GitHub. Check it and try again.',
-    ar: 'لم يقبل GitHub هذا التوكن. تحقق منه وحاول مجددًا.',
-  },
-  forbidden: {
-    en: 'This GitHub account is not on the KH-TECH team list, or the token has no write access to the portfolio repo.',
-    ar: 'هذا الحساب ليس ضمن فريق KH-TECH، أو أن التوكن لا يملك صلاحية الكتابة على مستودع المعرض.',
-  },
-  missing: { en: 'Paste your GitHub token to continue.', ar: 'الصق توكن GitHub للمتابعة.' },
-  rate: {
-    en: 'Too many attempts. Wait a few minutes and try again.',
-    ar: 'محاولات كثيرة جدًا. انتظر بضع دقائق وحاول مجددًا.',
-  },
-  upstream: {
-    en: 'GitHub could not be reached just now. Try again in a moment.',
-    ar: 'تعذر الوصول إلى GitHub حاليًا. حاول بعد لحظات.',
-  },
+const ERROR_MESSAGES: Record<string, string> = {
+  invalid: 'That token was not accepted by GitHub. Check it and try again.',
+  forbidden:
+    'This GitHub account is not on the KH-TECH team list, or the token has no write access to the portfolio repo.',
+  missing: 'Paste your GitHub token to continue.',
+  rate: 'Too many attempts. Wait a few minutes and try again.',
+  upstream: 'GitHub could not be reached just now. Try again in a moment.',
 }
 
 export function loginPage(request: Request): Response {
@@ -467,9 +456,7 @@ export function loginPage(request: Request): Response {
   }
   const errorCode = new URL(request.url).searchParams.get('error') ?? ''
   const error = ERROR_MESSAGES[errorCode]
-  const errorHtml = error
-    ? `<div class="error" role="alert"><p>${error.en}</p><p dir="rtl" lang="ar">${error.ar}</p></div>`
-    : ''
+  const errorHtml = error ? `<div class="error" role="alert"><p>${error}</p></div>` : ''
 
   const html = `<!doctype html>
 <html lang="en">
@@ -502,10 +489,8 @@ export function loginPage(request: Request): Response {
   h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
   h1 .accent { background: linear-gradient(90deg, #4da3ff, #38e1ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .sub { margin: 2px 0 0; font-size: 13px; opacity: .65; }
-  .intro { font-size: 14px; line-height: 1.55; opacity: .85; margin: 18px 0 6px; }
-  .intro-ar { font-size: 14px; line-height: 1.8; opacity: .85; margin: 0 0 18px; text-align: right; }
+  .intro { font-size: 14px; line-height: 1.55; opacity: .85; margin: 18px 0; }
   label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
-  label .ar { font-weight: 400; opacity: .7; }
   input {
     width: 100%; padding: 13px 14px; border-radius: 14px; font-size: 15px; color: #fff;
     background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .2); outline: none;
@@ -522,7 +507,6 @@ export function loginPage(request: Request): Response {
     border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; font-size: 13.5px; line-height: 1.55;
   }
   .error p { margin: 0; }
-  .error p + p { margin-top: 4px; }
   .note { margin-top: 18px; font-size: 12.5px; line-height: 1.6; opacity: .6; }
   .note p { margin: 0; }
 </style>
@@ -541,20 +525,18 @@ export function loginPage(request: Request): Response {
       </svg>
       <div>
         <h1>KH-<span class="accent">TECH</span></h1>
-        <p class="sub">Content dashboard · لوحة التحكم</p>
+        <p class="sub">Content dashboard</p>
       </div>
     </div>
     <p class="intro">Team members only. Sign in with your own GitHub fine-grained token — the same one you use for publishing.</p>
-    <p class="intro-ar" dir="rtl" lang="ar">لأعضاء الفريق فقط. سجّل الدخول بتوكن GitHub الخاص بك — نفسه الذي تستخدمه للنشر.</p>
     ${errorHtml}
     <form method="post" action="/auth/login">
-      <label for="token">GitHub token <span class="ar" dir="rtl" lang="ar">· توكن GitHub</span></label>
+      <label for="token">GitHub token</label>
       <input id="token" name="token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="github_pat_…" />
-      <button type="submit">Sign in · <span dir="rtl" lang="ar">تسجيل الدخول</span></button>
+      <button type="submit">Sign in</button>
     </form>
     <div class="note">
       <p>Your token is checked with GitHub and kept only in a secure cookie on this device. It is never shared with other members.</p>
-      <p dir="rtl" lang="ar">يُتحقق من التوكن لدى GitHub ويُحفظ فقط في ملف تعريف آمن على هذا الجهاز، ولا يُشارك مع بقية الأعضاء.</p>
     </div>
   </main>
 </body>

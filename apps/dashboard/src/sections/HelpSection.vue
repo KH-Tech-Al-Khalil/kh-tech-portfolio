@@ -27,7 +27,7 @@ import { discardDraft, goSection, resetToSeed, siteUrl, state } from '../lib/sto
 
     <SectionCard title="Team publishing (each member, own account)" subtitle="Never share the owner's token — every member publishes with their own.">
       <ol class="list-inside list-decimal space-y-2 text-sm leading-relaxed opacity-90">
-        <li>The owner invites each member as a <strong>collaborator</strong> on the repository with <strong>Write</strong> access (GitHub → Settings → Collaborators) <strong>and</strong> adds their username under Publish / GitHub → <strong>Team access · صلاحيات الفريق</strong> (owner only) — both are required to sign in to this dashboard.</li>
+        <li>The owner invites each member as a <strong>collaborator</strong> on the repository with <strong>Write</strong> access (GitHub → Settings → Collaborators) <strong>and</strong> adds their username under Publish / GitHub → <strong>Team access</strong> (owner only) — both are required to sign in to this dashboard.</li>
         <li>Each member creates their <strong>own</strong> fine-grained token (steps above): this repository only, <strong>Contents + Pull requests: Read and write</strong>, with an expiry date.</li>
         <li>On their own device they open this dashboard, choose <strong>Pull request</strong> mode in Publish / GitHub, paste their token, and press <strong>Test connection</strong> — it shows “Publishing as @their-login”.</li>
         <li><strong>Submit for review</strong> opens a pull request from <code class="font-mono text-[13px]">content/&lt;their-login&gt;</code>; the owner reviews and merges. Submitting again updates the same open pull request.</li>
