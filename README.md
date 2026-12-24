@@ -202,6 +202,13 @@ cd apps/mobile && npm ci && npx expo start
 (The PWA icons that used to be copied from `apps/mobile/assets/` now live
 in `apps/dashboard/assets/`.)
 
+## Dashboard access protection (Cloudflare Access, planned)
+
+The dashboard is prepared to move to its own Cloudflare Pages site
+behind Cloudflare Access (email allowlist, free plan), after which it
+will be removed from the public GitHub Pages deploy. Setup and cutover
+checklist: [`docs/cloudflare-access.md`](docs/cloudflare-access.md).
+
 ## Ubuntu desktop app (AppImage + .deb)
 
 Download from the latest `desktop-v*`

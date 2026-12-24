@@ -99,3 +99,12 @@ Recommended branch protection on `main` (repo → Settings → Branches):
 require a pull request before merging, require **1 approval**, dismiss
 stale approvals, block force pushes and deletions — with the owner
 allowed to bypass (admin bypass) so Direct mode keeps working for them.
+
+## Standalone hosting behind Cloudflare Access (planned cutover)
+
+The dashboard also builds as its own site at root base
+(`VITE_BASE=/ npm run build`) for Cloudflare Pages
+(`wrangler.jsonc`, `public/_headers`, `public/_redirects`), so it can
+sit behind Cloudflare Access with an email allowlist instead of the
+public GitHub Pages URL. Full setup + cutover checklist:
+[`docs/cloudflare-access.md`](../../docs/cloudflare-access.md).
