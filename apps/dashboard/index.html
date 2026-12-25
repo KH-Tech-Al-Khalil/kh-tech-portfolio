@@ -8,12 +8,13 @@
     <!-- PWA: installable dashboard. %BASE_URL% keeps paths correct under
          /kh-tech-portfolio/dashboard/, any other base, and file:// (./). -->
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F6F9" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070B14" />
     <link rel="icon" type="image/png" href="%BASE_URL%icons/icon-1024.png" />
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="KH-TECH" />
     <title>KH-TECH Dashboard — Content Manager</title>
     <script>

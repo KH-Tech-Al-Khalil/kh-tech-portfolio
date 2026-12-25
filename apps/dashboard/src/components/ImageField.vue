@@ -49,32 +49,32 @@ async function doUpload() {
 </script>
 <template>
   <div>
-    <span class="mb-1 block text-[13px] font-medium opacity-80">{{ label }}</span>
+    <span class="mb-1 block text-[13px] font-medium text-ink">{{ label }}</span>
     <div class="flex gap-3">
-      <div class="glass-soft flex h-20 w-28 flex-none items-center justify-center overflow-hidden rounded-2xl">
+      <div class="glass-soft flex h-20 w-28 flex-none items-center justify-center overflow-hidden rounded-[10px]">
         <img v-if="src && !broken" :src="src" :alt="`${label} preview`" class="h-full w-full object-cover" @error="broken = true" @load="broken = false" />
-        <span v-else class="px-2 text-center text-[11px] opacity-50">{{ modelValue ? 'Preview unavailable (not published yet?)' : 'No image' }}</span>
+        <span v-else class="px-2 text-center text-[11px] text-muted">{{ modelValue ? 'Preview unavailable (not published yet?)' : 'No image' }}</span>
       </div>
       <div class="min-w-0 flex-1 space-y-2">
         <input class="field" :value="modelValue" placeholder="/images/… or https://…" :aria-label="`${label} path or URL`"
           @input="broken = false; emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
         <div class="flex flex-wrap items-center gap-2 text-sm">
-          <label class="cursor-pointer rounded-xl border border-current/20 px-3 py-1.5 font-medium hover:bg-white/20">
+          <label class="btn-secondary cursor-pointer px-3 py-1.5">
             <span class="inline-flex items-center gap-1.5"><AppIcon name="image" :size="15" />Choose file…</span>
             <input type="file" accept="image/*" class="sr-only" @change="onFile" />
           </label>
           <template v-if="pending">
-            <span class="text-xs opacity-70">{{ pending.name }} · {{ formatBytes(pending.size) }}</span>
-            <button type="button" class="btn-accent rounded-xl px-3 py-1.5 font-medium" :disabled="uploading" @click="doUpload">
+            <span class="text-xs text-muted">{{ pending.name }} · {{ formatBytes(pending.size) }}</span>
+            <button type="button" class="btn-accent inline-flex min-h-11 items-center rounded-[9px] px-3 py-1.5 font-medium" :disabled="uploading" @click="doUpload">
               <span class="inline-flex items-center gap-1.5"><AppIcon name="upload" :size="15" />{{ uploading ? 'Uploading…' : 'Upload to GitHub' }}</span>
             </button>
-            <button type="button" class="rounded-xl border border-current/20 px-3 py-1.5" @click="clearPending">Cancel</button>
+            <button type="button" class="btn-secondary px-3 py-1.5" @click="clearPending">Cancel</button>
           </template>
         </div>
-        <p v-if="!githubConfigured" class="text-xs opacity-55">Uploads need GitHub setup (Publish / GitHub). Pasting a path or URL works without it.</p>
+        <p v-if="!githubConfigured" class="text-xs text-muted">Uploads need GitHub setup (Publish / GitHub). Pasting a path or URL works without it.</p>
       </div>
     </div>
     <span v-if="error" class="mt-1 block text-xs text-red-500">{{ error }}</span>
-    <span v-else-if="hint" class="mt-1 block text-xs opacity-55">{{ hint }}</span>
+    <span v-else-if="hint" class="mt-1 block text-xs text-muted">{{ hint }}</span>
   </div>
 </template>

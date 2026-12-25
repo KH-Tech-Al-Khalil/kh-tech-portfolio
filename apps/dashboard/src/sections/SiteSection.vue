@@ -24,12 +24,13 @@ const site = state.content.site
         <TextField v-model="site.heroTitleBottom" label="Hero headline — bottom line" class="sm:col-span-2" />
         <TextAreaField v-model="site.heroLead" label="Hero lead paragraph" :rows="4" class="sm:col-span-2" />
       </div>
-      <div class="glass-soft mt-5 rounded-2xl p-5 text-center">
-        <p class="text-xs font-semibold uppercase tracking-[0.2em] opacity-60">{{ site.heroEyebrow || 'Eyebrow' }}</p>
-        <p class="mt-2 text-2xl font-bold leading-tight sm:text-3xl">
+      <div class="glass mt-5 rounded-[12px] p-5 text-center">
+        <p class="mb-3 text-left text-xs font-semibold uppercase tracking-wide text-muted">Hero preview</p>
+        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-muted">{{ site.heroEyebrow || 'Eyebrow' }}</p>
+        <p class="mt-2 text-2xl font-semibold leading-tight tracking-[-0.01em] sm:text-3xl">
           {{ site.heroTitleTop }} <span class="gradient-text">{{ site.heroTitleAccent }}</span><br />{{ site.heroTitleBottom }}
         </p>
-        <p class="mx-auto mt-2 max-w-xl text-sm opacity-70">{{ site.heroLead }}</p>
+        <p class="mx-auto mt-2 max-w-xl text-sm text-muted">{{ site.heroLead }}</p>
       </div>
     </SectionCard>
 

@@ -42,13 +42,13 @@ const c = useCollection(() => state.content.team, {
           </div>
         </div>
         <div>
-          <label class="mb-1 block text-[13px] font-medium opacity-80" :for="`hue-${m.id}`">Avatar hue — {{ m.hue }}°</label>
+          <label class="mb-1 block text-[13px] font-medium text-ink" :for="`hue-${m.id}`">Avatar hue — {{ m.hue }}°</label>
           <input :id="`hue-${m.id}`" v-model.number="m.hue" type="range" min="0" max="360" step="1" class="w-full" />
         </div>
         <ImageField v-model="m.photo" label="Photo" subdir="team" class="sm:col-span-2" hint="Leave empty to use the initials avatar." />
         <ListEditor v-model="m.skills" label="Skills" class="sm:col-span-2" placeholder="Add a skill…" />
         <div class="sm:col-span-2">
-          <span class="mb-2 block text-[13px] font-medium opacity-80">Social links</span>
+          <span class="mb-2 block text-[13px] font-medium text-ink">Social links</span>
           <SocialsEditor :model-value="m.socials" />
         </div>
       </div>

@@ -17,7 +17,7 @@ const describedBy = computed(() => (props.error ? errorId : props.hint ? hintId 
 </script>
 <template>
   <label class="block" :for="id">
-    <span class="mb-1 block text-[13px] font-medium opacity-80">{{ label }}</span>
+    <span class="mb-1 block text-[13px] font-medium text-ink">{{ label }}</span>
     <input :id="id" :name="name" :type="type" class="field" :value="modelValue" :placeholder="placeholder"
       :autocomplete="autocomplete" :autocapitalize="autocapitalize" :spellcheck="spellcheck"
       :inputmode="inputmode" :min="min" :max="max" :step="step"
@@ -27,6 +27,6 @@ const describedBy = computed(() => (props.error ? errorId : props.hint ? hintId 
       :class="readonly || disabled ? 'cursor-not-allowed opacity-60' : ''"
       @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
     <span v-if="error" :id="errorId" class="mt-1 block text-xs text-red-600 dark:text-red-400">{{ error }}</span>
-    <span v-else-if="hint" :id="hintId" class="mt-1 block text-xs opacity-75">{{ hint }}</span>
+    <span v-else-if="hint" :id="hintId" class="mt-1 block text-xs text-muted">{{ hint }}</span>
   </label>
 </template>

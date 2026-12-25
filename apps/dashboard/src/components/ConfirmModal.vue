@@ -49,19 +49,19 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 <template>
   <Teleport to="body">
-    <div v-if="confirmState.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+    <div v-if="confirmState.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       @click.self="settleConfirm(false)" @keydown="onKeydown">
       <div ref="dialogRef" role="dialog" aria-modal="true"
         :aria-labelledby="titleId" :aria-describedby="messageId"
-        class="glass w-full max-w-md rounded-3xl p-6 text-slate-900 dark:text-slate-100">
-        <h2 :id="titleId" class="text-lg font-semibold">{{ confirmState.title }}</h2>
-        <p :id="messageId" class="mt-2 text-sm opacity-80">{{ confirmState.message }}</p>
+        class="glass w-full max-w-md rounded-2xl p-6 text-ink shadow-[var(--shadow-pop)]">
+        <h2 :id="titleId" class="text-base font-semibold tracking-[-0.01em]">{{ confirmState.title }}</h2>
+        <p :id="messageId" class="mt-2 text-sm leading-relaxed text-muted">{{ confirmState.message }}</p>
         <div class="mt-5 flex flex-wrap justify-end gap-2">
           <button ref="cancelRef" type="button"
-            class="min-h-11 rounded-xl border border-current/20 px-4 py-2 text-sm font-medium"
+            class="btn-secondary px-4 py-2"
             @click="settleConfirm(false)">Cancel</button>
           <button ref="confirmRef" type="button"
-            class="min-h-11 rounded-xl px-4 py-2 text-sm font-medium text-white"
+            class="min-h-11 rounded-[9px] px-4 py-2 text-sm font-medium text-white"
             :class="confirmState.danger ? 'bg-red-600 hover:bg-red-700' : 'btn-accent'"
             @click="settleConfirm(true)">{{ confirmState.confirmLabel }}</button>
         </div>

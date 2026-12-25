@@ -77,7 +77,7 @@ function setCover(p: Project, img: GalleryImage) {
         <option value="frontend">Front-end</option>
         <option value="product">Product</option>
       </select>
-      <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-current/15 px-3 py-2 text-sm">
+      <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-[9px] border border-line bg-surface px-3 py-2 text-sm transition-colors hover:bg-surface-2">
         <input v-model="featuredOnly" type="checkbox" class="h-4 w-4" /> Featured only
       </label>
     </template>
@@ -88,10 +88,10 @@ function setCover(p: Project, img: GalleryImage) {
       :open="c.openId.value === p.id" :is-first="i === 0" :is-last="i === state.content.projects.length - 1"
       @toggle="c.toggle(p.id)" @up="c.move(i, -1)" @down="c.move(i, 1)" @duplicate="duplicateProject(i)" @remove="c.remove(i)">
       <div class="grid gap-4 sm:grid-cols-2">
-        <div class="glass-soft flex h-36 items-center justify-center overflow-hidden rounded-2xl sm:col-span-2">
+        <div class="glass-soft flex h-36 items-center justify-center overflow-hidden rounded-[10px] sm:col-span-2">
           <img v-if="p.cover" :src="previewSrc(p.cover, siteUrl)" :alt="p.coverAlt || p.title" class="h-full w-full object-cover"
             @error="($event.target as HTMLImageElement).style.display = 'none'" />
-          <span v-else class="flex flex-col items-center gap-1.5 text-sm opacity-50"><AppIcon name="image" :size="26" />No cover image yet</span>
+          <span v-else class="flex flex-col items-center gap-1.5 text-sm text-muted"><AppIcon name="image" :size="26" />No cover image yet</span>
         </div>
 
         <TextField v-model="p.title" label="Title" :error="issueFor(`projects[${i}].title`)" />

@@ -28,7 +28,7 @@ function edit(i: number, v: string) {
 </script>
 <template>
   <div>
-    <span class="mb-1 block text-[13px] font-medium opacity-80">{{ label }}</span>
+    <span class="mb-1 block text-[13px] font-medium text-ink">{{ label }}</span>
     <div v-if="modelValue.length" class="mb-2 space-y-1.5">
       <div v-for="(item, i) in modelValue" :key="i" class="flex items-center gap-1.5">
         <input class="field !py-1.5" :value="item" :aria-label="`${label} item ${i + 1}`"
@@ -38,12 +38,12 @@ function edit(i: number, v: string) {
         <button type="button" class="icon-btn danger" aria-label="Remove" @click="remove(i)"><AppIcon name="x" :size="15" /></button>
       </div>
     </div>
-    <p v-else class="mb-2 text-xs opacity-50">None yet — add below.</p>
+    <p v-else class="mb-2 text-xs text-muted">None yet — add below.</p>
     <div class="flex gap-1.5">
       <input v-model="draft" class="field !py-1.5" :placeholder="placeholder ?? 'Add item… (comma-separated ok)'"
         :aria-label="`Add to ${label}`" @keydown.enter.prevent="add" />
-      <button type="button" class="btn-accent flex-none rounded-xl px-4 text-sm font-medium" @click="add">Add</button>
+      <button type="button" class="btn-accent min-h-11 flex-none rounded-[9px] px-4 text-sm font-medium" @click="add">Add</button>
     </div>
-    <span v-if="hint" class="mt-1 block text-xs opacity-55">{{ hint }}</span>
+    <span v-if="hint" class="mt-1 block text-xs text-muted">{{ hint }}</span>
   </div>
 </template>

@@ -608,37 +608,38 @@ export function loginPage(request: Request): Response {
     margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 20px;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #e8eefc;
     background:
-      radial-gradient(60rem 40rem at 15% -10%, rgba(56, 120, 255, .35), transparent 60%),
-      radial-gradient(50rem 36rem at 110% 110%, rgba(0, 200, 255, .22), transparent 60%),
-      #05070d;
+      linear-gradient(rgb(255 255 255 / .035) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / .035) 1px, transparent 1px),
+      radial-gradient(42rem 26rem at 85% -10%, rgba(36, 86, 214, .16), transparent 65%),
+      #070b14;
+    background-size: 56px 56px, 56px 56px, auto, auto;
   }
   .card {
-    width: min(420px, 100%); padding: 32px 28px; border-radius: 24px;
-    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14);
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+    width: min(420px, 100%); padding: 32px 28px; border-radius: 16px;
+    background: #0c1322; border: 1px solid rgb(255 255 255 / .1);
+    box-shadow: 0 24px 48px -24px rgba(0, 0, 0, .7);
   }
   .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
   .brand svg { flex: none; }
   h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
-  h1 .accent { background: linear-gradient(90deg, #4da3ff, #38e1ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h1 .accent { color: #6b97ff; }
   .sub { margin: 2px 0 0; font-size: 13px; opacity: .65; }
   .intro { font-size: 14px; line-height: 1.55; opacity: .85; margin: 18px 0; }
   label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
   input {
-    width: 100%; padding: 13px 14px; border-radius: 14px; font-size: 15px; color: #fff;
-    background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .2); outline: none;
+    width: 100%; padding: 13px 14px; border-radius: 10px; font-size: 16px; color: #fff;
+    background: #070b14; border: 1px solid rgb(255 255 255 / .16); outline: none;
   }
-  input:focus { border-color: #4da3ff; box-shadow: 0 0 0 3px rgba(77, 163, 255, .3); }
+  input:focus { border-color: #6b97ff; box-shadow: 0 0 0 3px rgba(107, 151, 255, .25); }
   button {
-    width: 100%; margin-top: 16px; padding: 13px; border: 0; border-radius: 14px; cursor: pointer;
-    font-size: 15px; font-weight: 700; color: #04101f;
-    background: linear-gradient(90deg, #4da3ff, #38e1ff);
+    width: 100%; margin-top: 16px; padding: 13px; border: 0; border-radius: 10px; cursor: pointer;
+    font-size: 15px; font-weight: 600; color: #fff;
+    background: #2456d6;
   }
-  button:hover { filter: brightness(1.08); }
+  button:hover { background: #1d47b4; }
   .error {
     border: 1px solid rgba(255, 99, 99, .55); background: rgba(255, 60, 60, .12);
-    border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; font-size: 13.5px; line-height: 1.55;
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 13.5px; line-height: 1.55;
   }
   .error p { margin: 0; }
   .note { margin-top: 18px; font-size: 12.5px; line-height: 1.6; opacity: .6; }

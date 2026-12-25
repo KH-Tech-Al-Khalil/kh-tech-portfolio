@@ -30,90 +30,108 @@ const lists = computed(() => project.value ? [
   { title: 'Deliverables', items: project.value.deliverables },
   { title: 'Tags', items: project.value.tags },
 ].filter((l) => l.items.length) : [])
+const pad = (n: number) => String(n).padStart(2, '0')
 </script>
 <template>
-  <div v-if="!project" class="mx-auto max-w-3xl px-5 pt-24 text-center">
-    <div class="glass-card p-12">
-      <p class="gradient-text text-6xl font-black" aria-hidden="true">?</p>
-      <h1 class="mt-4 text-3xl font-black">Project not found</h1>
-      <p class="muted mx-auto mt-3 max-w-md text-lg">We couldn't find a project with that address. It may have been renamed or removed.</p>
-      <RouterLink to="/work" class="btn-primary mt-8">Browse all work</RouterLink>
-    </div>
+  <div v-if="!project" class="wrap pb-4 pt-16 sm:pt-24">
+    <p class="eyebrow">Case study</p>
+    <h1 class="h-display mt-6 max-w-2xl">Project <span class="accent">not found</span></h1>
+    <p class="lead mt-5 max-w-xl">We couldn't find a project with that address. It may have been renamed or removed.</p>
+    <RouterLink to="/work" class="btn-primary mt-9">Browse all work</RouterLink>
   </div>
 
-  <article v-else class="mx-auto max-w-6xl px-5 pt-12">
-    <RouterLink to="/work" class="inline-flex items-center gap-1.5 font-bold no-underline gradient-text"><AppIcon name="arrow-left" :size="16" />All work</RouterLink>
-    <header class="mt-6 max-w-3xl">
-      <p class="flex flex-wrap gap-2">
+  <article v-else class="wrap pb-4 pt-10 sm:pt-14">
+    <RouterLink to="/work" class="text-link inline-flex items-center gap-1.5 text-[0.9375rem]">
+      <AppIcon name="arrow-left" :size="16" />All work
+    </RouterLink>
+    <header class="mt-8 max-w-3xl">
+      <p class="flex flex-wrap gap-1.5">
         <span class="chip">{{ categoryLabel[project.category] }}</span>
         <span class="chip">{{ platformLabel[project.platform] }}</span>
         <span v-if="project.featured" class="chip"><AppIcon name="star" :size="12" filled />Featured</span>
       </p>
-      <h1 class="mt-4 text-4xl font-black tracking-tight sm:text-5xl">{{ project.title }}</h1>
-      <p class="muted mt-4 text-xl leading-relaxed">{{ project.summary }}</p>
-      <div v-if="project.liveUrl || project.repoUrl" class="mt-6 flex flex-wrap gap-3">
+      <h1 class="mt-5 text-[clamp(2.2rem,5vw,3.5rem)] font-semibold leading-[1.08]">{{ project.title }}</h1>
+      <p class="lead mt-5">{{ project.summary }}</p>
+      <div v-if="project.liveUrl || project.repoUrl" class="mt-7 flex flex-wrap gap-3">
         <a v-if="project.liveUrl" :href="project.liveUrl" target="_blank" rel="noopener noreferrer" class="btn-primary">Visit live site<AppIcon name="external-link" :size="16" /></a>
         <a v-if="project.repoUrl" :href="project.repoUrl" target="_blank" rel="noopener noreferrer" class="btn-ghost">View repository<AppIcon name="external-link" :size="16" /></a>
       </div>
     </header>
 
-    <figure class="glass-card mt-10 overflow-hidden !rounded-3xl">
+    <figure class="card mt-12 overflow-hidden">
       <img :src="assetUrl(project.cover)" :alt="project.coverAlt" class="aspect-[3/2] w-full object-cover sm:aspect-[16/8]" />
     </figure>
 
-    <dl class="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <div class="glass-card p-6"><dt class="muted text-sm font-bold uppercase tracking-wider">Client</dt><dd class="mt-1 text-lg font-extrabold">{{ project.client }}</dd></div>
-      <div class="glass-card p-6"><dt class="muted text-sm font-bold uppercase tracking-wider">Year</dt><dd class="mt-1 text-lg font-extrabold">{{ project.year }}</dd></div>
-      <div class="glass-card p-6"><dt class="muted text-sm font-bold uppercase tracking-wider">Category</dt><dd class="mt-1 text-lg font-extrabold">{{ categoryLabel[project.category] }}</dd></div>
-      <div class="glass-card p-6"><dt class="muted text-sm font-bold uppercase tracking-wider">Platform</dt><dd class="mt-1 text-lg font-extrabold">{{ platformLabel[project.platform] }}</dd></div>
+    <!-- Facts: divided row -->
+    <dl class="mt-10 grid grid-cols-2 border-y lg:grid-cols-4">
+      <div class="py-5 pr-6">
+        <dt class="meta-label">Client</dt>
+        <dd class="mt-1.5 font-semibold">{{ project.client }}</dd>
+      </div>
+      <div class="py-5 pr-6 lg:border-l lg:pl-6">
+        <dt class="meta-label">Year</dt>
+        <dd class="tabular mt-1.5 font-semibold">{{ project.year }}</dd>
+      </div>
+      <div class="border-t py-5 pr-6 lg:border-l lg:border-t-0 lg:pl-6">
+        <dt class="meta-label">Category</dt>
+        <dd class="mt-1.5 font-semibold">{{ categoryLabel[project.category] }}</dd>
+      </div>
+      <div class="border-t py-5 pr-6 lg:border-l lg:border-t-0 lg:pl-6">
+        <dt class="meta-label">Platform</dt>
+        <dd class="mt-1.5 font-semibold">{{ platformLabel[project.platform] }}</dd>
+      </div>
     </dl>
 
-    <div v-if="project.metrics.length" class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div v-for="m in project.metrics" :key="m.label" class="glass-card glass-hover p-6 text-center">
-        <p class="gradient-text text-4xl font-black">{{ m.value }}</p>
-        <p class="muted mt-1 font-semibold">{{ m.label }}</p>
+    <dl v-if="project.metrics.length" class="grid grid-cols-2 border-b lg:grid-cols-4">
+      <div v-for="(m, i) in project.metrics" :key="m.label" class="py-6 pr-6" :class="i > 0 ? 'lg:border-l lg:pl-6' : ''">
+        <dd class="tabular accent font-display text-3xl font-semibold tracking-tight">{{ m.value }}</dd>
+        <dt class="muted mt-1.5 text-sm">{{ m.label }}</dt>
       </div>
-    </div>
+    </dl>
 
-    <div class="mt-12 grid gap-10 lg:grid-cols-[1.6fr_1fr]">
-      <div class="space-y-10">
-        <section v-for="s in story" :key="s.title" :aria-label="s.title">
-          <h2 class="text-2xl font-black">{{ s.title }}</h2>
-          <p class="muted mt-3 text-lg leading-relaxed">{{ s.body }}</p>
+    <div class="mt-14 grid items-start gap-12 lg:grid-cols-[1.6fr_1fr]">
+      <div class="space-y-12">
+        <section v-for="(s, i) in story" :key="s.title" :aria-label="s.title">
+          <p class="eyebrow"><span class="index" aria-hidden="true">{{ pad(i + 1) }}</span>{{ s.title }}</p>
+          <p class="muted mt-4 max-w-prose text-lg leading-relaxed">{{ s.body }}</p>
         </section>
       </div>
-      <aside class="glass-card h-fit p-7" aria-label="Project details">
-        <div v-for="list in lists" :key="list.title" class="mb-6 last:mb-0">
-          <h2 class="eyebrow">{{ list.title }}</h2>
-          <ul class="mt-3 flex flex-wrap gap-2">
+      <aside v-if="lists.length" class="card p-6 sm:p-7" aria-label="Project details">
+        <div v-for="list in lists" :key="list.title" class="mb-6 border-b pb-6 last:mb-0 last:border-b-0 last:pb-0">
+          <h2 class="meta-label">{{ list.title }}</h2>
+          <ul class="mt-3 flex flex-wrap gap-1.5">
             <li v-for="item in list.items" :key="item" class="chip">{{ item }}</li>
           </ul>
         </div>
       </aside>
     </div>
 
-    <section v-if="project.gallery.length" class="mt-16" aria-labelledby="gallery-title">
-      <h2 id="gallery-title" class="text-3xl font-black tracking-tight">Gallery</h2>
-      <p class="muted mt-2">Select any image to view it larger. Use the arrow keys inside the viewer.</p>
-      <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <figure v-for="(img, i) in project.gallery" :key="img.id" class="glass-card glass-hover overflow-hidden">
+    <section v-if="project.gallery.length" class="mt-20 border-t pt-16" aria-labelledby="gallery-title">
+      <p class="eyebrow">Gallery</p>
+      <h2 id="gallery-title" class="h-section mt-4">Inside the product</h2>
+      <p class="muted mt-3">Select any image to view it larger. Use the arrow keys inside the viewer.</p>
+      <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <figure v-for="(img, i) in project.gallery" :key="img.id" class="card card-hover group overflow-hidden">
           <button type="button" class="block w-full cursor-pointer" @click="openLightbox(i)"
             :aria-label="`Open larger view: ${img.caption || img.alt}`">
-            <img :src="assetUrl(img.src)" :alt="img.alt" loading="lazy" class="aspect-[3/2] w-full object-cover" />
+            <span class="block overflow-hidden">
+              <img :src="assetUrl(img.src)" :alt="img.alt" loading="lazy"
+                class="aspect-[3/2] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+            </span>
           </button>
-          <figcaption v-if="img.caption" class="p-4 font-semibold">{{ img.caption }}</figcaption>
+          <figcaption v-if="img.caption" class="border-t px-5 py-3.5 text-[0.9375rem] font-medium">{{ img.caption }}</figcaption>
         </figure>
       </div>
     </section>
 
-    <nav v-if="prevProject && nextProject" class="mt-16 grid gap-5 sm:grid-cols-2" aria-label="More projects">
-      <RouterLink :to="`/work/${prevProject.slug}`" class="glass-card glass-hover block p-7 no-underline">
-        <span class="muted flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider"><AppIcon name="arrow-left" :size="14" />Previous project</span>
-        <span class="mt-2 block text-xl font-extrabold">{{ prevProject.title }}</span>
+    <nav v-if="prevProject && nextProject" class="mt-20 grid gap-5 border-t pt-10 sm:grid-cols-2" aria-label="More projects">
+      <RouterLink :to="`/work/${prevProject.slug}`" class="card card-hover block p-6 no-underline sm:p-7">
+        <span class="meta-label flex items-center gap-1.5"><AppIcon name="arrow-left" :size="14" />Previous project</span>
+        <span class="mt-2.5 block font-display text-xl font-semibold">{{ prevProject.title }}</span>
       </RouterLink>
-      <RouterLink :to="`/work/${nextProject.slug}`" class="glass-card glass-hover block p-7 text-right no-underline">
-        <span class="muted flex items-center justify-end gap-1.5 text-sm font-bold uppercase tracking-wider">Next project<AppIcon name="arrow-right" :size="14" /></span>
-        <span class="mt-2 block text-xl font-extrabold">{{ nextProject.title }}</span>
+      <RouterLink :to="`/work/${nextProject.slug}`" class="card card-hover block p-6 text-right no-underline sm:p-7">
+        <span class="meta-label flex items-center justify-end gap-1.5">Next project<AppIcon name="arrow-right" :size="14" /></span>
+        <span class="mt-2.5 block font-display text-xl font-semibold">{{ nextProject.title }}</span>
       </RouterLink>
     </nav>
 

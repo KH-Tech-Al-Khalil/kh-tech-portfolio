@@ -13,35 +13,36 @@ const links = [
 ]
 </script>
 <template>
-  <header class="glass-bar sticky top-0 z-40">
-    <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
-      <RouterLink to="/" class="flex items-center gap-3 no-underline" :aria-label="`${content.site.brandName}-${content.site.brandSuffix} home`">
-        <img v-if="content.site.logo" :src="assetUrl(content.site.logo)" alt="" width="44" height="44"
-          class="h-11 w-11 rounded-2xl object-cover shadow-lg ring-1 ring-black/10 dark:ring-white/15" />
-        <span v-else aria-hidden="true" class="flex h-11 w-11 items-center justify-center rounded-2xl font-black text-white shadow-lg"
-          style="background: linear-gradient(135deg, hsl(var(--accent-hue) 85% 55%), hsl(calc(var(--accent-hue) + 65) 88% 45%))">{{ content.site.brandName }}</span>
-        <span class="text-lg font-black tracking-tight">{{ content.site.brandName }}-<span class="gradient-text">{{ content.site.brandSuffix }}</span></span>
+  <header class="site-header sticky top-0 z-40">
+    <div class="wrap flex h-16 items-center justify-between gap-4">
+      <RouterLink to="/" class="flex items-center gap-2.5 no-underline" :aria-label="`${content.site.brandName}-${content.site.brandSuffix} home`">
+        <img v-if="content.site.logo" :src="assetUrl(content.site.logo)" alt="" width="36" height="36"
+          class="h-9 w-9 rounded-[9px] border object-cover" />
+        <span v-else aria-hidden="true" class="flex h-9 w-9 items-center justify-center rounded-[9px] font-display text-sm font-bold text-white"
+          style="background: var(--accent-solid)">{{ content.site.brandName }}</span>
+        <span class="font-display text-[1.0625rem] font-semibold tracking-tight">{{ content.site.brandName }}-<span class="accent">{{ content.site.brandSuffix }}</span></span>
       </RouterLink>
-      <nav class="hidden items-center gap-1 md:flex" aria-label="Primary">
+      <nav class="hidden items-center md:flex" aria-label="Primary">
         <RouterLink v-for="l in links" :key="l.to" :to="l.to"
-          class="rounded-full px-4 py-2 font-semibold no-underline opacity-80 transition hover:opacity-100"
-          active-class="!opacity-100 gradient-text" exact-active-class="!opacity-100 gradient-text">{{ l.label }}</RouterLink>
+          class="nav-link" active-class="is-active">{{ l.label }}</RouterLink>
       </nav>
       <div class="flex items-center gap-2">
-        <button type="button" class="chip chip-btn !px-3.5 !py-2.5 text-base" @click="toggleTheme"
+        <RouterLink to="/contact" class="btn-primary btn-sm mr-1 hidden lg:inline-flex">Start a project</RouterLink>
+        <button type="button" class="icon-btn" @click="toggleTheme"
           :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'" :aria-pressed="theme === 'dark'">
-          <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="19" />
+          <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="18" />
         </button>
-        <button type="button" class="chip chip-btn !px-3.5 !py-2.5 text-base md:hidden" @click="open = !open"
+        <button type="button" class="icon-btn md:hidden" @click="open = !open"
           :aria-expanded="open" aria-controls="mobile-nav" aria-label="Toggle navigation menu">
-          <AppIcon :name="open ? 'x' : 'menu'" :size="19" />
+          <AppIcon :name="open ? 'x' : 'menu'" :size="18" />
         </button>
       </div>
     </div>
-    <nav v-if="open" id="mobile-nav" class="mx-auto max-w-6xl px-5 pb-4 md:hidden" aria-label="Mobile">
-      <ul class="glass-card space-y-1 p-3">
-        <li v-for="l in links" :key="l.to">
-          <RouterLink :to="l.to" class="block rounded-xl px-4 py-3 font-bold no-underline" active-class="gradient-text">{{ l.label }}</RouterLink>
+    <nav v-if="open" id="mobile-nav" class="border-t md:hidden" aria-label="Mobile"
+      style="background: var(--surface)">
+      <ul class="wrap py-2">
+        <li v-for="l in links" :key="l.to" class="border-b last:border-b-0">
+          <RouterLink :to="l.to" class="block py-3 font-medium no-underline" active-class="accent">{{ l.label }}</RouterLink>
         </li>
       </ul>
     </nav>

@@ -58,39 +58,39 @@ async function onFiles(e: Event) {
 </script>
 <template>
   <div>
-    <span class="mb-1 block text-[13px] font-medium opacity-80">Gallery ({{ modelValue.length }} image{{ modelValue.length === 1 ? '' : 's' }})</span>
+    <span class="mb-1 block text-[13px] font-medium text-ink">Gallery ({{ modelValue.length }} image{{ modelValue.length === 1 ? '' : 's' }})</span>
     <div v-if="modelValue.length" class="grid gap-3 sm:grid-cols-2">
-      <div v-for="(img, i) in modelValue" :key="img.id" class="glass-soft rounded-2xl p-3">
-        <div class="mb-2 flex h-32 items-center justify-center overflow-hidden rounded-xl bg-black/5 dark:bg-white/5">
+      <div v-for="(img, i) in modelValue" :key="img.id" class="glass-soft rounded-[10px] p-3">
+        <div class="mb-2 flex h-32 items-center justify-center overflow-hidden rounded-[9px] border border-line bg-surface">
           <img v-if="img.src && !broken[img.id]" :src="previewSrc(img.src, siteUrl)" :alt="img.alt || 'Gallery image'" class="h-full w-full object-cover"
             @error="broken[img.id] = true" @load="broken[img.id] = false" />
-          <span v-else class="px-3 text-center text-xs opacity-50">Preview unavailable — image may not be published yet</span>
+          <span v-else class="px-3 text-center text-xs text-muted">Preview unavailable — image may not be published yet</span>
         </div>
         <div class="space-y-1.5">
-          <input v-model="img.src" class="field !py-1.5 text-[13px]" placeholder="/images/… or https://…" :aria-label="`Gallery image ${i + 1} source`" @input="broken[img.id] = false" />
-          <input v-model="img.alt" class="field !py-1.5 text-[13px]" placeholder="Alt text (accessibility)" :aria-label="`Gallery image ${i + 1} alt text`" />
-          <input v-model="img.caption" class="field !py-1.5 text-[13px]" placeholder="Caption (optional)" :aria-label="`Gallery image ${i + 1} caption`" />
+          <input v-model="img.src" class="field !py-1.5" placeholder="/images/… or https://…" :aria-label="`Gallery image ${i + 1} source`" @input="broken[img.id] = false" />
+          <input v-model="img.alt" class="field !py-1.5" placeholder="Alt text (accessibility)" :aria-label="`Gallery image ${i + 1} alt text`" />
+          <input v-model="img.caption" class="field !py-1.5" placeholder="Caption (optional)" :aria-label="`Gallery image ${i + 1} caption`" />
         </div>
         <div class="mt-2 flex items-center gap-1.5">
           <button type="button" class="icon-btn" :disabled="i === 0" aria-label="Move earlier" @click="move(i, -1)"><AppIcon name="chevron-left" :size="16" /></button>
           <button type="button" class="icon-btn" :disabled="i === modelValue.length - 1" aria-label="Move later" @click="move(i, 1)"><AppIcon name="chevron-right" :size="16" /></button>
-          <button type="button" class="flex-1 rounded-xl border border-current/20 px-2 py-1.5 text-xs font-medium hover:bg-white/20" @click="emit('set-cover', img)"><span class="inline-flex items-center gap-1"><AppIcon name="image" :size="13" />Set as cover</span></button>
+          <button type="button" class="btn-secondary flex-1 px-2 py-1.5 text-xs" @click="emit('set-cover', img)"><span class="inline-flex items-center gap-1"><AppIcon name="image" :size="13" />Set as cover</span></button>
           <button type="button" class="icon-btn danger" aria-label="Remove image" @click="remove(i)"><AppIcon name="x" :size="15" /></button>
         </div>
       </div>
     </div>
-    <p v-else class="text-sm opacity-55">No gallery images yet. Add screenshots below — they power the project gallery and lightbox.</p>
+    <p v-else class="text-sm text-muted">No gallery images yet. Add screenshots below — they power the project gallery and lightbox.</p>
 
     <div class="mt-3 flex flex-wrap gap-2">
       <input v-model="newUrl" class="field min-w-52 flex-1" placeholder="Add by path or URL: /images/projects/… or https://…"
         aria-label="New gallery image path or URL" @keydown.enter.prevent="addByUrl" />
-      <button type="button" class="rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:bg-white/20" @click="addByUrl"><span class="inline-flex items-center gap-1.5"><AppIcon name="plus" :size="15" />Add image</span></button>
-      <label class="btn-accent cursor-pointer rounded-xl px-4 py-2 text-sm font-medium" :class="uploading ? 'pointer-events-none opacity-60' : ''">
+      <button type="button" class="btn-secondary px-4 py-2" @click="addByUrl"><span class="inline-flex items-center gap-1.5"><AppIcon name="plus" :size="15" />Add image</span></button>
+      <label class="btn-accent inline-flex min-h-11 cursor-pointer items-center rounded-[9px] px-4 py-2 text-sm font-medium" :class="uploading ? 'pointer-events-none opacity-60' : ''">
         <span class="inline-flex items-center gap-1.5"><AppIcon name="upload" :size="16" />{{ uploading ? 'Uploading…' : 'Upload image file(s)' }}</span>
         <input type="file" accept="image/*" multiple class="sr-only" @change="onFiles" />
       </label>
     </div>
-    <p v-if="pendingInfo" class="mt-2 text-xs opacity-70">{{ pendingInfo }}</p>
-    <p v-else-if="!githubConfigured" class="mt-2 text-xs opacity-55">File uploads commit to GitHub and need setup in Publish / GitHub. Adding by path/URL works now.</p>
+    <p v-if="pendingInfo" class="mt-2 text-xs text-muted">{{ pendingInfo }}</p>
+    <p v-else-if="!githubConfigured" class="mt-2 text-xs text-muted">File uploads commit to GitHub and need setup in Publish / GitHub. Adding by path/URL works now.</p>
   </div>
 </template>

@@ -36,20 +36,24 @@ watch(() => props.index, () => { /* keep focus in dialog */ })
 </script>
 <template>
   <div data-lightbox role="dialog" aria-modal="true" :aria-label="current?.caption || current?.alt || 'Image viewer'"
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8" style="background: rgb(5 8 20 / 0.82); backdrop-filter: blur(10px)"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8" style="background: rgb(4 7 14 / 0.94)"
     @click.self="emit('close')">
-    <figure class="glass-card max-h-full w-full max-w-5xl overflow-hidden !rounded-3xl">
-      <img v-if="current" :src="assetUrl(current.src)" :alt="current.alt" class="max-h-[72vh] w-full object-contain bg-black/20" />
-      <figcaption class="flex flex-wrap items-center justify-between gap-3 p-5">
-        <span class="font-semibold">{{ current?.caption || current?.alt }}</span>
-        <span class="muted text-sm" aria-live="polite">{{ index + 1 }} / {{ images.length }}</span>
+    <figure class="max-h-full w-full max-w-5xl overflow-hidden rounded-[14px] border"
+      style="background: #0c1322; border-color: rgb(255 255 255 / 0.12); color: #edf2fb">
+      <img v-if="current" :src="assetUrl(current.src)" :alt="current.alt" class="max-h-[72vh] w-full bg-black object-contain" />
+      <figcaption class="flex flex-wrap items-center justify-between gap-3 px-5 py-4" style="border-top: 1px solid rgb(255 255 255 / 0.12)">
+        <span class="font-medium">{{ current?.caption || current?.alt }}</span>
+        <span class="tabular text-sm" style="color: #9aa8c2" aria-live="polite">{{ index + 1 }} / {{ images.length }}</span>
       </figcaption>
     </figure>
     <button ref="closeBtn" type="button" aria-label="Close image viewer" @click="emit('close')"
-      class="chip chip-btn absolute right-4 top-4 !p-3"><AppIcon name="x" :size="20" /></button>
+      class="absolute right-4 top-4 flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] border transition-colors duration-200 hover:border-[#35c6e8]"
+      style="background: #0c1322; border-color: rgb(255 255 255 / 0.2); color: #edf2fb"><AppIcon name="x" :size="20" /></button>
     <button v-if="images.length > 1" type="button" aria-label="Previous image" @click="prev"
-      class="chip chip-btn absolute left-3 top-1/2 -translate-y-1/2 !p-3 sm:left-6"><AppIcon name="chevron-left" :size="22" /></button>
+      class="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[10px] border transition-colors duration-200 hover:border-[#35c6e8] sm:left-6"
+      style="background: #0c1322; border-color: rgb(255 255 255 / 0.2); color: #edf2fb"><AppIcon name="chevron-left" :size="22" /></button>
     <button v-if="images.length > 1" type="button" aria-label="Next image" @click="next"
-      class="chip chip-btn absolute right-3 top-1/2 -translate-y-1/2 !p-3 sm:right-6"><AppIcon name="chevron-right" :size="22" /></button>
+      class="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[10px] border transition-colors duration-200 hover:border-[#35c6e8] sm:right-6"
+      style="background: #0c1322; border-color: rgb(255 255 255 / 0.2); color: #edf2fb"><AppIcon name="chevron-right" :size="22" /></button>
   </div>
 </template>

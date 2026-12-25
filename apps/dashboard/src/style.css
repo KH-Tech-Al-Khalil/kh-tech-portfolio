@@ -1,126 +1,258 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ------------------------------------------------------------------
+   KH-TECH dashboard design tokens.
+   Solid surfaces, hairline borders, one brand blue. The accent hue
+   variable is kept for the portfolio-theme preview only; dashboard
+   chrome uses the fixed brand tokens below.
+   ------------------------------------------------------------------ */
 :root {
   --accent-hue: 258;
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #edf0f5;
+  --border: #dfe5ee;
+  --border-strong: #c9d3e2;
+  --text: #0b1220;
+  --muted: #5a6579;
+  --accent: #2456d6;
+  --accent-solid: #2456d6;
+  --accent-solid-hover: #1d47b4;
+  --accent-tint: rgb(36 86 214 / 0.09);
+  --cyan: #0e7490;
+  --grid-line: rgb(11 18 32 / 0.045);
+  --shadow-card: 0 1px 2px rgb(11 18 32 / 0.04);
+  --shadow-pop: 0 12px 32px -12px rgb(11 18 32 / 0.22), 0 2px 6px rgb(11 18 32 / 0.06);
+  color-scheme: light;
 }
+.dark {
+  --bg: #070b14;
+  --surface: #0c1322;
+  --surface-2: #111b30;
+  --border: rgb(255 255 255 / 0.09);
+  --border-strong: rgb(255 255 255 / 0.18);
+  --text: #edf2fb;
+  --muted: #98a6bf;
+  --accent: #6b97ff;
+  /* Button fill stays deep enough for white text; --accent is the
+     lighter blue used for text, icons and indicators on dark. */
+  --accent-solid: #2f62e0;
+  --accent-solid-hover: #2456d6;
+  --accent-tint: rgb(107 151 255 / 0.13);
+  --cyan: #38bdf8;
+  --grid-line: rgb(237 242 251 / 0.04);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-pop: 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.35);
+  color-scheme: dark;
+}
+
+/* Token-backed utilities: bg-surface, bg-surface-2, text-ink,
+   text-muted, border-line, text-accent, bg-accent-tint, … */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-tint: var(--accent-tint);
+  --color-cyan-brand: var(--cyan);
+  --font-sans: "Inter Variable", Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
 html { scroll-behavior: smooth; }
 body {
-  font-family: Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter Variable", Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  background: var(--bg);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
+/* Faint blueprint grid across the top of the page, fading out.
+   Sits behind the app; solid chrome and cards cover it. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 340px;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, transparent 100%);
+}
+#app { position: relative; z-index: 1; }
 
-/* Ambient gradient background */
-.ambient {
-  background:
-    radial-gradient(900px 500px at 10% -10%, hsl(var(--accent-hue) 90% 65% / 0.22), transparent 60%),
-    radial-gradient(800px 500px at 95% 0%, hsl(calc(var(--accent-hue) + 70) 90% 60% / 0.16), transparent 60%),
-    radial-gradient(700px 600px at 50% 110%, hsl(calc(var(--accent-hue) - 60) 85% 60% / 0.12), transparent 60%),
-    #eef0f7;
-}
-.dark .ambient {
-  background:
-    radial-gradient(900px 500px at 10% -10%, hsl(var(--accent-hue) 90% 60% / 0.28), transparent 60%),
-    radial-gradient(800px 500px at 95% 0%, hsl(calc(var(--accent-hue) + 70) 90% 55% / 0.18), transparent 60%),
-    radial-gradient(700px 600px at 50% 110%, hsl(calc(var(--accent-hue) - 60) 85% 55% / 0.14), transparent 60%),
-    #070812;
-}
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
 
-/* Glassmorphism surfaces */
+/* Flat page background (the grid above provides the only texture). */
+.ambient { background: transparent; color: var(--text); }
+
+@layer components {
+/* Solid surfaces. Class names kept from the glass era so every
+   template keeps working; there is no blur or translucency left. */
 .glass {
-  background: rgb(255 255 255 / 0.62);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  border: 1px solid rgb(255 255 255 / 0.65);
-  box-shadow: 0 8px 32px rgb(30 27 75 / 0.08);
-}
-.dark .glass {
-  background: rgb(255 255 255 / 0.055);
-  border: 1px solid rgb(255 255 255 / 0.11);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 0.35);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
 }
 .glass-soft {
-  background: rgb(255 255 255 / 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgb(255 255 255 / 0.55);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
 }
-.dark .glass-soft {
-  background: rgb(255 255 255 / 0.04);
-  border: 1px solid rgb(255 255 255 / 0.08);
+/* Chrome: sidebar and header are flush panels, not floating cards. */
+aside.glass {
+  border-block: 0;
+  border-left: 0;
+  box-shadow: none;
 }
+header.glass {
+  border-inline: 0;
+  border-top: 0;
+  box-shadow: none;
+}
+/* Floating surfaces get the deeper shadow. */
+.toast-stack .glass,
+.pwa-update-banner.glass { box-shadow: var(--shadow-pop); }
 
+/* Portfolio-content preview only (Site / Theme sections): shows the
+   gradient the live site will render. Dashboard chrome never uses it. */
 .gradient-text {
   background: linear-gradient(92deg, hsl(var(--accent-hue) 90% 62%), hsl(calc(var(--accent-hue) + 70) 90% 60%));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
+
 .btn-accent {
-  /* Fallback, then oklch at a clamped perceptual lightness: white text
-     stays readable at every accent hue (a plain hsl lightness is far
-     too bright for yellow/green hues), while the hue still carries
-     the brand color. */
-  background: linear-gradient(92deg, hsl(var(--accent-hue) 80% 38%), hsl(calc(var(--accent-hue) + 60) 80% 34%));
-  background: linear-gradient(92deg, oklch(50% 0.16 var(--accent-hue)), oklch(46% 0.16 calc(var(--accent-hue) + 60)));
+  background: var(--accent-solid);
   color: #fff;
-  box-shadow: 0 6px 20px hsl(var(--accent-hue) 85% 55% / 0.35);
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-weight: 500;
+  transition: background-color 0.15s;
 }
-.btn-accent:hover:not(:disabled) { filter: brightness(1.06); }
+.btn-accent:hover:not(:disabled) { background: var(--accent-solid-hover); }
 .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Toggle switch track borrows btn-accent for its on-state. */
+button[role="switch"].btn-accent { border-radius: 999px; }
 
 .field {
   width: 100%;
-  border-radius: 0.75rem;
+  border-radius: 9px;
   padding: 0.55rem 0.8rem;
   /* 1rem minimum: smaller text makes iOS Safari auto-zoom on focus. */
   font-size: 1rem;
   min-height: 2.75rem;
-  background: rgb(255 255 255 / 0.7);
-  border: 1px solid rgb(15 23 42 / 0.14);
-  color: #0f172a;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.dark .field {
-  background: rgb(255 255 255 / 0.06);
-  border-color: rgb(255 255 255 / 0.14);
-  color: #f1f5f9;
-}
+.dark .field { background: var(--surface-2); }
+.field:hover:not(:disabled):not([readonly]) { border-color: var(--muted); }
 .field:focus {
-  border-color: hsl(var(--accent-hue) 85% 60%);
-  box-shadow: 0 0 0 3px hsl(var(--accent-hue) 85% 60% / 0.25);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
-.field::placeholder { color: rgb(71 85 105 / 0.9); }
-.dark .field::placeholder { color: rgb(203 213 225 / 0.75); }
-select.field option { color: #0f172a; }
+.field::placeholder { color: var(--muted); }
+select.field option { color: #0b1220; }
 
-input[type="range"] { accent-color: hsl(var(--accent-hue) 85% 58%); }
+input[type="range"] { accent-color: var(--accent); }
+input[type="checkbox"] { accent-color: var(--accent-solid); }
 
-@layer components {
-.chip {
-  display: inline-flex; align-items: center; gap: 0.35rem;
-  border-radius: 999px; padding: 0.22rem 0.65rem; font-size: 0.8rem;
-  background: hsl(var(--accent-hue) 85% 60% / 0.14);
-  border: 1px solid hsl(var(--accent-hue) 85% 60% / 0.35);
-}
-.icon-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem;
-  border-radius: 0.6rem; font-size: 0.85rem;
-  border: 1px solid rgb(15 23 42 / 0.12); background: rgb(255 255 255 / 0.5);
-  transition: all 0.15s; cursor: pointer; flex: none;
-}
-.dark .icon-btn { border-color: rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.05); }
-.icon-btn:hover:not(:disabled) { background: hsl(var(--accent-hue) 85% 60% / 0.18); }
-.icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-.icon-btn.danger:hover:not(:disabled) { background: rgb(239 68 68 / 0.18); color: #ef4444; }
+  /* Secondary button: bordered surface, same geometry as btn-accent. */
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    border-radius: 9px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+  .btn-secondary:hover:not(:disabled) { background: var(--surface-2); }
+  .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Sidebar navigation. */
+  .nav-label {
+    padding: 0.9rem 0.75rem 0.3rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .nav-item {
+    position: relative;
+    color: var(--muted);
+    border-radius: 8px;
+  }
+  .nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .nav-item[aria-current="page"] {
+    background: var(--accent-tint);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .nav-item[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    border-radius: 999px; padding: 0.15rem 0.6rem;
+    font-size: 0.75rem; font-weight: 500; line-height: 1.5;
+    background: var(--accent-tint);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    color: var(--accent);
+  }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem;
+    border-radius: 8px; font-size: 0.85rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    transition: background-color 0.15s, color 0.15s; cursor: pointer; flex: none;
+  }
+  .icon-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .icon-btn.danger:hover:not(:disabled) { background: rgb(220 38 38 / 0.1); color: #dc2626; }
+  .dark .icon-btn.danger:hover:not(:disabled) { color: #f87171; }
 }
 
-:focus-visible { outline: 2px solid hsl(var(--accent-hue) 85% 60%); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: hsl(var(--accent-hue) 40% 55% / 0.4); border-radius: 8px; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: 8px;
+  border: 2px solid var(--bg);
+}
+::-webkit-scrollbar-track { background: transparent; }
 
 /* Toasts + PWA update banner: clear of the home indicator, and on
    phone/tablet widths the toasts stack above the update banner

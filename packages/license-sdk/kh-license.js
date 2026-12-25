@@ -544,11 +544,11 @@ const keyIcon = (size) =>
 
 const STYLE_ID = 'kh-license-styles';
 const CSS = `
-.kh-license-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(4,7,14,.72);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#e8eef7;box-sizing:border-box}
+.kh-license-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(4,7,14,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#e8eef7;box-sizing:border-box}
 .kh-license-overlay *{box-sizing:border-box}
-.kh-license-card{width:100%;max-width:420px;background:linear-gradient(160deg,rgba(23,32,52,.92),rgba(10,15,27,.94));border:1px solid rgba(96,165,250,.28);border-radius:20px;padding:32px 28px 24px;box-shadow:0 24px 64px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);text-align:center}
+.kh-license-card{width:100%;max-width:420px;background:#0c1322;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:32px 28px 24px;box-shadow:0 24px 48px -20px rgba(0,0,0,.7);text-align:center}
 .kh-license-brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:22px}
-.kh-license-mark{width:40px;height:40px;border-radius:11px;background:linear-gradient(145deg,#2563eb,#0ea5e9);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px;letter-spacing:-.5px;box-shadow:0 8px 20px rgba(37,99,235,.45)}
+.kh-license-mark{width:40px;height:40px;border-radius:11px;background:#2456d6;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px;letter-spacing:-.5px;}
 .kh-license-brand-name{font-size:19px;font-weight:800;letter-spacing:.14em;color:#fff}
 .kh-license-brand-sub{font-size:11px;letter-spacing:.22em;color:#8fb3e8;text-transform:uppercase;text-align:left}
 .kh-license-lock{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;background:rgba(59,130,246,.12);border:1px solid rgba(96,165,250,.35);color:#60a5fa;display:flex;align-items:center;justify-content:center}
@@ -556,19 +556,19 @@ const CSS = `
 .kh-license-reason{margin:0 0 6px;font-size:14px;line-height:1.55;color:#b9c7dd}
 .kh-license-meta{margin:0 0 18px;font-size:12px;color:#7d90ad}
 .kh-license-form{display:flex;flex-direction:column;gap:10px;margin-top:18px}
-.kh-license-input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(148,178,219,.3);background:rgba(6,10,19,.65);color:#fff;font-size:14px;letter-spacing:.04em;outline:none}
+.kh-license-input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#070b14;color:#fff;font-size:14px;letter-spacing:.04em;outline:none}
 .kh-license-input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.25)}
 .kh-license-input::placeholder{color:#5f738f;letter-spacing:normal}
-.kh-license-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;border-radius:12px;border:1px solid transparent;font-size:14px;font-weight:600;cursor:pointer;transition:filter .15s ease,background .15s ease}
+.kh-license-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;border-radius:10px;border:1px solid transparent;font-size:14px;font-weight:600;cursor:pointer;transition:filter .15s ease,background .15s ease}
 .kh-license-btn:disabled{opacity:.55;cursor:wait}
-.kh-license-btn-primary{background:linear-gradient(145deg,#2563eb,#0284c7);color:#fff}
+.kh-license-btn-primary{background:#2456d6;color:#fff}
 .kh-license-btn-primary:hover:not(:disabled){filter:brightness(1.12)}
 .kh-license-btn-ghost{background:rgba(148,178,219,.08);border-color:rgba(148,178,219,.28);color:#cfe0f5}
 .kh-license-btn-ghost:hover:not(:disabled){background:rgba(148,178,219,.16)}
 .kh-license-contact{margin:18px 0 0;font-size:12.5px;line-height:1.55;color:#7d90ad}
 .kh-license-contact a{color:#60a5fa;text-decoration:none}
 .kh-license-contact a:hover{text-decoration:underline}
-.kh-license-banner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147482999;display:flex;align-items:center;gap:10px;max-width:min(92vw,560px);padding:11px 14px;border-radius:14px;background:rgba(16,22,38,.92);border:1px solid rgba(245,158,11,.45);color:#fde9c8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.45;box-shadow:0 14px 36px rgba(0,0,0,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-sizing:border-box}
+.kh-license-banner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147482999;display:flex;align-items:center;gap:10px;max-width:min(92vw,560px);padding:11px 14px;border-radius:14px;background:#0c1322;border:1px solid rgba(245,158,11,.45);color:#fde9c8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.45;box-shadow:0 14px 36px rgba(0,0,0,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-sizing:border-box}
 .kh-license-banner svg{flex:none;color:#f59e0b}
 .kh-license-banner-close{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;border:none;background:transparent;color:#f5cf8f;cursor:pointer}
 .kh-license-banner-close:hover{background:rgba(245,158,11,.15)}
