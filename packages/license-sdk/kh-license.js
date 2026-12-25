@@ -8,7 +8,7 @@
  * Usage (module):
  *   import { initLicense } from './kh-license.js';
  *   const status = await initLicense({
- *     apiUrl: 'https://<private-license-host>/api/license', // supplied by the owner
+ *     apiUrl: 'https://kh-tech-dashboard.pages.dev/api/license',
  *     licenseKey: 'KH-XXXX-XXXX-XXXX',
  *     product: 'my-app',
  *     publicKey: '<base64 SPKI Ed25519 public key>',
@@ -27,12 +27,12 @@
 
 export const SDK_VERSION = '1.0.0';
 
-// Same-origin default; client products on other domains must pass the
-// private License Manager host explicitly via `apiUrl`.
-export const DEFAULT_API_URL = '/api/license';
+export const DEFAULT_API_URL = 'https://kh-tech-dashboard.pages.dev/api/license';
 export const DEFAULT_GRACE_DAYS = 7;
 export const REVALIDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const EXPIRY_WARNING_DAYS = 7;
+/** Clock set back by more than this vs. the max time ever seen = rollback. */
+export const CLOCK_ROLLBACK_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 
 const FETCH_TIMEOUT_MS = 10000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,6 +56,12 @@ export const REASON_TEXT = {
     'The license server could not be reached and there is no verified license on this device yet. Connect to the internet and retry.',
   unverified:
     'The license could not be verified yet. Check your connection and retry.',
+  'config-error':
+    'This application is not configured correctly for licensing (missing or invalid public key, or an insecure license server URL). It stays locked until the developer fixes the configuration. Please contact KH-TECH support.',
+  'clock-rollback':
+    'The device clock appears to have been set back significantly, so the license cannot be trusted offline. Correct the date and time, connect to the internet, and retry.',
+  'device-mismatch':
+    'This license token was issued for a different device. Connect to the internet to revalidate, or contact KH-TECH support.',
 };
 
 const DEFINITIVE_ERRORS = new Set([
@@ -81,6 +87,48 @@ export function normalizeApiUrl(apiUrl) {
   url = url.replace(/\/+$/, '');
   url = url.replace(/\/(validate|activate)$/i, '');
   return url.replace(/\/+$/, '');
+}
+
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+/**
+ * The license API must be HTTPS (a plain-HTTP endpoint could be spoofed
+ * on the network and hand out forged "active" answers). HTTP is allowed
+ * only for localhost development. Returns true when acceptable.
+ */
+export function isSecureApiUrl(apiUrl) {
+  let url;
+  try {
+    url = new URL(normalizeApiUrl(apiUrl));
+  } catch {
+    return false;
+  }
+  if (url.protocol === 'https:') return true;
+  return url.protocol === 'http:' && LOCAL_HOSTNAMES.has(url.hostname.toLowerCase());
+}
+
+/** Normalize a hostname claim for comparison: lowercase, no www./trailing dot. */
+export function normalizeHostname(value) {
+  if (typeof value !== 'string') return null;
+  let host = value.trim().toLowerCase().replace(/\.$/, '');
+  if (host.startsWith('www.')) host = host.slice(4);
+  return host || null;
+}
+
+/** Exact host match, or single-label wildcard ("*.example.com"). */
+export function hostnameMatches(claim, hostname) {
+  const bound = typeof claim === 'string' && claim.trim().startsWith('*.')
+    ? '*.' + (normalizeHostname(claim.trim().slice(2)) || '')
+    : normalizeHostname(claim);
+  const actual = normalizeHostname(hostname);
+  if (!bound || !actual) return false;
+  if (bound.startsWith('*.')) {
+    const suffix = bound.slice(2);
+    if (!actual.endsWith('.' + suffix)) return false;
+    const label = actual.slice(0, actual.length - suffix.length - 1);
+    return label.length > 0 && !label.includes('.');
+  }
+  return bound === actual;
 }
 
 /** Decode a base64url segment to bytes. Returns null on invalid input. */
@@ -170,81 +218,99 @@ export function toEpochMs(value) {
 
 /**
  * Decide whether a parsed token payload grants access at `nowMs` without a
- * fresh server response (the offline-grace decision).
+ * fresh server response (the offline-grace decision). Callers must only
+ * pass payloads whose signature has been verified (see
+ * evaluateVerifiedToken); this function checks the claims themselves.
  *
- * Rules:
- * - Past expires_at (when present) is always inactive: grace covers being
- *   offline, it does not extend the license itself. A missing expires_at is
- *   treated as a perpetual license.
- * - Otherwise access lasts until the later of the token's grace_until and
- *   lastOkAt + graceDays. When neither is known, iat + graceDays is used.
+ * Rules (fail closed):
+ * - license_id, iat and grace_until claims are required; a token missing
+ *   any of them is invalid, never "perpetual by omission".
+ * - Offline grace comes ONLY from the signed grace_until claim. There is
+ *   no lastOkAt/local extension: local storage is attacker-controlled.
+ * - Past expires_at (when present) is always inactive, and grace is
+ *   capped at expires_at.
+ * - When expectedDomain / expectedDeviceId are given and the token
+ *   carries domain / device_id claims, they must match this page/device.
+ * - A clock rolled back far behind maxSeenAtMs (the largest timestamp
+ *   this SDK has ever observed) locks as clock-rollback, so setting the
+ *   clock back cannot stretch grace.
  *
  * Returns { active, reason, plan, expiresAtMs, graceUntilMs, daysLeft }.
  */
 export function evaluateToken(payload, nowMs, options = {}) {
-  const graceDays =
-    typeof options.graceDays === 'number' && options.graceDays >= 0
-      ? options.graceDays
-      : DEFAULT_GRACE_DAYS;
-  const lastOkAtMs = toEpochMs(options.lastOkAtMs ?? options.lastOkAt);
   const now = typeof nowMs === 'number' ? nowMs : Date.now();
+  const inactive = (reason, extra = {}) => ({
+    active: false,
+    reason,
+    plan: extra.plan ?? null,
+    expiresAtMs: extra.expiresAtMs ?? null,
+    graceUntilMs: extra.graceUntilMs ?? null,
+    daysLeft: extra.daysLeft ?? null,
+  });
 
-  if (!payload || typeof payload !== 'object') {
-    return {
-      active: false,
-      reason: 'invalid-token',
-      plan: null,
-      expiresAtMs: null,
-      graceUntilMs: null,
-      daysLeft: null,
-    };
-  }
+  if (!payload || typeof payload !== 'object') return inactive('invalid-token');
 
-  const expiresAtMs = toEpochMs(payload.expires_at ?? payload.expiresAt);
   const plan = typeof payload.plan === 'string' ? payload.plan : null;
+  const expiresAtMs = toEpochMs(payload.expires_at ?? payload.expiresAt);
+  const iatMs = toEpochMs(payload.iat);
+  const signedGraceMs = toEpochMs(payload.grace_until ?? payload.graceUntil);
   const daysLeft =
     expiresAtMs === null ? null : Math.ceil((expiresAtMs - now) / DAY_MS);
+  const graceUntilMs =
+    signedGraceMs === null
+      ? null
+      : expiresAtMs === null
+        ? signedGraceMs
+        : Math.min(signedGraceMs, expiresAtMs);
+  const claims = { plan, expiresAtMs, graceUntilMs, daysLeft };
 
+  if (
+    typeof payload.license_id !== 'string' ||
+    payload.license_id.trim() === '' ||
+    iatMs === null ||
+    signedGraceMs === null
+  ) {
+    return inactive('invalid-token', claims);
+  }
+  // Token "issued" far in the future means the clock is wrong or forged.
+  if (iatMs > now + CLOCK_ROLLBACK_THRESHOLD_MS) {
+    return inactive('clock-rollback', claims);
+  }
+  const maxSeenAtMs = toEpochMs(options.maxSeenAtMs ?? options.maxSeenAt);
+  if (maxSeenAtMs !== null && now < maxSeenAtMs - CLOCK_ROLLBACK_THRESHOLD_MS) {
+    return inactive('clock-rollback', claims);
+  }
+  if (
+    options.expectedDomain &&
+    payload.domain !== null &&
+    payload.domain !== undefined &&
+    payload.domain !== '' &&
+    !hostnameMatches(payload.domain, options.expectedDomain)
+  ) {
+    return inactive('domain-mismatch', claims);
+  }
+  if (
+    options.expectedDeviceId &&
+    payload.device_id !== null &&
+    payload.device_id !== undefined &&
+    payload.device_id !== '' &&
+    payload.device_id !== options.expectedDeviceId
+  ) {
+    return inactive('device-mismatch', claims);
+  }
   if (expiresAtMs !== null && now >= expiresAtMs) {
-    return {
-      active: false,
-      reason: 'expired',
-      plan,
-      expiresAtMs,
-      graceUntilMs: toEpochMs(payload.grace_until ?? payload.graceUntil),
-      daysLeft,
-    };
+    return inactive('expired', claims);
   }
-
-  const candidates = [];
-  const tokenGraceMs = toEpochMs(payload.grace_until ?? payload.graceUntil);
-  if (tokenGraceMs !== null) candidates.push(tokenGraceMs);
-  if (lastOkAtMs !== null) candidates.push(lastOkAtMs + graceDays * DAY_MS);
-  if (candidates.length === 0) {
-    const iatMs = toEpochMs(payload.iat);
-    if (iatMs !== null) candidates.push(iatMs + graceDays * DAY_MS);
+  if (now >= graceUntilMs) {
+    return inactive('grace-expired', claims);
   }
-  const graceUntilMs = candidates.length ? Math.max(...candidates) : null;
-
-  if (graceUntilMs !== null && now >= graceUntilMs) {
-    return {
-      active: false,
-      reason: 'grace-expired',
-      plan,
-      expiresAtMs,
-      graceUntilMs,
-      daysLeft,
-    };
-  }
-
-  return { active: true, reason: 'ok', plan, expiresAtMs, graceUntilMs, daysLeft };
+  return { active: true, reason: 'ok', ...claims };
 }
 
 /**
  * True when no usable public key was configured (empty or an obvious
- * placeholder). In that case signature verification is skipped and only the
- * payload expiry/grace rules are honored. Documented in README.md: embed the
- * real key for production.
+ * placeholder). That is a configuration error and the SDK fails closed:
+ * without the real key no token can be trusted, so nothing unlocks.
  */
 export function isPlaceholderPublicKey(publicKey) {
   if (typeof publicKey !== 'string') return true;
@@ -260,10 +326,11 @@ export function isPlaceholderPublicKey(publicKey) {
  * the ASCII base64url payload segment is tried as well, so either server
  * signing convention verifies.
  * Returns true/false, or null when verification cannot be performed
- * (placeholder key, or WebCrypto Ed25519 unavailable in this browser).
+ * (WebCrypto Ed25519 unavailable in this browser). A missing/placeholder
+ * or malformed key returns false: it never counts as "skip verification".
  */
 export async function verifyTokenSignature(token, publicKey) {
-  if (isPlaceholderPublicKey(publicKey)) return null;
+  if (isPlaceholderPublicKey(publicKey)) return false;
   const parsed = parseToken(token);
   if (!parsed) return false;
   const subtle =
@@ -277,7 +344,11 @@ export async function verifyTokenSignature(token, publicKey) {
       'verify',
     ]);
   } catch {
-    // Browser without Ed25519 in WebCrypto: cannot verify here.
+    // Either a malformed key or a browser without Ed25519 in WebCrypto.
+    // Distinguish by checking whether Ed25519 exists at all is not
+    // possible portably; fail closed either way (config-error upstream
+    // when the key itself is unusable is handled by evaluateVerifiedToken
+    // treating null/false as locked).
     return null;
   }
   const candidates = [
@@ -298,6 +369,38 @@ export async function verifyTokenSignature(token, publicKey) {
     }
   }
   return false;
+}
+
+/**
+ * The only path that may unlock from a token (cached or fresh): verify the
+ * Ed25519 signature FIRST, then evaluate the verified payload's claims.
+ * A missing/placeholder public key, an unverifiable signature, or a
+ * browser without WebCrypto Ed25519 all fail closed as config-error /
+ * invalid-token. Status fields come from the verified payload only.
+ */
+export async function evaluateVerifiedToken(token, publicKey, nowMs, options = {}) {
+  const base = {
+    active: false,
+    plan: null,
+    expiresAtMs: null,
+    graceUntilMs: null,
+    daysLeft: null,
+    payload: null,
+  };
+  if (isPlaceholderPublicKey(publicKey)) {
+    return { ...base, reason: 'config-error' };
+  }
+  const parsed = parseToken(token);
+  if (!parsed) return { ...base, reason: 'invalid-token' };
+  const signatureOk = await verifyTokenSignature(token, publicKey);
+  if (signatureOk === null) {
+    // Cannot verify here (no WebCrypto Ed25519, or unusable key): the
+    // token must not unlock. Report as a configuration problem.
+    return { ...base, reason: 'config-error' };
+  }
+  if (!signatureOk) return { ...base, reason: 'invalid-token' };
+  const evaluation = evaluateToken(parsed.payload, nowMs, options);
+  return { ...evaluation, payload: parsed.payload };
 }
 
 /* ------------------------------------------------------------------ */
@@ -495,10 +598,12 @@ let currentInstance = null;
  *   entered later in the lock overlay overrides this and is remembered.
  * @param {string} config.product Product identifier registered in the
  *   License Manager (for example "clinic-app").
- * @param {string} [config.publicKey] Base64 SPKI Ed25519 public key used to
- *   verify token signatures. When missing or a placeholder, signature
- *   verification is skipped and only expiry/grace are honored.
- * @param {number} [config.graceDays=7] Offline grace period in days.
+ * @param {string} config.publicKey Base64 SPKI Ed25519 public key used to
+ *   verify token signatures. Required: when missing, a placeholder, or
+ *   malformed, the SDK fails closed with reason "config-error" and never
+ *   unlocks. The apiUrl must likewise be HTTPS (localhost excepted).
+ * @param {number} [config.graceDays] Deprecated and ignored: offline grace
+ *   comes only from the signed token's grace_until claim.
  * @param {string} [config.contact] Support contact shown on the lock screen:
  *   an email address or a URL. Optional.
  * @param {(status: object) => void} [config.onStatus] Called on every
@@ -517,19 +622,17 @@ export function initLicense(config = {}) {
 
   const product = String(config.product || 'kh-tech-app');
   const apiBase = normalizeApiUrl(config.apiUrl);
-  const graceDays =
-    typeof config.graceDays === 'number' && config.graceDays >= 0
-      ? config.graceDays
-      : DEFAULT_GRACE_DAYS;
   const deviceId = getDeviceId();
   const domain = window.location.hostname || 'localhost';
 
   const keys = {
     token: `kh-license:${product}:token`,
-    lastOkAt: `kh-license:${product}:lastOkAt`,
+    maxSeenAt: `kh-license:${product}:maxSeenAt`,
     licenseKey: `kh-license:${product}:licenseKey`,
     bannerDismissed: `kh-license:${product}:bannerDismissedOn`,
   };
+
+  storageRemove(`kh-license:${product}:lastOkAt`);
 
   let status = {
     active: false,
@@ -616,7 +719,9 @@ export function initLicense(config = {}) {
         ? 'License expired'
         : reason === 'missing-key'
           ? 'License key required'
-          : 'License not active';
+          : reason === 'config-error'
+            ? 'Configuration error'
+            : 'License not active';
 
     const reasonEl = document.createElement('p');
     reasonEl.className = 'kh-license-reason';
@@ -669,7 +774,6 @@ export function initLicense(config = {}) {
       // Application data is never touched.
       storageSet(keys.licenseKey, entered);
       storageRemove(keys.token);
-      storageRemove(keys.lastOkAt);
       await runValidation({ activate: true });
       setBusy(false);
     };
@@ -809,12 +913,12 @@ export function initLicense(config = {}) {
     const snapshot = setStatus({
       active: false,
       reason,
-      plan: extra.plan ?? status.plan ?? null,
-      expiresAt: extra.expiresAtMs
-        ? new Date(extra.expiresAtMs).toISOString()
+      plan: 'plan' in extra ? extra.plan : (status.plan ?? null),
+      expiresAt: 'expiresAtMs' in extra
+        ? (extra.expiresAtMs ? new Date(extra.expiresAtMs).toISOString() : null)
         : status.expiresAt,
-      graceUntil: extra.graceUntilMs
-        ? new Date(extra.graceUntilMs).toISOString()
+      graceUntil: 'graceUntilMs' in extra
+        ? (extra.graceUntilMs ? new Date(extra.graceUntilMs).toISOString() : null)
         : status.graceUntil,
       offline: Boolean(extra.offline),
     });
@@ -822,44 +926,83 @@ export function initLicense(config = {}) {
     return snapshot;
   }
 
-  function cachedEvaluation() {
-    const token = storageGet(keys.token);
-    if (!token) return null;
-    const parsed = parseToken(token);
-    if (!parsed) return null;
-    const lastOkAtMs = toEpochMs(Number(storageGet(keys.lastOkAt)) || null);
+  /* Clock-rollback guard: remember the largest timestamp ever seen.
+   * A later visit with the clock set far behind it locks offline, so
+   * rolling the clock back cannot stretch the signed grace period. */
+  function readMaxSeenAtMs() {
+    const value = Number(storageGet(keys.maxSeenAt));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+
+  function touchClock(nowMs = Date.now()) {
+    const maxSeen = readMaxSeenAtMs();
+    if (maxSeen === null || nowMs > maxSeen) {
+      storageSet(keys.maxSeenAt, String(nowMs));
+      return nowMs;
+    }
+    return maxSeen;
+  }
+
+  function evaluationOptions() {
     return {
-      token,
-      parsed,
-      evaluation: evaluateToken(parsed.payload, Date.now(), {
-        graceDays,
-        lastOkAtMs,
-      }),
+      expectedDomain: domain,
+      expectedDeviceId: deviceId,
+      maxSeenAtMs: readMaxSeenAtMs(),
     };
   }
 
-  /** Offline / transient-failure path: honor the cached token's grace. */
-  function applyOfflineFallback() {
-    const cached = cachedEvaluation();
-    if (cached && cached.evaluation.active) {
+  /**
+   * Cached-token evaluation. Async because the signature MUST be verified
+   * before the cached payload may unlock anything (startup or offline):
+   * localStorage is attacker-controlled, an unverified payload proves
+   * nothing. Returns { token, evaluation } or null when nothing is cached.
+   */
+  async function cachedEvaluation() {
+    const token = storageGet(keys.token);
+    if (!token) return null;
+    const evaluation = await evaluateVerifiedToken(
+      token,
+      config.publicKey,
+      Date.now(),
+      evaluationOptions(),
+    );
+    return { token, evaluation };
+  }
+
+  function applyEvaluation(evaluation, offline) {
+    if (evaluation.active) {
       return applyActive({
-        plan: cached.evaluation.plan,
-        expiresAtMs: cached.evaluation.expiresAtMs,
-        graceUntilMs: cached.evaluation.graceUntilMs,
-        offline: true,
+        plan: evaluation.plan,
+        expiresAtMs: evaluation.expiresAtMs,
+        graceUntilMs: evaluation.graceUntilMs,
+        offline,
       });
     }
-    if (cached) {
-      return applyLocked(cached.evaluation.reason, {
-        plan: cached.evaluation.plan,
-        expiresAtMs: cached.evaluation.expiresAtMs,
-        graceUntilMs: cached.evaluation.graceUntilMs,
-        offline: true,
-      });
-    }
+    return applyLocked(evaluation.reason, {
+      plan: evaluation.plan,
+      expiresAtMs: evaluation.expiresAtMs,
+      graceUntilMs: evaluation.graceUntilMs,
+      offline,
+    });
+  }
+
+  /** Offline / transient-failure path: honor the verified cached grace. */
+  async function applyOfflineFallback() {
+    const cached = await cachedEvaluation();
+    if (cached) return applyEvaluation(cached.evaluation, true);
     return applyLocked(currentKey() ? 'offline' : 'missing-key', {
+      plan: null,
+      expiresAtMs: null,
+      graceUntilMs: null,
       offline: true,
     });
+  }
+
+  /** Configuration problems fail closed before any network or cache use. */
+  function configProblem() {
+    if (isPlaceholderPublicKey(config.publicKey)) return 'config-error';
+    if (!isSecureApiUrl(apiBase)) return 'config-error';
+    return null;
   }
 
   async function runValidation({ activate } = {}) {
@@ -868,9 +1011,21 @@ export function initLicense(config = {}) {
 
     inFlight = (async () => {
       lastCheckAt = Date.now();
+      touchClock();
+      if (configProblem()) {
+        return applyLocked('config-error', {
+          plan: null,
+          expiresAtMs: null,
+          graceUntilMs: null,
+        });
+      }
       const licenseKey = currentKey();
       if (!licenseKey) {
-        return applyLocked('missing-key');
+        return applyLocked('missing-key', {
+          plan: null,
+          expiresAtMs: null,
+          graceUntilMs: null,
+        });
       }
 
       const useActivate =
@@ -900,41 +1055,47 @@ export function initLicense(config = {}) {
       }
 
       if (response.ok && data && data.ok === true && typeof data.token === 'string') {
-        const parsed = parseToken(data.token);
-        if (!parsed) {
-          return applyLocked('invalid-token');
+        // Status is derived from the verified token payload ONLY. The
+        // unsigned plan/expiresAt/graceUntil fields in the JSON body are
+        // never trusted for unlocking or display.
+        let evaluation = await evaluateVerifiedToken(
+          data.token,
+          config.publicKey,
+          Date.now(),
+          evaluationOptions(),
+        );
+        if (!evaluation.active && evaluation.reason === 'clock-rollback' && evaluation.payload) {
+          // A fresh, signature-verified server token proves the real
+          // time (its iat). If the license is active at that time, the
+          // server answer wins online and re-anchors the clock guard;
+          // offline visits with a rolled-back clock still lock against
+          // the re-anchored max-seen time. This also recovers from a
+          // max-seen value poisoned by a temporarily fast clock.
+          const iatMs = toEpochMs(evaluation.payload.iat);
+          if (iatMs !== null) {
+            const atServerTime = evaluateToken(evaluation.payload, iatMs, {
+              expectedDomain: domain,
+              expectedDeviceId: deviceId,
+              maxSeenAtMs: null,
+            });
+            if (atServerTime.active) {
+              storageSet(keys.maxSeenAt, String(iatMs));
+              evaluation = { ...atServerTime, payload: evaluation.payload };
+            }
+          }
         }
-        const signatureOk = await verifyTokenSignature(data.token, config.publicKey);
-        if (signatureOk === false) {
-          // A token that fails verification is never cached or trusted.
+        if (!evaluation.active) {
+          // Any non-active evaluation locks: invalid/tampered token,
+          // expired, grace already over, domain/device mismatch, clock
+          // rollback, or a configuration problem. Never cache it.
           storageRemove(keys.token);
-          storageRemove(keys.lastOkAt);
-          return applyLocked('invalid-token', { plan: parsed.payload.plan || null });
-        }
-        // signatureOk === null means "cannot verify here" (placeholder key
-        // or no WebCrypto Ed25519): expiry/grace from the payload still apply.
-        const evaluation = evaluateToken(parsed.payload, Date.now(), {
-          graceDays,
-          lastOkAtMs: Date.now(),
-        });
-        if (!evaluation.active && evaluation.reason === 'expired') {
-          storageRemove(keys.token);
-          storageRemove(keys.lastOkAt);
-          return applyLocked('expired', {
-            plan: evaluation.plan,
-            expiresAtMs: evaluation.expiresAtMs,
-          });
+          return applyEvaluation(evaluation, false);
         }
         storageSet(keys.token, data.token);
-        storageSet(keys.lastOkAt, String(Date.now()));
-        return applyActive({
-          plan: data.plan || evaluation.plan,
-          expiresAtMs:
-            toEpochMs(data.expiresAt) ?? evaluation.expiresAtMs,
-          graceUntilMs:
-            toEpochMs(data.graceUntil) ?? evaluation.graceUntilMs,
-          offline: false,
-        });
+        // A fresh server-issued token also anchors the clock guard.
+        const iatMs = toEpochMs(evaluation.payload && evaluation.payload.iat);
+        touchClock(Math.max(Date.now(), iatMs || 0));
+        return applyEvaluation(evaluation, false);
       }
 
       const serverError =
@@ -946,13 +1107,9 @@ export function initLicense(config = {}) {
         // Revoked/expired/etc. takes effect immediately, even inside grace.
         // Only this SDK's cached token is removed; app data is untouched.
         storageRemove(keys.token);
-        storageRemove(keys.lastOkAt);
         return applyLocked(
           serverError && REASON_TEXT[serverError] ? serverError : 'invalid-key',
-          {
-            plan: data && data.plan ? data.plan : null,
-            expiresAtMs: data ? toEpochMs(data.expiresAt) : null,
-          },
+          { plan: null, expiresAtMs: null, graceUntilMs: null },
         );
       }
 
@@ -999,35 +1156,38 @@ export function initLicense(config = {}) {
 
   /* --------------------------- startup ---------------------------- */
 
-  // Optimistic start from cache: a still-valid cached token unlocks
-  // immediately (no lock flash) while the server check runs. A cached token
-  // that is already expired or past grace locks right away, and a successful
-  // revalidation (for example after renewal) unlocks it again.
-  const cached = cachedEvaluation();
-  if (cached && cached.evaluation.active) {
-    applyActive({
-      plan: cached.evaluation.plan,
-      expiresAtMs: cached.evaluation.expiresAtMs,
-      graceUntilMs: cached.evaluation.graceUntilMs,
-      offline: true,
-    });
-  } else if (cached) {
-    applyLocked(cached.evaluation.reason, {
-      plan: cached.evaluation.plan,
-      expiresAtMs: cached.evaluation.expiresAtMs,
-      graceUntilMs: cached.evaluation.graceUntilMs,
-      offline: true,
-    });
-  } else if (!currentKey()) {
-    applyLocked('missing-key');
-  }
-
   timer = setInterval(() => {
     revalidate();
   }, REVALIDATE_INTERVAL_MS);
   document.addEventListener('visibilitychange', onVisibilityChange);
 
-  return runValidation();
+  // Startup from cache: the cached token is signature-verified BEFORE it
+  // may unlock (no optimistic unlock from unverified localStorage). A
+  // verified, still-in-grace token unlocks while the server check runs;
+  // a tampered/expired/past-grace token locks right away, and a
+  // successful revalidation (for example after renewal) unlocks again.
+  return (async () => {
+    touchClock();
+    if (configProblem()) {
+      return applyLocked('config-error', {
+        plan: null,
+        expiresAtMs: null,
+        graceUntilMs: null,
+      });
+    }
+    const cached = await cachedEvaluation();
+    if (destroyed) return { ...status, revalidate, destroy };
+    if (cached) {
+      applyEvaluation(cached.evaluation, true);
+    } else if (!currentKey()) {
+      applyLocked('missing-key', {
+        plan: null,
+        expiresAtMs: null,
+        graceUntilMs: null,
+      });
+    }
+    return runValidation();
+  })();
 }
 
 /** Global fallback for non-module integration code. */
@@ -1052,8 +1212,11 @@ export const KHLicense = {
   },
   parseToken,
   evaluateToken,
+  evaluateVerifiedToken,
   verifyTokenSignature,
   normalizeApiUrl,
+  isSecureApiUrl,
+  isPlaceholderPublicKey,
   REASON_TEXT,
 };
 

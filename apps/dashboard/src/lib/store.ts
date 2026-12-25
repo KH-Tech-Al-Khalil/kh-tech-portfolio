@@ -4,8 +4,8 @@ import {
   pagesSiteUrl, seedContent, validateContent, type PortfolioContent,
 } from '@kh-tech/shared'
 import {
-  effectivePublishMode, fetchLogin, isNonOwner, isRepoOwner, loadGitHubSettings,
-  publishContent, publishViaPullRequest, saveGitHubSettings,
+  decidePublishMode, fetchLogin, isNonOwner, isRepoOwner, loadGitHubSettings,
+  pinSettingsForLogin, publishContent, publishViaPullRequest, saveGitHubSettings,
   type GitHubSettings, type PullRequestInfo,
 } from './github'
 import type { SectionId } from './helpers'
@@ -80,19 +80,34 @@ export function toast(kind: Toast['kind'], text: string): void {
 export const confirmState = reactive({
   open: false, title: '', message: '', confirmLabel: 'Confirm', danger: false,
 })
+type ConfirmOpts = { title: string; message: string; confirmLabel?: string; danger?: boolean }
 let confirmResolve: ((v: boolean) => void) | null = null
-export function askConfirm(opts: { title: string; message: string; confirmLabel?: string; danger?: boolean }): Promise<boolean> {
+const confirmQueue: { opts: ConfirmOpts; resolve: (v: boolean) => void }[] = []
+function showConfirm(opts: ConfirmOpts, resolve: (v: boolean) => void): void {
   confirmState.title = opts.title
   confirmState.message = opts.message
   confirmState.confirmLabel = opts.confirmLabel ?? 'Confirm'
   confirmState.danger = !!opts.danger
   confirmState.open = true
-  return new Promise((resolve) => { confirmResolve = resolve })
+  confirmResolve = resolve
+}
+/**
+ * Ask for confirmation. If a confirm is already open the request is
+ * QUEUED and shown next — a promise is never orphaned/overwritten.
+ */
+export function askConfirm(opts: ConfirmOpts): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (confirmState.open || confirmResolve) confirmQueue.push({ opts, resolve })
+    else showConfirm(opts, resolve)
+  })
 }
 export function settleConfirm(v: boolean): void {
-  confirmState.open = false
-  confirmResolve?.(v)
+  const resolve = confirmResolve
   confirmResolve = null
+  const next = confirmQueue.shift()
+  if (next) showConfirm(next.opts, next.resolve)
+  else confirmState.open = false
+  resolve?.(v)
 }
 
 /* ---------- content lifecycle ---------- */
@@ -113,6 +128,9 @@ export function startAutosave(): void {
     { deep: true },
   )
   watch(() => state.github, () => saveGitHubSettings(state.github), { deep: true })
+  // A different token means a possibly different identity: never keep
+  // showing/using the previous token's login.
+  watch(() => state.github.token, () => { state.githubLogin = '' })
 }
 
 export function replaceContent(content: PortfolioContent, opts: { snapshot?: boolean; sha?: string | null } = {}): void {
@@ -144,12 +162,18 @@ export interface PublishOutcome {
 /** Single publish pipeline honoring the configured mode. */
 export async function publishFlow(message: string): Promise<PublishOutcome> {
   const s = state.github
-  // Safety net: never let a non-owner publish direct, even if identity
-  // had not resolved when the header button was pressed.
-  if (s.publishMode === 'direct' && s.token.trim()) {
-    await refreshLogin().catch(() => '')
+  if (!s.token.trim()) {
+    throw new Error('No GitHub token configured. Add your own token in Publish / GitHub, then publish.')
   }
-  if (effectivePublishMode(state.githubLogin, s.owner, s.publishMode) === 'pull-request') {
+  // Fail-closed: identity is resolved FRESH before every publish.
+  // Direct mode is attempted only for a verified repo owner; if the
+  // identity check fails, publishing is refused (decidePublishMode
+  // throws) rather than falling through to a direct commit. A verified
+  // non-owner is forced into pull-request mode with pinned settings.
+  let identityError: unknown = null
+  try { await refreshLogin() } catch (e) { identityError = e; state.githubLogin = '' }
+  const mode = decidePublishMode(state.githubLogin, s.publishMode, identityError)
+  if (mode === 'pull-request') {
     const r = await publishViaPullRequest(s, state.content, message)
     state.githubLogin = r.login
     state.lastPr = r.pr
@@ -166,12 +190,31 @@ export async function publishFlow(message: string): Promise<PublishOutcome> {
  * forced into pull-request mode (persisted) — direct publishing to the
  * base branch is owner-only.
  */
+let loginSeq = 0
 export async function refreshLogin(): Promise<string> {
-  const login = await fetchLogin(state.github)
+  const seq = ++loginSeq
+  const tokenAtStart = state.github.token
+  let login: string
+  try {
+    login = await fetchLogin(state.github)
+  } catch (e) {
+    // Failed identity check: clear any previous login so no stale
+    // identity can unlock direct mode or owner-only UI.
+    if (seq === loginSeq) state.githubLogin = ''
+    throw e
+  }
+  // Sequence guard: a slower /user response for an older token must
+  // never overwrite the identity of the current token.
+  if (seq !== loginSeq || state.github.token !== tokenAtStart) {
+    throw new Error('The token changed while your identity was being verified. Retry to publish with the current token.')
+  }
   state.githubLogin = login
-  const forced = effectivePublishMode(login, state.github.owner, state.github.publishMode)
-  if (forced !== state.github.publishMode) {
-    state.github.publishMode = forced
+  // Pin a non-owner's stored settings to the canonical defaults (and
+  // force pull-request mode) so the UI and storage match what the
+  // publish pipeline will actually use.
+  const pinned = pinSettingsForLogin(state.github, login)
+  if (pinned !== state.github) {
+    Object.assign(state.github, pinned)
     saveGitHubSettings(state.github)
   }
   return login

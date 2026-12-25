@@ -39,9 +39,30 @@ const VERSION = ${JSON.stringify(version)}
 const CACHE = 'kh-tech-dashboard-' + VERSION
 const PRECACHE = ${JSON.stringify(precache, null, 2)}
 
+// Only same-origin, non-redirected, successful responses are cacheable,
+// so the login page (gate redirect) can never enter the cache — during
+// precache or at runtime.
+const cacheable = (response) => {
+  if (!response.ok || response.redirected) return false
+  const finalUrl = new URL(response.url)
+  return finalUrl.origin === self.location.origin &&
+    finalUrl.pathname !== '/login' &&
+    !finalUrl.pathname.startsWith('/auth/') &&
+    !finalUrl.pathname.startsWith('/api/')
+}
+
 self.addEventListener('install', (event) => {
+  // Fetch + verify each precache entry individually instead of the
+  // atomic cache.addAll: one redirected/failed entry (e.g. './'
+  // bouncing to /login on an expired gate session) must neither
+  // poison the cache with the login page nor fail the whole install.
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)),
+    caches.open(CACHE).then((cache) => Promise.allSettled(
+      PRECACHE.map(async (url) => {
+        const response = await fetch(url, { cache: 'reload', credentials: 'same-origin' })
+        if (cacheable(response)) await cache.put(url, response)
+      }),
+    )),
   )
   // No skipWaiting here: updates wait until the user accepts the
   // in-app "update available" prompt (message below), so the UI never
@@ -74,15 +95,10 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname === '/login' || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/api/')) return
 
   // When the gate session has expired, navigations redirect to /login.
-  // Only same-origin, non-redirected, successful responses are cacheable,
-  // so the login page can never overwrite the cached app shell. Offline,
-  // the cached shell still opens (device-local drafts keep working);
-  // the gate is re-checked on the next online navigation.
-  const cacheable = (response) =>
-    response.ok &&
-    !response.redirected &&
-    new URL(response.url).origin === self.location.origin &&
-    new URL(response.url).pathname !== '/login'
+  // The cacheable() check above keeps the login page from overwriting
+  // the cached app shell. Offline, the cached shell still opens
+  // (device-local drafts keep working); the gate is re-checked on the
+  // next online navigation.
 
   if (request.mode === 'navigate') {
     // Network-first so a fresh deploy is picked up immediately when
@@ -153,10 +169,22 @@ export function pwaPlugin(): Plugin {
         ...Object.keys(ICON_SOURCES).map((name) => `./${name}`),
         ...assets,
       ])]
-      const version = createHash('sha256')
-        .update(precache.join('\n'))
-        .digest('hex')
-        .slice(0, 12)
+      // Version hashes file CONTENTS, not just names: the manifest
+      // (public/, copied verbatim) and the icons keep fixed file
+      // names, so a name-only hash would miss icon/manifest changes
+      // and the old service worker would keep serving them.
+      const hash = createHash('sha256').update(precache.join('\n'))
+      for (const [name, item] of Object.entries(bundle).sort(([a], [b]) => a.localeCompare(b))) {
+        hash.update(name)
+        hash.update(item.type === 'chunk' ? item.code : item.source)
+      }
+      for (const rel of new Set(Object.values(ICON_SOURCES))) {
+        hash.update(readFileSync(iconPath(rel)))
+      }
+      try {
+        hash.update(readFileSync(iconPath('./public/manifest.webmanifest')))
+      } catch { /* no manifest in this build — precache list still hashed */ }
+      const version = hash.digest('hex').slice(0, 12)
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',

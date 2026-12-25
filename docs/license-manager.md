@@ -6,10 +6,9 @@ themselves when a license is revoked or expired.
 
 - **Admin UI:** dashboard → **Licenses** (owner only; team members
   never see the section, and the API returns 403 for them).
-- **Public API:** `POST /api/license/activate` and `POST /api/license/validate`
-  on the private License Manager host (URL supplied by the owner; same
-  payload, activate is just the first call), plus
-  `GET /api/license/public-key` → `{ public_key }`.
+- **Public API:** `POST https://kh-tech-dashboard.pages.dev/api/license/activate`
+  and `.../validate` (same payload; activate is just the first call), plus
+  `GET .../api/license/public-key` → `{ public_key }`.
 - **SDK:** `packages/license-sdk/` — drop into each client web product.
 
 Defaults: trial **14 days**, offline grace **7 days**, daily heartbeat
@@ -18,7 +17,10 @@ validation, revocation reaches an online product within 24 hours.
 ## One-time setup (done — no secrets to manage)
 
 The D1 database **`kh-tech-licenses`** is bound as **`DB`** in
-`apps/dashboard/wrangler.jsonc` (production and preview). Because that
+`apps/dashboard/wrangler.jsonc` (production only — there is deliberately
+no `preview_database_id`, so preview deployments never share the
+production licenses or signing keypair; the license API answers 503
+there). Because that
 file manages the Pages config, bindings/secrets cannot be edited in the
 Cloudflare dashboard UI — config changes go through the repo. Tables
 are created automatically on first use;
@@ -30,8 +32,7 @@ only; the private key is never returned by any API). Fetch the public
 half once and embed it in each client product's SDK config:
 
 ```sh
-# <private-host> is supplied by the owner (not published in this repo)
-curl https://<private-host>/api/license/public-key
+curl https://kh-tech-dashboard.pages.dev/api/license/public-key
 # { "ok": true, "public_key": "MCowBQYDK2VwAyEA..." }
 ```
 
@@ -43,7 +44,10 @@ outstanding signed tokens; clients re-validate online for fresh ones.
 
 If the D1 binding is ever missing, the API answers `503
 license-server-not-configured` and the Licenses section shows a setup
-warning — nothing else in the dashboard is affected.
+warning — nothing else in the dashboard is affected. The same loud 503
+is returned if the stored signing keypair is ever malformed: the server
+never silently generates a replacement pair that would diverge from the
+public key embedded in client products.
 
 ## Client workflow
 
@@ -75,14 +79,33 @@ warning — nothing else in the dashboard is affected.
   `graceUntil` (7 days, never past expiry) without a connection.
 - `403 { ok: false, error }` — `invalid-key`, `revoked`, `expired`,
   `domain-mismatch`, or `activation-limit`.
-- `503 license-server-not-configured` — D1 binding missing (setup above).
+- `400` — missing/overlong fields, an invalid domain, or an unparseable
+  `Origin` header; `413` — body over ~4 KB.
+- `503 license-server-not-configured` — D1 binding missing (setup above)
+  or a malformed signing keypair.
+
+Domain binding: bound domains are normalized (URL-parsed hostname,
+punycode, no `www.`/trailing dot) and validated at issue time — an
+invalid bound domain is a `400`, never silently unbound. A wildcard
+binding `*.example.com` matches exactly one subdomain label
+(`app.example.com`, not `example.com` or `a.b.example.com`). When the
+browser sends an `Origin` header, its hostname is authoritative for the
+domain check and the body's `domain` field is ignored, so a page cannot
+claim another site's domain; non-browser callers without `Origin` (curl,
+desktop) use the body domain. Activation caps are enforced atomically
+in a single SQL statement, invalid keys write no audit rows, and the
+endpoint stays rate-limited per IP.
 
 `GET /api/license/public-key` → `200 { ok, public_key }` (SPKI DER
 base64). Public by design; the private key never leaves the server.
 
 Admin API (`/api/admin/licenses`, gate cookie + owner check):
 `GET` list, `POST` issue (returns the full key once),
-`POST /:id/revoke|reactivate|renew`, `DELETE /:id`.
+`POST /:id/revoke|reactivate|renew`, `DELETE /:id`. Mutations must be
+same-origin (`Origin` / `Sec-Fetch-Site` are checked when present),
+numeric fields (`durationDays`, `maxActivations`, `days`) must be finite
+numbers, and revoke/delete audit rows snapshot the client, project, and
+key prefix so they stay identifiable afterwards.
 
 ## Honest limits
 

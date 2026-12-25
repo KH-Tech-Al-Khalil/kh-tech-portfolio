@@ -12,7 +12,7 @@ await build({
 const gate = await import(outfile)
 
 const env = { ALLOWED_LOGINS: 'khalilSarme,EsmaeelDev', GITHUB_REPO: 'khalilSarme/kh-tech-portfolio' }
-const ORIGIN = 'https://dashboard.example.test'
+const ORIGIN = 'https://kh-tech-dashboard.pages.dev'
 
 // Fake Cache API: stores response bodies by key.
 function fakeCache() {
@@ -38,6 +38,7 @@ const TOKENS = {
   'pat-readonly': { login: 'EsmaeelDev', push: false },
   'pat-unscoped': { login: 'khalilSarme', repoStatus: 404 },
   'pat-mobile': { login: 'mobile-dev', push: true },
+  'pat-ratelimited': { login: 'khalilSarme', repoStatus: 403, repoHeaders: { 'x-ratelimit-remaining': '0' } },
 }
 // Owner-managed allowlist.json served from raw.githubusercontent.com.
 // null = 404 (not committed yet), 'fail' = network error, array = logins.
@@ -46,7 +47,7 @@ let githubCalls = []
 const mockFetch = async (url, init = {}) => {
   const u = new URL(url)
   const token = (init.headers?.Authorization ?? '').replace('Bearer ', '')
-  githubCalls.push({ host: u.hostname, path: u.pathname, token })
+  githubCalls.push({ host: u.hostname, path: u.pathname, token, hasSignal: !!init.signal })
   if (u.hostname === 'raw.githubusercontent.com') {
     if (repoAllowlist === 'fail') throw new Error('network down')
     if (!repoAllowlist) return new Response('404: Not Found', { status: 404 })
@@ -62,7 +63,9 @@ const mockFetch = async (url, init = {}) => {
   }
   if (u.pathname === '/repos/khalilSarme/kh-tech-portfolio') {
     if (!record) return respond(401, { message: 'Bad credentials' })
-    if (record.repoStatus) return respond(record.repoStatus, { message: 'Not Found' })
+    if (record.repoStatus) return new Response(JSON.stringify({ message: 'Forbidden' }), {
+      status: record.repoStatus, headers: { 'Content-Type': 'application/json', ...(record.repoHeaders ?? {}) },
+    })
     return respond(200, { permissions: { push: record.push, pull: true } })
   }
   return respond(404, { message: 'Not Found' })
@@ -128,7 +131,7 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   const res = await gate.handleLogin(loginJson('pat-esmaeel'), env, deps(cache))
   assert.equal(res.status, 200)
   const cookie = res.headers.get('set-cookie')
-  assert.match(cookie, /^kh_auth=pat-esmaeel;/)
+  assert.match(cookie, /^__Host-kh_auth=pat-esmaeel;/)
   assert.match(cookie, /HttpOnly/)
   assert.match(cookie, /Secure/)
   assert.match(cookie, /SameSite=Strict/)
@@ -143,7 +146,7 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   const res2 = await gate.handleLogin(new Request(ORIGIN + '/auth/login', { method: 'POST', body: form }), env, deps(cache))
   assert.equal(res2.status, 303)
   assert.equal(res2.headers.get('location'), '/')
-  assert.match(res2.headers.get('set-cookie'), /^kh_auth=pat-khalil;/)
+  assert.match(res2.headers.get('set-cookie'), /^__Host-kh_auth=pat-khalil;/)
   console.log('ok 4 login success sets cookie')
 }
 
@@ -151,7 +154,7 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
 {
   const cache = fakeCache()
   githubCalls = []
-  const cookie = 'kh_auth=pat-khalil'
+  const cookie = '__Host-kh_auth=pat-khalil'
   const apiCalls = () => githubCalls.filter((c) => c.host === 'api.github.com').length
   let res = await gate.handleMiddleware(nav('/', cookie), env, next, deps(cache))
   assert.equal(res.status, 200)
@@ -165,9 +168,9 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   }
   // removing a member from the allowlist takes effect despite warm cache
   // (the owner himself is always allowed — fail-safe, see test 12)
-  res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-esmaeel'), env, next, deps(cache))
+  res = await gate.handleMiddleware(nav('/', '__Host-kh_auth=pat-esmaeel'), env, next, deps(cache))
   assert.equal(res.status, 200)
-  res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-esmaeel'), { ...env, ALLOWED_LOGINS: 'khalilSarme' }, next, deps(cache))
+  res = await gate.handleMiddleware(nav('/', '__Host-kh_auth=pat-esmaeel'), { ...env, ALLOWED_LOGINS: 'khalilSarme' }, next, deps(cache))
   assert.equal(res.status, 302)
   assert.match(res.headers.get('set-cookie'), /Max-Age=0/)
   console.log('ok 5 cached validation + allowlist removal')
@@ -175,19 +178,19 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
 
 // 6) invalid cookie -> redirect + cookie cleared
 {
-  const res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-nope'), env, next, deps(fakeCache()))
+  const res = await gate.handleMiddleware(nav('/', '__Host-kh_auth=pat-nope'), env, next, deps(fakeCache()))
   assert.equal(res.status, 302)
-  assert.match(res.headers.get('set-cookie'), /^kh_auth=;.*Max-Age=0/)
+  assert.match(res.headers.get('set-cookie'), /^__Host-kh_auth=;.*Max-Age=0/)
   console.log('ok 6 invalid cookie cleared')
 }
 
 // 7) logout clears cookie and drops cached validation
 {
   const cache = fakeCache()
-  await gate.handleMiddleware(nav('/', 'kh_auth=pat-khalil'), env, next, deps(cache))
+  await gate.handleMiddleware(nav('/', '__Host-kh_auth=pat-khalil'), env, next, deps(cache))
   assert.equal(cache.store.size, 1)
   const res = await gate.handleLogout(new Request(ORIGIN + '/auth/logout', {
-    method: 'POST', headers: { Accept: 'application/json', Cookie: 'kh_auth=pat-khalil' },
+    method: 'POST', headers: { Accept: 'application/json', Cookie: '__Host-kh_auth=pat-khalil' },
   }), env, deps(cache))
   assert.equal(res.status, 200)
   assert.match(res.headers.get('set-cookie'), /Max-Age=0/)
@@ -242,15 +245,15 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   let nowMs = 1_000_000
   const now = () => nowMs
   repoAllowlist = ['khalilSarme', 'mobile-dev']
-  let res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-mobile'), envOwnerOnly, next, deps(cache, now))
+  let res = await gate.handleMiddleware(nav('/', '__Host-kh_auth=pat-mobile'), envOwnerOnly, next, deps(cache, now))
   assert.equal(res.status, 200)
   // Owner removes the member; within the cache window the old list still applies…
   repoAllowlist = ['khalilSarme']
-  res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-mobile'), envOwnerOnly, next, deps(cache, now))
+  res = await gate.handleMiddleware(nav('/', '__Host-kh_auth=pat-mobile'), envOwnerOnly, next, deps(cache, now))
   assert.equal(res.status, 200)
   // …and after ~60s the gate re-fetches and denies, despite warm validation cache.
   nowMs += 61_000
-  res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-mobile'), envOwnerOnly, next, deps(cache, now))
+  res = await gate.handleMiddleware(nav('/', '__Host-kh_auth=pat-mobile'), envOwnerOnly, next, deps(cache, now))
   assert.equal(res.status, 302)
   assert.match(res.headers.get('set-cookie'), /Max-Age=0/)
   console.log('ok 11 allowlist removal effective after cache expiry')
@@ -270,6 +273,132 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   assert.equal(res.status, 403)
   repoAllowlist = null
   console.log('ok 12 fetch failure falls back to env + owner')
+}
+
+// 13) public paths: exact icons/license endpoints only; encoding rejected
+{
+  for (const p of ['/login', '/auth/login', '/auth/logout', '/manifest.webmanifest', '/favicon.ico',
+    '/icons/icon-1024.png', '/icons/maskable-1024.png', '/icons/apple-touch-icon.png',
+    '/api/license/activate', '/api/license/validate', '/api/license/public-key']) {
+    assert.equal(gate.isPublicPath(p), true, p)
+  }
+  for (const p of ['/icons/', '/icons/evil.png', '/icons/icon-1024.png/extra', '/icons/../index.html',
+    '/api/license/', '/api/license/admin', '/api/license/activate/extra', '/api/admin/licenses',
+    '/auth/evil', '/login/extra', '/%2e%2e/index.html', '/icons/%69con-1024.png',
+    '/icons\\icon-1024.png', '/api/license/%61ctivate', '/manifest.webmanifest%00', '/INDEX.HTML', '/']) {
+    assert.equal(gate.isPublicPath(p), false, p)
+  }
+  // unauthenticated unknown icon/api paths never get the shell
+  const cache = fakeCache()
+  for (const p of ['/icons/evil.png', '/api/license/nope', '/api/admin/licenses']) {
+    const r = await gate.handleMiddleware(asset(p), env, next, deps(cache))
+    assert.equal(r.status, 401, p)
+  }
+  console.log('ok 13 exact public paths + encoding rejected')
+}
+
+// 14) cookie name is __Host- prefixed; old kh_auth cookie no longer works
+{
+  assert.equal(gate.COOKIE_NAME, '__Host-kh_auth')
+  const res = await gate.handleMiddleware(nav('/', 'kh_auth=pat-khalil'), env, next, deps(fakeCache()))
+  assert.equal(res.status, 302)
+  console.log('ok 14 __Host- cookie name')
+}
+
+// 15) rate limit counts FAILED logins only; x-forwarded-for cannot bypass
+{
+  const cache = fakeCache()
+  // 15 successful logins from one IP: never rate-limited
+  for (let i = 0; i < 15; i++) {
+    const r = await gate.handleLogin(loginJson('pat-khalil', '5.5.5.5'), env, deps(cache))
+    assert.equal(r.status, 200, `success ${i}`)
+  }
+  // failures with spoofed, rotating x-forwarded-for (no cf-connecting-ip
+  // variation: same cf IP) still hit the limit on the 11th attempt
+  let res
+  for (let i = 0; i < 11; i++) {
+    res = await gate.handleLogin(new Request(ORIGIN + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'cf-connecting-ip': '6.6.6.6', 'x-forwarded-for': `10.0.0.${i}` },
+      body: JSON.stringify({ token: 'pat-nope' }),
+    }), env, deps(cache))
+  }
+  assert.equal(res.status, 429)
+  console.log('ok 15 failures-only rate limit, xff ignored')
+}
+
+// 16) Origin / Sec-Fetch-Site check on login + logout POSTs
+{
+  const cache = fakeCache()
+  const post = (path, headers) => new Request(ORIGIN + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...headers },
+    body: JSON.stringify({ token: 'pat-khalil' }),
+  })
+  let res = await gate.handleLogin(post('/auth/login', { Origin: 'https://evil.example' }), env, deps(cache))
+  assert.equal(res.status, 403)
+  res = await gate.handleLogin(post('/auth/login', { 'Sec-Fetch-Site': 'cross-site' }), env, deps(cache))
+  assert.equal(res.status, 403)
+  res = await gate.handleLogin(post('/auth/login', { Origin: ORIGIN, 'Sec-Fetch-Site': 'same-origin' }), env, deps(cache))
+  assert.equal(res.status, 200)
+  res = await gate.handleLogout(post('/auth/logout', { Origin: 'https://evil.example' }), env, deps(cache))
+  assert.equal(res.status, 403)
+  res = await gate.handleLogout(post('/auth/logout', { Origin: ORIGIN }), env, deps(cache))
+  assert.equal(res.status, 200)
+  console.log('ok 16 origin check')
+}
+
+// 17) security headers on gate JSON/redirect responses
+{
+  const res = await gate.handleMiddleware(asset('/assets/x.js'), env, next, deps(fakeCache()))
+  assert.equal(res.status, 401)
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(res.headers.get('x-frame-options'), 'DENY')
+  assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+  assert.equal(res.headers.get('referrer-policy'), 'no-referrer')
+  assert.match(res.headers.get('strict-transport-security'), /max-age=31536000/)
+  const redir = await gate.handleMiddleware(nav('/'), env, next, deps(fakeCache()))
+  assert.equal(redir.headers.get('x-content-type-options'), 'nosniff')
+  console.log('ok 17 security headers')
+}
+
+// 18) stale allowlist served on fetch error beyond the fresh TTL
+{
+  const envOwnerOnly = { ALLOWED_LOGINS: 'khalilSarme', GITHUB_REPO: env.GITHUB_REPO }
+  const cache = fakeCache()
+  let nowMs = 5_000_000
+  const now = () => nowMs
+  repoAllowlist = ['khalilSarme', 'mobile-dev']
+  let res = await gate.handleLogin(loginJson('pat-mobile'), envOwnerOnly, deps(cache, now))
+  assert.equal(res.status, 200)
+  await new Promise((r) => setTimeout(r, 0)) // let cache.put land
+  nowMs += 61_000 // past fresh TTL
+  repoAllowlist = 'fail' // raw GitHub down: last-known list still applies
+  res = await gate.handleMiddleware(nav('/', '__Host-kh_auth=pat-mobile'), envOwnerOnly, next, deps(cache, now))
+  assert.equal(res.status, 200, 'stale allowlist keeps member in during outage')
+  repoAllowlist = null
+  console.log('ok 18 stale allowlist fallback')
+}
+
+// 19) repo-check rate limit -> 502 upstream, cookie kept (no clear)
+{
+  const cache = fakeCache()
+  let res = await gate.handleLogin(loginJson('pat-ratelimited'), env, deps(cache))
+  assert.equal(res.status, 502)
+  assert.equal((await res.json()).error, 'github-unreachable')
+  res = await gate.handleMiddleware(nav('/', '__Host-kh_auth=pat-ratelimited'), env, next, deps(cache))
+  assert.equal(res.status, 503)
+  assert.equal(res.headers.get('set-cookie'), null, 'cookie must be kept on upstream failure')
+  console.log('ok 19 rate-limited repo check is upstream, cookie kept')
+}
+
+// 20) gate fetches carry an abort timeout signal
+{
+  githubCalls = []
+  repoAllowlist = ['khalilSarme']
+  await gate.handleLogin(loginJson('pat-khalil', '7.7.7.7'), env, deps(fakeCache()))
+  assert.ok(githubCalls.length > 0 && githubCalls.every((c) => c.hasSignal), 'all gate fetches timed')
+  repoAllowlist = null
+  console.log('ok 20 fetch timeouts')
 }
 
 console.log('\nAll gate tests passed.')

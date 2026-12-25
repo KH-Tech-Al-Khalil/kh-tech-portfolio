@@ -75,6 +75,14 @@ export const GRACE_DAYS = 7
 const DAY_MS = 24 * 60 * 60 * 1000
 const PUBLIC_RATE_MAX = 60
 const PUBLIC_RATE_WINDOW = 600 // seconds
+export const MAX_BODY_BYTES = 4096
+const MAX_LICENSE_KEY_LENGTH = 128
+const MAX_DEVICE_ID_LENGTH = 200
+const MAX_DOMAIN_INPUT_LENGTH = 512
+const MAX_PRODUCT_LENGTH = 100
+
+/** Loud configuration failure (malformed signing keypair etc.) -> 503. */
+export class LicenseConfigError extends Error {}
 
 /* ------------------------------------------------------------------ */
 /* Keys                                                                */
@@ -171,9 +179,10 @@ async function resolveSigning(env: LicenseEnv, db: D1Database | null): Promise<S
   const raw = (env.LICENSE_SIGNING_KEY ?? '').trim()
   if (raw) {
     if (envSigningCache?.raw === raw) return envSigningCache.material
+    const envPublic = (env.LICENSE_PUBLIC_KEY ?? '').trim() || null
     const material: SigningMaterial = {
-      key: await importSigningKey(raw),
-      publicKey: (env.LICENSE_PUBLIC_KEY ?? '').trim() || null,
+      key: await importSigningKeyChecked(raw, envPublic),
+      publicKey: envPublic,
     }
     envSigningCache = { raw, material }
     return material
@@ -185,13 +194,21 @@ async function resolveSigning(env: LicenseEnv, db: D1Database | null): Promise<S
   const readStored = async (): Promise<{ privateKey: string; publicKey: string } | null> => {
     const row = await db.prepare('SELECT value FROM settings WHERE key = ?')
       .bind(SETTINGS_KEYPAIR).first<{ value: string }>()
-    if (!row?.value) return null
+    if (!row) return null
+    // A row exists but is malformed: fail loudly (503). Never generate a
+    // replacement pair here — that would silently diverge from the public
+    // key already embedded in client products.
+    let parsed: { privateKey?: unknown; publicKey?: unknown }
     try {
-      const parsed = JSON.parse(row.value) as { privateKey?: string; publicKey?: string }
-      return parsed.privateKey && parsed.publicKey
-        ? { privateKey: parsed.privateKey, publicKey: parsed.publicKey }
-        : null
-    } catch { return null }
+      parsed = JSON.parse(row.value) as { privateKey?: unknown; publicKey?: unknown }
+    } catch {
+      throw new LicenseConfigError('Stored signing keypair in D1 settings is malformed (invalid JSON). Restore it or clear the row deliberately.')
+    }
+    if (typeof parsed.privateKey !== 'string' || !parsed.privateKey
+      || typeof parsed.publicKey !== 'string' || !parsed.publicKey) {
+      throw new LicenseConfigError('Stored signing keypair in D1 settings is malformed (missing privateKey/publicKey). Restore it or clear the row deliberately.')
+    }
+    return { privateKey: parsed.privateKey, publicKey: parsed.publicKey }
   }
   let stored = await readStored()
   if (!stored) {
@@ -202,14 +219,48 @@ async function resolveSigning(env: LicenseEnv, db: D1Database | null): Promise<S
     }
     await db.prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
       .bind(SETTINGS_KEYPAIR, JSON.stringify(generated), new Date().toISOString()).run()
-    stored = (await readStored()) ?? generated
+    // Re-read so concurrent first requests converge on the stored pair.
+    // If the row still cannot be read, fail loudly instead of signing with
+    // an unstored pair that other isolates would not share.
+    stored = await readStored()
+    if (!stored) {
+      throw new LicenseConfigError('Signing keypair could not be stored in D1 settings.')
+    }
   }
   const material: SigningMaterial = {
-    key: await importSigningKey(stored.privateKey),
+    key: await importSigningKeyChecked(stored.privateKey, stored.publicKey),
     publicKey: stored.publicKey,
   }
   dbSigningCache.set(db, material)
   return material
+}
+
+/**
+ * Import a private key and, when a public half is known, prove the pair
+ * matches by signing and verifying a probe. Any failure is a loud
+ * LicenseConfigError (503), never a silent fallback to other keys.
+ */
+async function importSigningKeyChecked(privateB64: string, publicB64: string | null): Promise<CryptoKey> {
+  let key: CryptoKey
+  try {
+    key = await importSigningKey(privateB64)
+  } catch {
+    throw new LicenseConfigError('License signing private key is malformed.')
+  }
+  if (publicB64) {
+    try {
+      const verifyKey = await crypto.subtle.importKey(
+        'spki', base64Decode(publicB64) as BufferSource, { name: 'Ed25519' }, false, ['verify'],
+      )
+      const probe = new TextEncoder().encode('kh-license-keypair-probe')
+      const signature = await crypto.subtle.sign('Ed25519', key, probe as BufferSource)
+      const ok = await crypto.subtle.verify('Ed25519', verifyKey, signature, probe as BufferSource)
+      if (!ok) throw new Error('mismatch')
+    } catch {
+      throw new LicenseConfigError('License signing keypair is malformed or the public key does not match the private key.')
+    }
+  }
+  return key
 }
 
 /** Public half only — safe to serve and embed in client products. */
@@ -329,13 +380,88 @@ function publicLicense(row: LicenseRow, now: number) {
 /* Domain helpers                                                      */
 /* ------------------------------------------------------------------ */
 
-export function normalizeDomain(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null
-  let d = raw.trim().toLowerCase()
-  if (!d) return null
-  d = d.replace(/^https?:\/\//, '').split('/')[0].split(':')[0]
-  if (d.startsWith('www.')) d = d.slice(4)
-  return d || null
+/**
+ * Normalize a domain for binding/comparison:
+ * - accepts a bare host ("client.com"), a host with port/path, or a full
+ *   URL ("https://www.client.com/x"); the hostname is URL-parsed, which
+ *   lowercases it and punycodes internationalized names (xn--...)
+ * - strips a trailing dot and a leading "www."
+ * - validates labels (1-63 chars, letters/digits/hyphens, no leading or
+ *   trailing hyphen); a dot is required except for "localhost"
+ * - a leading "*." wildcard is preserved when allowWildcard is set
+ *   (bound domains only): "*.example.com" matches exactly one subdomain
+ *   label ("app.example.com"), not the apex and not deeper names.
+ * Returns null for empty input AND for invalid input; use parseDomain()
+ * when the distinction matters (a non-empty invalid bound domain must be
+ * a 400, never silently treated as unbound).
+ */
+export function normalizeDomain(raw: unknown, opts: { allowWildcard?: boolean } = {}): string | null {
+  return parseDomain(raw, opts).domain
+}
+
+export function parseDomain(
+  raw: unknown, opts: { allowWildcard?: boolean } = {},
+): { domain: string | null; invalid: boolean } {
+  if (raw === null || raw === undefined) return { domain: null, invalid: false }
+  if (typeof raw !== 'string') return { domain: null, invalid: true }
+  let input = raw.trim()
+  if (!input) return { domain: null, invalid: false }
+  if (input.length > MAX_DOMAIN_INPUT_LENGTH || /\s/.test(input)) return { domain: null, invalid: true }
+
+  let wildcard = false
+  if (input.startsWith('*.')) {
+    if (!opts.allowWildcard) return { domain: null, invalid: true }
+    wildcard = true
+    input = input.slice(2)
+    if (!input) return { domain: null, invalid: true }
+  } else if (input.includes('*')) {
+    return { domain: null, invalid: true }
+  }
+
+  let hostname: string
+  try {
+    const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(input)
+      ? new URL(input)
+      : new URL(`https://${input}`)
+    if (url.username || url.password) return { domain: null, invalid: true }
+    hostname = url.hostname
+  } catch {
+    return { domain: null, invalid: true }
+  }
+  hostname = hostname.toLowerCase().replace(/\.$/, '')
+  if (hostname.startsWith('www.')) hostname = hostname.slice(4)
+  if (!hostname || hostname.length > 253) return { domain: null, invalid: true }
+
+  const isIpv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)
+  if (isIpv4) {
+    if (wildcard || hostname.split('.').some((o) => Number(o) > 255)) return { domain: null, invalid: true }
+    return { domain: hostname, invalid: false }
+  }
+  if (hostname === 'localhost') {
+    return wildcard ? { domain: null, invalid: true } : { domain: hostname, invalid: false }
+  }
+  const labels = hostname.split('.')
+  if (labels.length < 2) return { domain: null, invalid: true }
+  // A wildcard needs a registrable-looking suffix ("*.example.com", not "*.com").
+  if (wildcard && labels.length < 2) return { domain: null, invalid: true }
+  for (const label of labels) {
+    if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) return { domain: null, invalid: true }
+  }
+  // All-numeric TLD is not a valid domain (and not a valid IPv4 either).
+  if (/^\d+$/.test(labels[labels.length - 1])) return { domain: null, invalid: true }
+  return { domain: wildcard ? `*.${hostname}` : hostname, invalid: false }
+}
+
+/** Exact match, or single-label wildcard match for "*.example.com". */
+export function domainMatches(boundDomain: string, actualDomain: string | null): boolean {
+  if (!actualDomain) return false
+  if (boundDomain.startsWith('*.')) {
+    const suffix = boundDomain.slice(2)
+    if (!actualDomain.endsWith(`.${suffix}`)) return false
+    const label = actualDomain.slice(0, actualDomain.length - suffix.length - 1)
+    return label.length > 0 && !label.includes('.')
+  }
+  return boundDomain === actualDomain
 }
 
 /* ------------------------------------------------------------------ */
@@ -356,6 +482,14 @@ export async function issueLicense(
   db: D1Database, input: IssueInput, actor: string, now: number,
 ): Promise<{ license: ReturnType<typeof publicLicense>; key: string }> {
   await ensureSchema(db)
+  if (input.durationDays !== undefined && input.durationDays !== null && !Number.isFinite(input.durationDays)) {
+    throw new RangeError('invalid-duration')
+  }
+  if (input.maxActivations !== undefined && !Number.isFinite(input.maxActivations)) {
+    throw new RangeError('invalid-max-activations')
+  }
+  const bound = parseDomain(input.boundDomain ?? null, { allowWildcard: true })
+  if (bound.invalid) throw new RangeError('invalid-domain')
   const key = generateLicenseKey()
   const days = input.plan === 'perpetual'
     ? null
@@ -370,7 +504,7 @@ export async function issueLicense(
     status: 'active',
     expires_at: days === null ? null : new Date(now + days * DAY_MS).toISOString(),
     max_activations: Math.max(1, Math.min(100, Math.floor(input.maxActivations ?? 3))),
-    bound_domain: normalizeDomain(input.boundDomain ?? null),
+    bound_domain: bound.domain,
     notes: (input.notes ?? '').slice(0, 1000),
     created_at: new Date(now).toISOString(),
     updated_at: new Date(now).toISOString(),
@@ -395,59 +529,123 @@ export type ValidateResult =
 
 export async function validateLicense(
   db: D1Database, env: LicenseEnv,
-  input: { licenseKey: string; deviceId: string; domain?: string | null; product?: string },
+  input: {
+    licenseKey: string; deviceId: string; domain?: string | null; product?: string
+    /** Domain derived from the Origin header by the HTTP layer. When set
+     *  (including null for an unparseable Origin) it overrides body domain. */
+    originDomain?: string | null
+  },
   now: number, event: 'activate' | 'validate' = 'validate',
 ): Promise<ValidateResult> {
   await ensureSchema(db)
   const keyHash = await hashLicenseKey(input.licenseKey)
-  const row = await db.prepare('SELECT * FROM licenses WHERE key_hash = ?').bind(keyHash).first<LicenseRow>()
+  let row = await db.prepare('SELECT * FROM licenses WHERE key_hash = ?').bind(keyHash).first<LicenseRow>()
   if (!row) {
-    await audit(db, 'public', 'validate.invalid-key', null, `domain=${normalizeDomain(input.domain) ?? '-'}`, now)
+    // No audit row for invalid keys: unauthenticated callers must not be
+    // able to grow the audit log (rate limiting still applies upstream).
     return { ok: false, httpStatus: 403, error: 'invalid-key' }
   }
 
-  const status = effectiveStatus(row, now)
-  if (status !== 'active') {
-    await audit(db, 'public', `validate.${status}`, row.id, '', now)
-    return { ok: false, httpStatus: 403, error: status }
+  const deviceId = input.deviceId.trim().slice(0, MAX_DEVICE_ID_LENGTH) || 'unknown-device'
+  // Origin-derived domain wins over the body value whenever the HTTP layer
+  // saw an Origin header; body domain is only for non-browser callers.
+  const domain = input.originDomain !== undefined
+    ? input.originDomain
+    : normalizeDomain(input.domain)
+
+  const checkRow = (r: LicenseRow): Extract<ValidateResult, { ok: false }> | null => {
+    const status = effectiveStatus(r, now)
+    if (status !== 'active') return { ok: false, httpStatus: 403, error: status }
+    if (r.bound_domain) {
+      const bound = parseDomain(r.bound_domain, { allowWildcard: true })
+      // A stored bound domain that no longer normalizes fails closed.
+      if (bound.invalid || !bound.domain || !domainMatches(bound.domain, domain)) {
+        return { ok: false, httpStatus: 403, error: 'domain-mismatch' }
+      }
+    }
+    return null
   }
 
-  const domain = normalizeDomain(input.domain)
-  if (row.bound_domain && domain !== row.bound_domain) {
-    await audit(db, 'public', 'validate.domain-mismatch', row.id, `got=${domain ?? '-'} want=${row.bound_domain}`, now)
-    return { ok: false, httpStatus: 403, error: 'domain-mismatch' }
+  let failure = checkRow(row)
+  if (failure) {
+    await audit(db, 'public', `validate.${failure.error}`, row.id,
+      failure.error === 'domain-mismatch' ? `got=${domain ?? '-'} want=${row.bound_domain}` : '', now)
+    return failure
   }
 
-  const deviceId = input.deviceId.trim().slice(0, 200) || 'unknown-device'
+  // Re-read and re-check immediately before the write, so a revoke/expiry
+  // landing between the first read and the activation insert is honored.
+  // The INSERT below repeats the status/expiry guard atomically as well.
+  const fresh = await db.prepare('SELECT * FROM licenses WHERE id = ?').bind(row.id).first<LicenseRow>()
+  if (!fresh) return { ok: false, httpStatus: 403, error: 'invalid-key' }
+  row = fresh
+  failure = checkRow(row)
+  if (failure) {
+    await audit(db, 'public', `validate.${failure.error}`, row.id, '', now)
+    return failure
+  }
+
+  // Audit-only pre-check (new device vs heartbeat). Correctness does not
+  // depend on it: the single statement below enforces the activation cap
+  // and the UNIQUE(license_id, device_id) race atomically.
   const existing = await db.prepare(
     'SELECT id FROM activations WHERE license_id = ? AND device_id = ?',
   ).bind(row.id, deviceId).first<{ id: string }>()
 
-  if (!existing) {
-    const countRow = await db.prepare(
-      'SELECT COUNT(*) AS n FROM activations WHERE license_id = ?',
-    ).bind(row.id).first<{ n: number }>()
-    if ((countRow?.n ?? 0) >= row.max_activations) {
-      await audit(db, 'public', 'validate.activation-limit', row.id, `device=${deviceId}`, now)
-      return { ok: false, httpStatus: 403, error: 'activation-limit' }
+  const nowIso = new Date(now).toISOString()
+  const writeResult = await db.prepare(
+    `INSERT INTO activations (id, license_id, device_id, domain, first_seen, last_seen)
+     SELECT ?, l.id, ?, ?, ?, ?
+       FROM licenses l
+      WHERE l.id = ?
+        AND l.status = 'active'
+        AND (l.expires_at IS NULL OR l.expires_at > ?)
+        AND (
+          EXISTS (SELECT 1 FROM activations a WHERE a.license_id = l.id AND a.device_id = ?)
+          OR (SELECT COUNT(*) FROM activations a WHERE a.license_id = l.id) < l.max_activations
+        )
+     ON CONFLICT (license_id, device_id) DO UPDATE SET
+       last_seen = excluded.last_seen,
+       domain = COALESCE(excluded.domain, activations.domain)`,
+  ).bind(
+    uid('act'), deviceId, domain, nowIso, nowIso,
+    row.id, nowIso, deviceId,
+  ).run() as { meta?: { changes?: number } } | undefined
+
+  let changes = writeResult?.meta?.changes
+  if (typeof changes !== 'number') {
+    // Fallback for drivers that do not report changes: did the row land?
+    const landed = await db.prepare(
+      'SELECT id FROM activations WHERE license_id = ? AND device_id = ?',
+    ).bind(row.id, deviceId).first<{ id: string }>()
+    changes = landed ? 1 : 0
+  }
+  if (changes === 0) {
+    // Either the cap was hit by a concurrent activation, or the license
+    // stopped being active between the re-check and the write.
+    const current = await db.prepare('SELECT * FROM licenses WHERE id = ?').bind(row.id).first<LicenseRow>()
+    const currentStatus = current ? effectiveStatus(current, now) : 'revoked'
+    if (currentStatus !== 'active') {
+      await audit(db, 'public', `validate.${currentStatus}`, row.id, '', now)
+      return { ok: false, httpStatus: 403, error: currentStatus }
     }
-    await db.prepare(
-      'INSERT INTO activations (id, license_id, device_id, domain, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)',
-    ).bind(uid('act'), row.id, deviceId, domain, new Date(now).toISOString(), new Date(now).toISOString()).run()
+    await audit(db, 'public', 'validate.activation-limit', row.id, `device=${deviceId}`, now)
+    return { ok: false, httpStatus: 403, error: 'activation-limit' }
+  }
+  if (!existing) {
     await audit(db, 'public', `license.${event}`, row.id, `device=${deviceId} domain=${domain ?? '-'}`, now)
-  } else {
-    await db.prepare(
-      'UPDATE activations SET last_seen = ?, domain = COALESCE(?, domain) WHERE id = ?',
-    ).bind(new Date(now).toISOString(), domain, existing.id).run()
   }
 
   const expiresSec = row.expires_at ? Math.floor(Date.parse(row.expires_at) / 1000) : null
   const graceUntilSec = Math.floor(now / 1000) + GRACE_DAYS * 86400
+  const boundDomain = row.bound_domain ? parseDomain(row.bound_domain, { allowWildcard: true }).domain : null
   const token = await signLicenseToken({
     license_id: row.id,
     plan: row.plan,
     expires_at: expiresSec,
-    domain: row.bound_domain ?? domain,
+    // Token claim is the concrete domain the SDK must match. For a
+    // wildcard binding that is the actual subdomain, not the pattern.
+    domain: boundDomain && !boundDomain.startsWith('*.') ? boundDomain : domain,
     device_id: deviceId,
     iat: Math.floor(now / 1000),
     // Offline grace never extends past the license expiry itself.
@@ -483,13 +681,70 @@ function json(body: unknown, status: number, extra: Record<string, string> = {})
   })
 }
 
-async function readJson(request: Request): Promise<Record<string, unknown>> {
+type JsonBody =
+  | { ok: true; body: Record<string, unknown> }
+  | { ok: false; response: Response }
+
+/** Read a JSON body with a hard size cap (~4 KB). Oversized -> 413. */
+async function readJson(request: Request, cors = false): Promise<JsonBody> {
+  const extra = cors ? CORS_HEADERS : {}
+  const tooLarge = (): JsonBody => ({
+    ok: false,
+    response: json({ ok: false, error: 'body-too-large', detail: `Request body must be at most ${MAX_BODY_BYTES} bytes.` }, 413, extra),
+  })
+  const declared = Number(request.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return tooLarge()
+  let text: string
   try {
-    const body = await request.json()
-    return body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
+    text = await request.text()
   } catch {
-    return {}
+    return { ok: true, body: {} }
   }
+  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return tooLarge()
+  if (!text.trim()) return { ok: true, body: {} }
+  try {
+    const parsed = JSON.parse(text) as unknown
+    return { ok: true, body: parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {} }
+  } catch {
+    return { ok: true, body: {} }
+  }
+}
+
+/**
+ * Domain for a public validate/activate call. When the browser sent an
+ * Origin header, its hostname is authoritative and the body domain is
+ * ignored entirely (a page cannot claim another site's domain). Without
+ * Origin (curl, desktop/mobile callers) the body domain is used.
+ * Returns { domain } or { invalidBodyDomain: true } / { invalidOrigin: true }.
+ */
+export function resolveRequestDomain(
+  request: Request, bodyDomain: unknown,
+): { domain: string | null } | { error: 'invalid-domain' | 'invalid-origin' } {
+  const origin = request.headers.get('origin')
+  if (origin !== null) {
+    let hostname: string
+    try {
+      hostname = new URL(origin).hostname
+    } catch {
+      return { error: 'invalid-origin' }
+    }
+    const parsed = parseDomain(hostname)
+    return parsed.invalid ? { error: 'invalid-origin' } : { domain: parsed.domain }
+  }
+  const parsed = parseDomain(bodyDomain)
+  return parsed.invalid ? { error: 'invalid-domain' } : { domain: parsed.domain }
+}
+
+/** Map a thrown error to a response: config problems are a loud 503. */
+function errorResponse(err: unknown, cors = false): Response {
+  const extra = cors ? CORS_HEADERS : {}
+  if (err instanceof LicenseConfigError) {
+    return json({ ok: false, error: 'license-server-not-configured', detail: err.message }, 503, extra)
+  }
+  if (err instanceof RangeError && /^invalid-/.test(err.message)) {
+    return json({ ok: false, error: err.message }, 400, extra)
+  }
+  return json({ ok: false, error: 'license-server-error' }, 500, extra)
 }
 
 async function publicRateLimited(request: Request, deps: LicenseDeps): Promise<boolean> {
@@ -545,11 +800,24 @@ export async function handlePublicLicense(
     return json({ ok: false, error: 'rate-limited' }, 429, CORS_HEADERS)
   }
 
-  const body = await readJson(request)
+  const parsedBody = await readJson(request, true)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.body
   const licenseKey = typeof body.licenseKey === 'string' ? body.licenseKey : ''
   const deviceId = typeof body.deviceId === 'string' ? body.deviceId : ''
   if (!licenseKey || !deviceId) {
     return json({ ok: false, error: 'missing-fields', detail: 'licenseKey and deviceId are required.' }, 400, CORS_HEADERS)
+  }
+  if (licenseKey.length > MAX_LICENSE_KEY_LENGTH
+    || deviceId.length > MAX_DEVICE_ID_LENGTH
+    || (typeof body.domain === 'string' && body.domain.length > MAX_DOMAIN_INPUT_LENGTH)
+    || (typeof body.product === 'string' && body.product.length > MAX_PRODUCT_LENGTH)) {
+    return json({ ok: false, error: 'field-too-long' }, 400, CORS_HEADERS)
+  }
+  // Origin hostname (browser callers) overrides the body domain entirely.
+  const resolved = resolveRequestDomain(request, body.domain)
+  if ('error' in resolved) {
+    return json({ ok: false, error: resolved.error }, 400, CORS_HEADERS)
   }
 
   const now = (deps.now ?? Date.now)()
@@ -558,7 +826,8 @@ export async function handlePublicLicense(
     const result = await validateLicense(resolveDb(env, deps)!, env, {
       licenseKey,
       deviceId,
-      domain: typeof body.domain === 'string' ? body.domain : null,
+      domain: resolved.domain,
+      originDomain: request.headers.get('origin') !== null ? resolved.domain : undefined,
       product: typeof body.product === 'string' ? body.product : undefined,
     }, now, event)
     if (!result.ok) return json({ ok: false, error: result.error }, result.httpStatus, CORS_HEADERS)
@@ -571,8 +840,8 @@ export async function handlePublicLicense(
       graceUntil: result.graceUntil,
       publicKey: (await getLicensePublicKey(env, resolveDb(env, deps))) ?? undefined,
     }, 200, CORS_HEADERS)
-  } catch {
-    return json({ ok: false, error: 'license-server-error' }, 500, CORS_HEADERS)
+  } catch (err) {
+    return errorResponse(err, true)
   }
 }
 
@@ -598,8 +867,8 @@ export async function handleLicensePublicKey(
       return json({ ok: false, error: 'license-server-not-configured', detail: 'No public key available; set LICENSE_PUBLIC_KEY alongside LICENSE_SIGNING_KEY.' }, 503, CORS_HEADERS)
     }
     return json({ ok: true, public_key: publicKey, publicKey }, 200, CORS_HEADERS)
-  } catch {
-    return json({ ok: false, error: 'license-server-error' }, 500, CORS_HEADERS)
+  } catch (err) {
+    return errorResponse(err, true)
   }
 }
 
@@ -621,11 +890,52 @@ async function requireOwner(
   return { login: result.login }
 }
 
+/**
+ * CSRF guard for admin mutations (cookie-authenticated): when the browser
+ * sends Origin or Sec-Fetch-Site, they must say same-origin. Requests with
+ * neither header (curl, tests) still need the owner cookie, so they pass.
+ */
+function adminMutationOriginOk(request: Request): boolean {
+  const secFetchSite = request.headers.get('sec-fetch-site')
+  if (secFetchSite && !['same-origin', 'none'].includes(secFetchSite.toLowerCase())) return false
+  const origin = request.headers.get('origin')
+  if (origin !== null) {
+    try {
+      return new URL(origin).origin === new URL(request.url).origin
+    } catch {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * Optional numeric admin field. Absent/null -> undefined (caller default).
+ * Anything present must be a finite number: NaN, Infinity, numeric strings
+ * and other types are a 400, never silently defaulted or clamped.
+ */
+function numericField(
+  body: Record<string, unknown>, field: string,
+): { value: number | undefined } | { error: string } {
+  const raw = body[field]
+  if (raw === undefined || raw === null) return { value: undefined }
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return { error: `invalid-${field}` }
+  return { value: raw }
+}
+
+/** Audit snapshot so delete/revoke stay identifiable after the row is gone. */
+function licenseSnapshot(row: LicenseRow): string {
+  return `client=${row.client_name} project=${row.project_name} prefix=${row.key_prefix} plan=${row.plan}`
+}
+
 export async function handleAdminLicenses(
   request: Request, env: LicenseEnv, deps: LicenseDeps = {},
 ): Promise<Response> {
   const auth = await requireOwner(request, env, deps)
   if (auth instanceof Response) return auth
+  if (request.method !== 'GET' && !adminMutationOriginOk(request)) {
+    return json({ ok: false, error: 'cross-origin-forbidden', detail: 'Admin mutations must be same-origin.' }, 403)
+  }
 
   const db = resolveDb(env, deps)
   if (!db) {
@@ -656,18 +966,31 @@ export async function handleAdminLicenses(
     }
 
     if (!id && request.method === 'POST') {
-      const body = await readJson(request)
+      const parsedBody = await readJson(request)
+      if (!parsedBody.ok) return parsedBody.response
+      const body = parsedBody.body
       const clientName = typeof body.clientName === 'string' ? body.clientName.trim() : ''
       const projectName = typeof body.projectName === 'string' ? body.projectName.trim() : ''
       const plan = body.plan as LicensePlan
       if (!clientName || !projectName) return json({ ok: false, error: 'missing-fields', detail: 'clientName and projectName are required.' }, 400)
       if (!['trial', 'subscription', 'perpetual'].includes(plan)) return json({ ok: false, error: 'invalid-plan' }, 400)
+      const duration = numericField(body, 'durationDays')
+      if ('error' in duration) return json({ ok: false, error: duration.error }, 400)
+      const maxAct = numericField(body, 'maxActivations')
+      if ('error' in maxAct) return json({ ok: false, error: maxAct.error }, 400)
+      if (body.boundDomain !== undefined && body.boundDomain !== null && typeof body.boundDomain !== 'string') {
+        return json({ ok: false, error: 'invalid-domain' }, 400)
+      }
+      const boundCheck = parseDomain(typeof body.boundDomain === 'string' ? body.boundDomain : null, { allowWildcard: true })
+      if (boundCheck.invalid) {
+        return json({ ok: false, error: 'invalid-domain', detail: 'Bound domain is not a valid domain or *.subdomain wildcard.' }, 400)
+      }
       const issued = await issueLicense(db, {
         clientName,
         projectName,
         plan,
-        durationDays: typeof body.durationDays === 'number' ? body.durationDays : null,
-        maxActivations: typeof body.maxActivations === 'number' ? body.maxActivations : undefined,
+        durationDays: duration.value ?? null,
+        maxActivations: maxAct.value,
         boundDomain: typeof body.boundDomain === 'string' ? body.boundDomain : null,
         notes: typeof body.notes === 'string' ? body.notes : '',
       }, auth.login, now)
@@ -676,28 +999,33 @@ export async function handleAdminLicenses(
     }
 
     if (id && request.method === 'DELETE' && !action) {
-      const row = await db.prepare('SELECT id FROM licenses WHERE id = ?').bind(id).first()
+      const row = await db.prepare('SELECT * FROM licenses WHERE id = ?').bind(id).first<LicenseRow>()
       if (!row) return json({ ok: false, error: 'not-found' }, 404)
       await db.prepare('DELETE FROM activations WHERE license_id = ?').bind(id).run()
       await db.prepare('DELETE FROM licenses WHERE id = ?').bind(id).run()
-      await audit(db, auth.login, 'license.deleted', id, '', now)
+      await audit(db, auth.login, 'license.deleted', id, licenseSnapshot(row), now)
       return json({ ok: true }, 200)
     }
 
     if (id && request.method === 'POST' && action) {
       const row = await db.prepare('SELECT * FROM licenses WHERE id = ?').bind(id).first<LicenseRow>()
       if (!row) return json({ ok: false, error: 'not-found' }, 404)
-      const body = await readJson(request)
+      const parsedBody = await readJson(request)
+      if (!parsedBody.ok) return parsedBody.response
+      const body = parsedBody.body
       const nowIso = new Date(now).toISOString()
 
       if (action === 'revoke') {
         await db.prepare('UPDATE licenses SET status = ?, updated_at = ? WHERE id = ?').bind('revoked', nowIso, id).run()
-        await audit(db, auth.login, 'license.revoked', id, typeof body.reason === 'string' ? body.reason : '', now)
+        const reason = typeof body.reason === 'string' && body.reason.trim() ? ` reason=${body.reason.trim().slice(0, 200)}` : ''
+        await audit(db, auth.login, 'license.revoked', id, `${licenseSnapshot(row)}${reason}`, now)
       } else if (action === 'reactivate') {
         await db.prepare('UPDATE licenses SET status = ?, updated_at = ? WHERE id = ?').bind('active', nowIso, id).run()
         await audit(db, auth.login, 'license.reactivated', id, '', now)
       } else if (action === 'renew') {
-        const days = Math.max(1, Math.min(3650, Math.floor(typeof body.days === 'number' ? body.days : 365)))
+        const daysField = numericField(body, 'days')
+        if ('error' in daysField) return json({ ok: false, error: daysField.error }, 400)
+        const days = Math.max(1, Math.min(3650, Math.floor(daysField.value ?? 365)))
         const base = row.expires_at && Date.parse(row.expires_at) > now ? Date.parse(row.expires_at) : now
         const plan: LicensePlan = body.plan === 'perpetual' || body.plan === 'subscription' || body.plan === 'trial'
           ? body.plan
@@ -720,7 +1048,7 @@ export async function handleAdminLicenses(
     }
 
     return json({ ok: false, error: 'not-found' }, 404)
-  } catch {
-    return json({ ok: false, error: 'license-server-error' }, 500)
+  } catch (err) {
+    return errorResponse(err)
   }
 }

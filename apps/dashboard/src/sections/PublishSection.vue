@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import type { PortfolioContent } from '@kh-tech/shared'
 import SectionCard from '../components/SectionCard.vue'
@@ -62,17 +62,37 @@ const isPrMode = computed(() => state.github.publishMode === 'pull-request')
 const memberBranch = computed(() => state.githubLogin ? memberBranchName(state.githubLogin) : '')
 
 // Resolve the connected login (PR-mode identity + owner-only Team access
-// card); refresh when token/mode changes.
+// card). Token edits are debounced (~600ms) so typing/pasting does not
+// fire a /user request per keystroke, the previous identity is cleared
+// the moment the token changes, and a sequence guard drops stale
+// responses for an older token.
+let identitySeq = 0
+let identityTimer: ReturnType<typeof setTimeout> | undefined
 async function ensureIdentity() {
-  if (!state.github.token.trim()) return
-  try { await refreshLogin() } catch { state.githubLogin = '' }
+  const seq = ++identitySeq
+  const token = state.github.token
+  if (!token.trim()) { state.githubLogin = ''; return }
+  try {
+    const login = await refreshLogin()
+    if (seq !== identitySeq || state.github.token !== token) return // stale
+    state.githubLogin = login
+  } catch {
+    if (seq === identitySeq && state.github.token === token) state.githubLogin = ''
+  }
 }
 onMounted(ensureIdentity)
-watch(() => [state.github.publishMode, state.github.token], ensureIdentity)
+watch(() => state.github.token, () => {
+  state.githubLogin = '' // never show the previous token's identity
+  identitySeq += 1 // invalidate any in-flight lookup
+  clearTimeout(identityTimer)
+  identityTimer = setTimeout(ensureIdentity, 600)
+})
+onUnmounted(() => clearTimeout(identityTimer))
 
 const doTest = () => run('Testing connection…', async () => {
+  // Identity first: pins a non-owner's settings before the repo check.
+  const login = await refreshLogin()
   const repo = await testConnection(state.github)
-  const login = await refreshLogin().catch(() => '')
   status.value = `Connected to ${repo.full_name} (default branch: ${repo.default_branch}${repo.private ? ', private' : ''})${login ? ` as @${login}` : ''}.`
   toast('success', `Connected to ${repo.full_name}.`)
 })
@@ -91,6 +111,14 @@ const doLoad = () => run('Loading from GitHub…', async () => {
 
 const doPublish = () => run(isPrMode.value ? 'Submitting for review…' : 'Publishing…', async () => {
   if (errors.value.length) throw new Error(`Fix ${errors.value.length} validation error(s) before publishing.`)
+  // Verify identity before showing the confirm, so the dialog (direct
+  // vs submit-for-review) matches what will actually happen. If this
+  // fails, publishing is refused — direct mode is never attempted
+  // without a verified owner identity (publishFlow re-checks too).
+  try { await refreshLogin() } catch {
+    state.githubLogin = ''
+    throw new Error('Could not verify your GitHub identity, so publishing was refused. Check the token and your connection, then retry.')
+  }
   if (!(await askConfirm(isPrMode.value ? {
     title: 'Submit for review?',
     message: `This commits your changes to your branch (${memberBranch.value || 'content/<your-login>'}) and opens a pull request into ${state.github.branch}. The owner reviews and merges it — the live site updates only after the merge.`,
@@ -122,7 +150,7 @@ function onImport(e: Event) {
 </script>
 <template>
   <div class="space-y-4">
-    <SectionCard title="GitHub connection" subtitle="First-run setup: owner/repository are preset to khalilSarme/kh-tech-portfolio — just paste a fine-grained token scoped to it. Settings + token are stored only on this device (localStorage) and sent only to api.github.com.">
+    <SectionCard title="GitHub connection" subtitle="First-run setup: owner/repository are preset to khalilSarme/kh-tech-portfolio — just paste a fine-grained token scoped to it. Settings + your own token are stored on this device (localStorage, sent to api.github.com for publishing; the same token also sits in the dashboard's HttpOnly sign-in cookie).">
       <div v-if="isMember" class="glass-soft mb-4 rounded-2xl p-4" role="status">
         <p class="flex items-center gap-2 text-sm font-semibold"><AppIcon name="git-pull-request" :size="16" />Team member publishing</p>
         <dl class="mt-2 grid gap-1 text-sm opacity-85 sm:grid-cols-2">

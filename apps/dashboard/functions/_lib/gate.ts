@@ -47,10 +47,17 @@ export interface GateDeps {
   waitUntil?: (promise: Promise<unknown>) => void
 }
 
-export const COOKIE_NAME = 'kh_auth'
+/**
+ * __Host- prefix: the browser only accepts this cookie with Secure,
+ * Path=/ and no Domain attribute, so a subdomain cannot overwrite it.
+ * Renaming from the old `kh_auth` means everyone signs in once more.
+ */
+export const COOKIE_NAME = '__Host-kh_auth'
 const COOKIE_MAX_AGE = 30 * 24 * 60 * 60 // 30 days
 const VALIDATION_CACHE_TTL = 300 // seconds
 const ALLOWLIST_CACHE_TTL = 60 // seconds — owner edits apply within ~1 minute
+const ALLOWLIST_STALE_TTL = 24 * 60 * 60 // serve last-known list on fetch error up to 24h
+const GITHUB_FETCH_TIMEOUT_MS = 5000
 const RATE_LIMIT_MAX = 10
 const RATE_LIMIT_WINDOW = 600 // seconds
 const DEFAULT_ALLOWED = 'khalilSarme'
@@ -84,13 +91,20 @@ export function ownerLogin(env: GateEnv): string {
 export async function fetchRepoAllowlist(env: GateEnv, deps: GateDeps = {}): Promise<Set<string> | null> {
   const { fetchFn, cache, now, waitUntil } = resolveDeps(deps)
   const cacheKey = `https://kh-auth.cache/allowlist/${repoSlug(env)}`
+  let stale: Set<string> | null = null
   if (cache) {
     try {
       const hit = await cache.match(cacheKey)
       if (hit) {
         const data = (await hit.json()) as { logins?: unknown; at?: number }
-        if (Array.isArray(data.logins) && typeof data.at === 'number' && now() - data.at < ALLOWLIST_CACHE_TTL * 1000) {
-          return new Set(data.logins.filter((l): l is string => typeof l === 'string').map((l) => l.toLowerCase()))
+        if (Array.isArray(data.logins) && typeof data.at === 'number') {
+          const logins = new Set(
+            data.logins.filter((l): l is string => typeof l === 'string').map((l) => l.toLowerCase()),
+          )
+          if (now() - data.at < ALLOWLIST_CACHE_TTL * 1000) return logins
+          // Past the fresh TTL: keep as last-known fallback so a raw
+          // GitHub outage does not suddenly drop every member.
+          if (now() - data.at < ALLOWLIST_STALE_TTL * 1000) stale = logins
         }
       }
     } catch { /* fall through to fetch */ }
@@ -98,21 +112,27 @@ export async function fetchRepoAllowlist(env: GateEnv, deps: GateDeps = {}): Pro
   try {
     const res = await fetchFn(`https://raw.githubusercontent.com/${repoSlug(env)}/main/allowlist.json`, {
       headers: { 'User-Agent': 'KH-TECH-Dashboard-Gate' },
+      signal: AbortSignal.timeout(GITHUB_FETCH_TIMEOUT_MS),
     })
-    if (!res.ok) return null
+    // 404 = file genuinely absent/deleted: env + owner fallback applies.
+    // Any other failure (5xx, rate limit, malformed) serves the stale list.
+    if (res.status === 404) return null
+    if (!res.ok) return stale
     const data = (await res.json()) as { logins?: unknown }
-    if (!Array.isArray(data.logins)) return null
+    if (!Array.isArray(data.logins)) return stale
     const logins = data.logins
       .filter((l): l is string => typeof l === 'string' && l.trim().length > 0)
       .map((l) => l.trim().toLowerCase())
     if (cache) {
+      // Cache-Control keeps the entry physically available for the stale
+      // window; freshness is judged by the stored `at` timestamp above.
       waitUntil(cache.put(cacheKey, new Response(JSON.stringify({ logins, at: now() }), {
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ALLOWLIST_CACHE_TTL}` },
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ALLOWLIST_STALE_TTL}` },
       })))
     }
     return new Set(logins)
   } catch {
-    return null
+    return stale
   }
 }
 
@@ -134,18 +154,30 @@ export async function effectiveAllowlist(env: GateEnv, deps: GateDeps = {}): Pro
  * nothing and must stay public so browsers can offer PWA install;
  * the HTML shell, JS, CSS and sw.js stay protected.
  */
+const PUBLIC_PATHS = new Set([
+  '/login',
+  '/auth/login',
+  '/auth/logout',
+  '/manifest.webmanifest',
+  '/favicon.ico',
+  // Exact PWA icon files only (see public/manifest.webmanifest and
+  // pwa-plugin.ts) — never the whole /icons/ prefix.
+  '/icons/icon-1024.png',
+  '/icons/maskable-1024.png',
+  '/icons/apple-touch-icon.png',
+  // License validation from client products (SDK): exact endpoints
+  // only. Admin license API (/api/admin/*) is NOT public: it needs the
+  // gate cookie + owner.
+  '/api/license/activate',
+  '/api/license/validate',
+  '/api/license/public-key',
+])
+
 export function isPublicPath(pathname: string): boolean {
-  return (
-    pathname === '/login' ||
-    pathname === '/auth/login' ||
-    pathname === '/auth/logout' ||
-    // License validation from client products (SDK). Admin license API
-    // (/api/admin/*) is NOT public: it needs the gate cookie + owner.
-    pathname.startsWith('/api/license/') ||
-    pathname === '/manifest.webmanifest' ||
-    pathname === '/favicon.ico' ||
-    pathname.startsWith('/icons/')
-  )
+  // Reject encoded/backslash tricks outright: %2e%2e, %2f, ..\ etc.
+  // must never be normalized into a public path by a downstream layer.
+  if (pathname.includes('%') || pathname.includes('\\')) return false
+  return PUBLIC_PATHS.has(pathname)
 }
 
 export function readCookie(request: Request, name: string): string | null {
@@ -213,7 +245,17 @@ async function githubGet(fetchFn: typeof fetch, path: string, token: string): Pr
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'KH-TECH-Dashboard-Gate',
     },
+    signal: AbortSignal.timeout(GITHUB_FETCH_TIMEOUT_MS),
   })
+}
+
+/** GitHub rate limiting is an upstream failure (502), not a bad token. */
+function isGitHubRateLimited(res: Response): boolean {
+  return (
+    res.status === 429 ||
+    (res.status === 403 &&
+      (res.headers.get('x-ratelimit-remaining') === '0' || res.headers.has('retry-after')))
+  )
 }
 
 export async function validateToken(token: string, env: GateEnv, deps: GateDeps = {}): Promise<Validation> {
@@ -245,6 +287,7 @@ export async function validateToken(token: string, env: GateEnv, deps: GateDeps 
   let login: string
   try {
     const userRes = await githubGet(fetchFn, '/user', token)
+    if (isGitHubRateLimited(userRes)) return { ok: false, status: 502, error: 'github-unreachable' }
     if (userRes.status === 401) return { ok: false, status: 401, error: 'invalid-token' }
     if (!userRes.ok) return { ok: false, status: 502, error: 'github-unreachable' }
     const user = (await userRes.json()) as { login?: string }
@@ -260,6 +303,9 @@ export async function validateToken(token: string, env: GateEnv, deps: GateDeps 
 
   try {
     const repoRes = await githubGet(fetchFn, `/repos/${repoSlug(env)}`, token)
+    // Rate-limited repo check: upstream failure — the caller keeps the
+    // session cookie instead of treating the member as unauthorized.
+    if (isGitHubRateLimited(repoRes)) return { ok: false, status: 502, error: 'github-unreachable' }
     // A fine-grained PAT not scoped to this repo gets 404; a token
     // without Contents write still shows the repo but push !== true
     // for read-only collaborators.
@@ -296,40 +342,83 @@ export async function validateToken(token: string, env: GateEnv, deps: GateDeps 
 /* Login rate limiting (best-effort, per IP, Cache API counter)        */
 /* ------------------------------------------------------------------ */
 
-async function rateLimited(request: Request, deps: GateDeps): Promise<boolean> {
-  const { cache, now, waitUntil } = resolveDeps(deps)
-  if (!cache) return false
-  const ip =
-    request.headers.get('cf-connecting-ip') ??
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    'unknown'
-  const key = `https://kh-auth.cache/rate/${await sha256Hex(ip)}`
+/**
+ * Client IP for rate limiting. Only cf-connecting-ip is trusted (set by
+ * Cloudflare itself); x-forwarded-for is client-spoofable and ignored.
+ * Without it (local dev/tests) all attempts share one 'unknown' bucket.
+ */
+function clientIp(request: Request): string {
+  return request.headers.get('cf-connecting-ip')?.trim() || 'unknown'
+}
+
+async function rateLimitKey(request: Request): Promise<string> {
+  return `https://kh-auth.cache/rate/${await sha256Hex(clientIp(request))}`
+}
+
+async function readRateLimit(
+  request: Request,
+  deps: GateDeps,
+): Promise<{ count: number; start: number } | null> {
+  const { cache, now } = resolveDeps(deps)
+  if (!cache) return null
   const nowSec = Math.floor(now() / 1000)
-  let count = 0
-  let start = nowSec
   try {
-    const hit = await cache.match(key)
+    const hit = await cache.match(await rateLimitKey(request))
     if (hit) {
       const data = (await hit.json()) as { count?: number; start?: number }
       if (typeof data.count === 'number' && typeof data.start === 'number' && nowSec - data.start < RATE_LIMIT_WINDOW) {
-        count = data.count
-        start = data.start
+        return { count: data.count, start: data.start }
       }
     }
   } catch {
-    return false // never lock out on cache trouble
+    return null // never lock out on cache trouble
   }
-  count += 1
-  const remaining = Math.max(1, RATE_LIMIT_WINDOW - (nowSec - start))
-  waitUntil(
-    cache.put(
-      key,
-      new Response(JSON.stringify({ count, start }), {
+  return { count: 0, start: nowSec }
+}
+
+/** True when this IP already has too many FAILED logins in the window. */
+async function rateLimited(request: Request, deps: GateDeps): Promise<boolean> {
+  const state = await readRateLimit(request, deps)
+  return state !== null && state.count >= RATE_LIMIT_MAX
+}
+
+/** Count one failed login. Successful logins never count. */
+async function recordFailedLogin(request: Request, deps: GateDeps): Promise<void> {
+  const { cache, now } = resolveDeps(deps)
+  if (!cache) return
+  const state = await readRateLimit(request, deps)
+  if (!state) return
+  const nowSec = Math.floor(now() / 1000)
+  const remaining = Math.max(1, RATE_LIMIT_WINDOW - (nowSec - state.start))
+  try {
+    // Awaited (not waitUntil) so the next attempt reliably sees it.
+    await cache.put(
+      await rateLimitKey(request),
+      new Response(JSON.stringify({ count: state.count + 1, start: state.start }), {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${remaining}` },
       }),
-    ),
-  )
-  return count > RATE_LIMIT_MAX
+    )
+  } catch { /* best-effort */ }
+}
+
+/**
+ * CSRF defense for the auth POSTs (on top of SameSite=Strict): when the
+ * browser sends Origin and/or Sec-Fetch-Site, they must say same-origin.
+ * Requests with neither header (non-browser clients, older browsers)
+ * are allowed — they cannot be a cross-site form post.
+ */
+export function isSameOriginPost(request: Request): boolean {
+  const secFetchSite = request.headers.get('sec-fetch-site')
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') return false
+  const origin = request.headers.get('origin')
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== new URL(request.url).origin) return false
+    } catch {
+      return false
+    }
+  }
+  return true
 }
 
 /* ------------------------------------------------------------------ */
@@ -340,15 +429,26 @@ function wantsJson(request: Request): boolean {
   return (request.headers.get('accept') ?? '').includes('application/json')
 }
 
+const SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+}
+
 function json(body: unknown, status: number, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extraHeaders },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...extraHeaders },
   })
 }
 
 function redirect(location: string, status: number, extraHeaders: Record<string, string> = {}): Response {
-  return new Response(null, { status, headers: { Location: location, 'Cache-Control': 'no-store', ...extraHeaders } })
+  return new Response(null, {
+    status,
+    headers: { Location: location, 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...extraHeaders },
+  })
 }
 
 /* ------------------------------------------------------------------ */
@@ -392,6 +492,7 @@ export async function handleMiddleware(
 
 export async function handleLogin(request: Request, env: GateEnv, deps: GateDeps = {}): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405)
+  if (!isSameOriginPost(request)) return json({ error: 'forbidden-origin' }, 403)
 
   if (await rateLimited(request, deps)) {
     return wantsJson(request)
@@ -413,11 +514,15 @@ export async function handleLogin(request: Request, env: GateEnv, deps: GateDeps
     token = ''
   }
   if (!token) {
+    await recordFailedLogin(request, deps)
     return wantsJson(request) ? json({ error: 'missing-token' }, 400) : redirect('/login?error=missing', 303)
   }
 
   const result = await validateToken(token, env, deps)
   if (!result.ok) {
+    // Only genuine failures count toward the rate limit — a GitHub
+    // outage (502) must not lock members out, and successes never count.
+    if (result.status !== 502) await recordFailedLogin(request, deps)
     if (wantsJson(request)) return json({ error: result.error }, result.status)
     const code = result.status === 401 ? 'invalid' : result.status === 403 ? 'forbidden' : 'upstream'
     return redirect(`/login?error=${code}`, 303)
@@ -429,6 +534,7 @@ export async function handleLogin(request: Request, env: GateEnv, deps: GateDeps
 
 export async function handleLogout(request: Request, env: GateEnv, deps: GateDeps = {}): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405)
+  if (!isSameOriginPost(request)) return json({ error: 'forbidden-origin' }, 403)
   const { cache, waitUntil } = resolveDeps(deps)
   const token = readCookie(request, COOKIE_NAME)
   if (token && cache) {
@@ -552,6 +658,8 @@ export function loginPage(request: Request): Response {
       'Cache-Control': 'no-store',
       'X-Robots-Tag': 'noindex, nofollow',
       'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
       'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy':
         "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",

@@ -22,11 +22,10 @@ initialize it once, as early as possible on page load:
   import { initLicense } from './kh-license.js';
 
   const status = await initLicense({
-    apiUrl: 'https://<private-license-host>/api/license', // supplied by the owner
+    apiUrl: 'https://kh-tech-dashboard.pages.dev/api/license',
     licenseKey: 'KH-XXXX-XXXX-XXXX', // the customer's key
     product: 'my-app',               // product id from the License Manager
-    publicKey: 'MCowBQYDK2VwAyEA...', // from GET /api/license/public-key
-    graceDays: 7,
+    publicKey: 'MCowBQYDK2VwAyEA...', // from GET /api/license/public-key (required)
     contact: 'support@your-domain.com',
     onStatus: (s) => {
       // React to changes: enable/disable features, show plan info, etc.
@@ -63,7 +62,8 @@ dispatched as a `kh-license-status` window event) looks like:
   active: true,
   reason: 'ok',            // or revoked / expired / domain-mismatch /
                            // activation-limit / invalid-key / missing-key /
-                           // invalid-token / grace-expired / offline
+                           // invalid-token / grace-expired / offline /
+                           // config-error / clock-rollback / device-mismatch
   plan: 'trial',           // plan from the server/token, or null
   expiresAt: '2027-01-07T00:00:00.000Z', // ISO string or null (perpetual)
   graceUntil: '2027-01-01T00:00:00.000Z',
@@ -79,11 +79,11 @@ dispatched as a `kh-license-status` window event) looks like:
 
 | Option       | Type     | Default                                              | Description |
 |--------------|----------|------------------------------------------------------|-------------|
-| `apiUrl`     | string   | `/api/license` (same origin)                          | License API base URL — pass the private License Manager host supplied by the owner. A full `.../validate` or `.../activate` URL is also accepted and normalized. |
+| `apiUrl`     | string   | `https://kh-tech-dashboard.pages.dev/api/license`    | License API base URL. Must be HTTPS (plain HTTP is accepted only for `localhost` development); otherwise the SDK locks with `config-error`. A full `.../validate` or `.../activate` URL is also accepted and normalized. |
 | `licenseKey` | string   | none                                                 | The customer's license key. If omitted, the lock overlay asks for one. A key entered in the overlay overrides this value and is remembered in `localStorage`. |
 | `product`    | string   | `kh-tech-app`                                        | Product identifier registered in the License Manager. Also namespaces this SDK's storage keys, so several licensed apps can share one origin. |
-| `publicKey`  | string   | none                                                 | Base64-encoded SPKI (DER) Ed25519 public key used to verify token signatures. See "Embedding the public key" below. |
-| `graceDays`  | number   | `7`                                                  | Offline grace period in days after the last successful validation. |
+| `publicKey`  | string   | **required**                                         | Base64-encoded SPKI (DER) Ed25519 public key used to verify token signatures. Missing, placeholder, or malformed values fail closed with `config-error` — the app never unlocks. See "Embedding the public key" below. |
+| `graceDays`  | number   | ignored                                              | Deprecated. Offline grace comes only from the signed token's `grace_until` claim (server-issued, 7 days, never past expiry). |
 | `contact`    | string   | none                                                 | Support contact shown on the lock screen: an email address (rendered as a `mailto:` link) or an `https://` URL. |
 | `onStatus`   | function | none                                                 | Called with the status object on startup and on every change. |
 
@@ -101,24 +101,38 @@ dispatched as a `kh-license-status` window event) looks like:
 - **Token caching.** On success the signed token
   (`base64url(payloadJson).base64url(ed25519Signature)`, payload
   `{ license_id, plan, expires_at, domain, device_id, iat, grace_until }`
-  in epoch seconds) and the validation time are cached in `localStorage`
-  under `kh-license:<product>:token` and `...:lastOkAt`.
-- **Signature check.** When `publicKey` is configured, the Ed25519 signature
-  is verified with WebCrypto before the token is trusted or cached; a token
-  that fails verification locks the app with reason `invalid-token`. The
-  signature is checked over the raw payload JSON bytes, falling back to the
-  base64url payload segment, so either server signing convention verifies.
-  If `publicKey` is missing or an obvious placeholder (for example
-  `REPLACE_WITH_...`), or the browser's WebCrypto has no Ed25519 support,
-  signature verification is skipped and only the payload's expiry and grace
-  rules are honored. Ship the real key in production.
-- **Offline grace (7 days by default).** If the request fails (network
+  in epoch seconds) is cached in `localStorage` under
+  `kh-license:<product>:token`. The SDK also stores the largest timestamp
+  it has ever seen (`...:maxSeenAt`) for the clock-rollback guard below.
+- **Signature check (fail closed).** The Ed25519 signature is verified with
+  WebCrypto before a token is trusted or cached — on a fresh server
+  response AND for the cached token at startup/offline, since
+  `localStorage` is attacker-controlled. A token that fails verification
+  locks the app with reason `invalid-token`; editing the cached payload
+  (for example to extend grace) therefore never unlocks. The signature is
+  checked over the raw payload JSON bytes, falling back to the base64url
+  payload segment, so either server signing convention verifies. If
+  `publicKey` is missing, an obvious placeholder (for example
+  `REPLACE_WITH_...`), malformed, or the browser's WebCrypto has no
+  Ed25519 support, the SDK locks with reason `config-error` and a clear
+  message — verification is never skipped. Status fields (plan, expiry,
+  grace) always come from the verified payload, never from the unsigned
+  JSON fields around the token. Tokens missing `license_id`, `iat`, or
+  `grace_until` claims are rejected, and the token's `domain` / `device_id`
+  claims must match this page's hostname and this browser's device id
+  when present.
+- **Offline grace (signed, 7 days).** If the request fails (network
   error, timeout after 10 seconds, or a 5xx response), the app stays usable
-  while the current time is before the token's `grace_until` or
-  `lastOkAt + graceDays`, whichever is later. Grace never extends the
+  only while the current time is before the signed token's `grace_until`.
+  Nothing in local storage can extend grace. Grace never extends the
   license itself: past `expires_at` the app locks as `expired` even offline.
   A 14-day trial therefore works fully offline for up to 7 days after its
   last successful check, but not past day 14.
+- **Clock-rollback guard.** If the device clock is set back more than
+  24 hours behind the largest timestamp the SDK has ever seen, offline
+  evaluation locks with reason `clock-rollback` instead of stretching
+  grace. A fresh online validation re-anchors the guard from the signed
+  token's `iat`, so correcting the clock and reconnecting recovers.
 - **Definitive answers lock immediately.** A `403` (or other 4xx) with
   `{ ok: false, error: 'revoked' | 'expired' | 'domain-mismatch' |
   'activation-limit' | 'invalid-key' }` locks the app at once, even inside
@@ -136,10 +150,11 @@ dispatched as a `kh-license-status` window event) looks like:
   stays open, and again when the tab becomes visible after 24+ hours.
   Call `status.revalidate()` (or `KHLicense.revalidate()`) to force a check,
   for example after a renewal payment.
-- **No lock flash.** A still-valid cached token unlocks immediately on load
-  while the server check runs in the background; a cached token that is
-  already expired or past grace locks immediately and unlocks again if the
-  server now accepts it (for example after renewal).
+- **Verified startup.** On load the cached token is signature-verified
+  first; only a verified, still-in-grace token unlocks while the server
+  check runs in the background. A tampered, expired, or past-grace cached
+  token locks immediately and unlocks again if the server now accepts the
+  key (for example after renewal).
 
 ## Embedding the public key
 
@@ -150,8 +165,7 @@ the same form WebCrypto's `importKey('spki', ...)` expects. Fetch it
 once from the License Manager and paste it into the SDK config:
 
 ```sh
-# <private-license-host> is supplied by the owner (not published in this repo)
-curl https://<private-license-host>/api/license/public-key
+curl https://kh-tech-dashboard.pages.dev/api/license/public-key
 # { "ok": true, "public_key": "MCowBQYDK2VwAyEA..." }
 ```
 
@@ -174,10 +188,13 @@ npx serve packages/license-sdk
 ```
 
 The demo defaults to a mocked API returning an active trial with 5 days
-left (lock-free, expiry banner visible). Links on the page switch to mocked
-revoked / expired / offline states - on a lock screen, enter `DEMO-ACTIVE`
-to unlock - or to the real API with a placeholder key, which locks with an
-invalid-key message until a real key is entered.
+left (lock-free, expiry banner visible). The mock generates a throwaway
+Ed25519 keypair in the page and signs its tokens for real, because the SDK
+fails closed on a placeholder public key. Links on the page switch to
+mocked revoked / expired / offline states - on a lock screen, enter
+`DEMO-ACTIVE` to unlock - or to the real API, which ships with a
+placeholder public key and therefore locks with a configuration error
+until the real KH-TECH public key (and a real license key) are pasted in.
 
 ## Honest limits
 
@@ -198,5 +215,7 @@ This SDK is a deterrent, not a vault:
 ## Exported helpers
 
 For tests and advanced integrations the module also exports pure helpers:
-`parseToken`, `evaluateToken`, `verifyTokenSignature`, `normalizeApiUrl`,
+`parseToken`, `evaluateToken`, `evaluateVerifiedToken` (the only
+unlocking evaluation: signature first, then claims),
+`verifyTokenSignature`, `normalizeApiUrl`, `isSecureApiUrl`,
 `isPlaceholderPublicKey`, `toEpochMs`, and `REASON_TEXT`.

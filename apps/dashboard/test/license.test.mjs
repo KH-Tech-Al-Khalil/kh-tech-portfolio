@@ -10,6 +10,7 @@ await build({
   bundle: true, format: 'esm', outfile, logLevel: 'silent',
 })
 const lic = await import(outfile)
+const sdk = await import(new URL('../../../packages/license-sdk/kh-license.js', import.meta.url))
 
 /* ---------------- in-memory fake D1 ---------------- */
 function fakeDb() {
@@ -30,9 +31,23 @@ function fakeDb() {
           return {}
         }
         if (sql.startsWith('INSERT INTO activations')) {
-          const [id, license_id, device_id, domain, first_seen, last_seen] = binds
-          activations.push({ id, license_id, device_id, domain, first_seen, last_seen })
-          return {}
+          // Atomic form: INSERT ... SELECT ... WHERE status/expiry/cap
+          // ON CONFLICT (license_id, device_id) DO UPDATE last_seen.
+          const [id, device_id, domain, first_seen, last_seen, license_id, nowIso] = binds
+          const licRow = licenses.get(license_id)
+          const mine = activations.filter((a) => a.license_id === license_id)
+          const existingAct = mine.find((a) => a.device_id === device_id)
+          const allowed = licRow && licRow.status === 'active'
+            && (!licRow.expires_at || licRow.expires_at > nowIso)
+            && (existingAct || mine.length < licRow.max_activations)
+          if (!allowed) return { meta: { changes: 0 } }
+          if (existingAct) {
+            existingAct.last_seen = last_seen
+            existingAct.domain = domain ?? existingAct.domain
+          } else {
+            activations.push({ id, license_id, device_id, domain, first_seen, last_seen })
+          }
+          return { meta: { changes: 1 } }
         }
         if (sql.startsWith('INSERT OR IGNORE INTO settings')) {
           const [key, value, updated_at] = binds
@@ -134,14 +149,16 @@ const env = {
 }
 let now = Date.parse('2026-12-24T12:00:00Z')
 const deps = { fetchFn: mockFetch, cache: null, now: () => now, waitUntil: (p) => p }
-const ORIGIN = 'https://dashboard.example.test'
-const adminReq = (path, method, token, body) => new Request(ORIGIN + path, {
+const ORIGIN = 'https://kh-tech-dashboard.pages.dev'
+const adminReq = (path, method, token, body, extraHeaders = {}) => new Request(ORIGIN + path, {
   method,
-  headers: { 'Content-Type': 'application/json', ...(token ? { Cookie: `kh_auth=${token}` } : {}) },
-  ...(body ? { body: JSON.stringify(body) } : {}),
+  headers: { 'Content-Type': 'application/json', ...(token ? { Cookie: `__Host-kh_auth=${token}` } : {}), ...extraHeaders },
+  ...(body !== undefined ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {}),
 })
-const publicReq = (path, body) => new Request(ORIGIN + path, {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+const publicReq = (path, body, extraHeaders = {}) => new Request(ORIGIN + path, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...extraHeaders },
+  body: typeof body === 'string' ? body : JSON.stringify(body),
 })
 
 let passed = 0
@@ -301,6 +318,259 @@ let trialKey, trialId
   const list = await (await lic.handleAdminLicenses(adminReq('/api/admin/licenses', 'GET', 'pat-owner'), autoEnv, autoDeps)).json()
   check('admin list configured without secret + exposes public key only',
     list.configured === true && list.publicKey === storedPair.publicKey && !JSON.stringify(list).includes(storedPair.privateKey))
+}
+
+
+/* 10. Domain normalization + wildcard binding */
+{
+  check('normalize: URL + www + trailing dot + port',
+    lic.normalizeDomain('https://www.Acme.com.:8443/path') === 'acme.com')
+  check('normalize: punycode', lic.normalizeDomain('münchen.de') === 'xn--mnchen-3ya.de')
+  check('normalize: localhost allowed', lic.normalizeDomain('http://localhost:5173') === 'localhost')
+  check('normalize: invalid labels rejected',
+    lic.parseDomain('-bad-.com').invalid && lic.parseDomain('bad_domain.com').invalid
+    && lic.parseDomain('nodot').invalid && lic.parseDomain('a..com').invalid)
+  check('normalize: empty is not invalid',
+    lic.parseDomain('').domain === null && !lic.parseDomain('').invalid
+    && lic.parseDomain(null).domain === null && !lic.parseDomain(null).invalid)
+  check('wildcard: preserved for bound domains only',
+    lic.normalizeDomain('*.Example.com', { allowWildcard: true }) === '*.example.com'
+    && lic.parseDomain('*.example.com').invalid
+    && lic.parseDomain('*.com', { allowWildcard: true }).invalid
+    && lic.parseDomain('foo.*.example.com', { allowWildcard: true }).invalid)
+  check('wildcard match: one label only',
+    lic.domainMatches('*.example.com', 'app.example.com')
+    && !lic.domainMatches('*.example.com', 'example.com')
+    && !lic.domainMatches('*.example.com', 'a.b.example.com')
+    && !lic.domainMatches('*.example.com', 'appexample.com'))
+
+  const wild = await lic.issueLicense(db, {
+    clientName: 'Wild', projectName: 'Wild app', plan: 'subscription', boundDomain: '*.wild.example.com',
+  }, 'khalilSarme', now)
+  const sub = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: wild.key, deviceId: 'w1', domain: 'app.wild.example.com',
+  }), env, deps)
+  check('wildcard bound: subdomain validates', sub.status === 200)
+  const subData = await sub.json()
+  const subPayload = JSON.parse(Buffer.from(subData.token.split('.')[0], 'base64url').toString())
+  check('wildcard token claim is concrete subdomain', subPayload.domain === 'app.wild.example.com')
+  const apex = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: wild.key, deviceId: 'w2', domain: 'wild.example.com',
+  }), env, deps)
+  check('wildcard bound: apex mismatch', apex.status === 403 && (await apex.json()).error === 'domain-mismatch')
+
+  const badBound = await lic.handleAdminLicenses(adminReq('/api/admin/licenses', 'POST', 'pat-owner', {
+    clientName: 'Bad', projectName: 'Bad', plan: 'trial', boundDomain: 'not a domain!',
+  }), env, deps)
+  check('invalid bound domain -> 400, never silently unbound',
+    badBound.status === 400 && (await badBound.json()).error === 'invalid-domain')
+}
+
+/* 11. Origin header domain overrides body domain */
+{
+  const spoof = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: trialKey, deviceId: 'browser-1', domain: 'acme.com',
+  }, { Origin: 'https://evil.com' }), env, deps)
+  check('Origin mismatch beats body domain -> domain-mismatch',
+    spoof.status === 403 && (await spoof.json()).error === 'domain-mismatch')
+  const honest = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: trialKey, deviceId: 'browser-1', domain: 'evil.com',
+  }, { Origin: 'https://www.acme.com' }), env, deps)
+  check('Origin match wins over wrong body domain', honest.status === 200)
+  const noOrigin = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: trialKey, deviceId: 'browser-1', domain: 'acme.com',
+  }), env, deps)
+  check('no Origin (curl) still uses body domain', noOrigin.status === 200)
+  const badOrigin = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: trialKey, deviceId: 'browser-1', domain: 'acme.com',
+  }, { Origin: 'null' }), env, deps)
+  check('unparseable Origin -> 400', badOrigin.status === 400)
+}
+
+/* 12. Body/field caps + invalid keys write no audit row */
+{
+  const auditBefore = db.audit.length
+  const bogus = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: 'KHT-1111-1111-1111-1111', deviceId: 'x', domain: 'acme.com',
+  }), env, deps)
+  check('invalid key still 403', bogus.status === 403)
+  check('invalid key writes no audit row', db.audit.length === auditBefore)
+
+  const big = await lic.handlePublicLicense(publicReq('/api/license/validate',
+    JSON.stringify({ licenseKey: trialKey, deviceId: 'browser-1', pad: 'x'.repeat(5000) })), env, deps)
+  check('oversized body -> 413', big.status === 413 && (await big.json()).error === 'body-too-large')
+  const longKey = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: 'K'.repeat(200), deviceId: 'browser-1',
+  }), env, deps)
+  check('overlong licenseKey -> 400', longKey.status === 400 && (await longKey.json()).error === 'field-too-long')
+  const longDevice = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: trialKey, deviceId: 'd'.repeat(201),
+  }), env, deps)
+  check('overlong deviceId -> 400', longDevice.status === 400)
+  const badDomain = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: trialKey, deviceId: 'browser-1', domain: 'bad_domain!',
+  }), env, deps)
+  check('invalid body domain -> 400', badDomain.status === 400 && (await badDomain.json()).error === 'invalid-domain')
+}
+
+/* 13. Atomic activation: concurrent devices cannot exceed the cap, no 500 */
+{
+  const one = await lic.issueLicense(db, {
+    clientName: 'Race', projectName: 'Race app', plan: 'trial', maxActivations: 1,
+  }, 'khalilSarme', now)
+  const results = await Promise.all(['race-1', 'race-2', 'race-3'].map((deviceId) =>
+    lic.handlePublicLicense(publicReq('/api/license/activate', { licenseKey: one.key, deviceId }), env, deps)))
+  const statuses = results.map((r) => r.status).sort()
+  check('concurrent activations: exactly one wins, rest 403 (no 500)',
+    JSON.stringify(statuses) === JSON.stringify([200, 403, 403]))
+  check('activation count never exceeds cap',
+    db.activations.filter((a) => a.license_id === one.license.id).length === 1)
+  const winner = db.activations.find((a) => a.license_id === one.license.id).device_id
+  const sameDevice = await Promise.all([1, 2].map(() =>
+    lic.handlePublicLicense(publicReq('/api/license/validate', { licenseKey: one.key, deviceId: winner }), env, deps)))
+  check('concurrent same-device heartbeat: both ok, one row',
+    sameDevice.every((r) => r.status === 200)
+    && db.activations.filter((a) => a.license_id === one.license.id).length === 1)
+}
+
+/* 14. Admin: CSRF origin check, NaN guards, audit snapshots */
+{
+  const crossOrigin = await lic.handleAdminLicenses(adminReq('/api/admin/licenses', 'POST', 'pat-owner', {
+    clientName: 'CSRF', projectName: 'CSRF', plan: 'trial',
+  }, { Origin: 'https://evil.example.com' }), env, deps)
+  check('admin mutation cross-origin -> 403', crossOrigin.status === 403
+    && (await crossOrigin.json()).error === 'cross-origin-forbidden')
+  const crossSite = await lic.handleAdminLicenses(
+    adminReq(`/api/admin/licenses/${trialId}/revoke`, 'POST', 'pat-owner', {}, { 'Sec-Fetch-Site': 'cross-site' }), env, deps)
+  check('admin mutation Sec-Fetch-Site cross-site -> 403', crossSite.status === 403)
+  const sameOrigin = await lic.handleAdminLicenses(
+    adminReq(`/api/admin/licenses/${trialId}/reactivate`, 'POST', 'pat-owner', {},
+      { Origin: ORIGIN, 'Sec-Fetch-Site': 'same-origin' }), env, deps)
+  check('admin mutation same-origin ok', sameOrigin.status === 200)
+
+  for (const [field, body] of [
+    ['durationDays', { clientName: 'N', projectName: 'N', plan: 'trial', durationDays: 'abc' }],
+    ['maxActivations', { clientName: 'N', projectName: 'N', plan: 'trial', maxActivations: 'many' }],
+  ]) {
+    const res = await lic.handleAdminLicenses(adminReq('/api/admin/licenses', 'POST', 'pat-owner', body), env, deps)
+    check(`admin issue non-numeric ${field} -> 400`, res.status === 400)
+  }
+  const badRenew = await lic.handleAdminLicenses(
+    adminReq(`/api/admin/licenses/${trialId}/renew`, 'POST', 'pat-owner', { days: 'forever' }), env, deps)
+  check('admin renew non-numeric days -> 400', badRenew.status === 400)
+  let nanThrew = false
+  try {
+    await lic.issueLicense(db, { clientName: 'N', projectName: 'N', plan: 'trial', durationDays: NaN }, 'khalilSarme', now)
+  } catch (e) { nanThrew = e instanceof RangeError }
+  check('issueLicense NaN duration throws', nanThrew)
+  try {
+    await lic.issueLicense(db, { clientName: 'N', projectName: 'N', plan: 'trial', maxActivations: Infinity }, 'khalilSarme', now)
+    nanThrew = false
+  } catch (e) { nanThrew = e instanceof RangeError }
+  check('issueLicense Infinity maxActivations throws', nanThrew)
+
+  const snap = await lic.issueLicense(db, {
+    clientName: 'Snap Co', projectName: 'Snap App', plan: 'trial',
+  }, 'khalilSarme', now)
+  await lic.handleAdminLicenses(adminReq(`/api/admin/licenses/${snap.license.id}/revoke`, 'POST', 'pat-owner',
+    { reason: 'non-payment' }), env, deps)
+  const revokeAudit = db.audit.find((a) => a.event === 'license.revoked' && a.license_id === snap.license.id)
+  check('revoke audit snapshots client/project/prefix + reason',
+    revokeAudit && revokeAudit.detail.includes('Snap Co') && revokeAudit.detail.includes('Snap App')
+    && revokeAudit.detail.includes(snap.key.slice(0, 8)) && revokeAudit.detail.includes('non-payment'))
+  await lic.handleAdminLicenses(adminReq(`/api/admin/licenses/${snap.license.id}`, 'DELETE', 'pat-owner'), env, deps)
+  const deleteAudit = db.audit.find((a) => a.event === 'license.deleted' && a.license_id === snap.license.id)
+  check('delete audit snapshots client/project/prefix',
+    deleteAudit && deleteAudit.detail.includes('Snap Co') && deleteAudit.detail.includes('Snap App')
+    && deleteAudit.detail.includes(snap.key.slice(0, 8)))
+}
+
+/* 15. Malformed stored keypair -> loud 503, no divergent regeneration */
+{
+  const badDb = fakeDb()
+  badDb.settings.set('signing_keypair', { key: 'signing_keypair', value: '{"privateKey":123}', updated_at: '' })
+  const badEnv = { ALLOWED_LOGINS: env.ALLOWED_LOGINS, GITHUB_REPO: env.GITHUB_REPO, DB: badDb }
+  const badDeps = { ...deps, db: badDb }
+  const issued = await lic.issueLicense(badDb, { clientName: 'BadKey', projectName: 'BadKey', plan: 'trial' }, 'khalilSarme', now)
+  const res = await lic.handlePublicLicense(publicReq('/api/license/validate', {
+    licenseKey: issued.key, deviceId: 'd1',
+  }), badEnv, badDeps)
+  check('malformed settings keypair -> 503', res.status === 503
+    && (await res.json()).error === 'license-server-not-configured')
+  check('malformed keypair not overwritten with a divergent pair',
+    badDb.settings.get('signing_keypair').value === '{"privateKey":123}')
+  const keyRes = await lic.handleLicensePublicKey(new Request(ORIGIN + '/api/license/public-key'), badEnv, badDeps)
+  check('public-key with malformed keypair -> 503', keyRes.status === 503)
+  const listRes = await lic.handleAdminLicenses(adminReq('/api/admin/licenses', 'GET', 'pat-owner'), badEnv, badDeps)
+  check('admin list with malformed keypair -> 503', listRes.status === 503)
+}
+
+/* 16. SDK: verified-token evaluation (tamper, placeholder, claims, clock) */
+{
+  const nowSec = Math.floor(now / 1000)
+  const payload = {
+    license_id: 'lic_test', plan: 'trial', expires_at: nowSec + 14 * 86400,
+    domain: 'acme.com', device_id: 'browser-1', iat: nowSec, grace_until: nowSec + 7 * 86400,
+  }
+  const sign = async (p) => {
+    const bytes = new TextEncoder().encode(JSON.stringify(p))
+    const sig = await crypto.subtle.sign('Ed25519', pair.privateKey, bytes)
+    return `${Buffer.from(bytes).toString('base64url')}.${Buffer.from(sig).toString('base64url')}`
+  }
+  const good = await sign(payload)
+  const okEval = await sdk.evaluateVerifiedToken(good, publicKey, now,
+    { expectedDomain: 'www.acme.com', expectedDeviceId: 'browser-1' })
+  check('SDK verified token unlocks', okEval.active && okEval.reason === 'ok')
+
+  // Tampered cached token: payload edited to extend grace, old signature.
+  const [payloadB64, sigB64] = good.split('.')
+  const tamperedPayload = { ...JSON.parse(Buffer.from(payloadB64, 'base64url').toString()), grace_until: nowSec + 3650 * 86400, expires_at: null }
+  const tampered = `${Buffer.from(JSON.stringify(tamperedPayload)).toString('base64url')}.${sigB64}`
+  const tamperEval = await sdk.evaluateVerifiedToken(tampered, publicKey, now, {})
+  check('SDK tampered cached token does not unlock', !tamperEval.active && tamperEval.reason === 'invalid-token')
+
+  const placeholderEval = await sdk.evaluateVerifiedToken(good, 'REPLACE_WITH_BASE64_SPKI_ED25519_PUBLIC_KEY', now, {})
+  check('SDK placeholder public key fails closed (config-error)',
+    !placeholderEval.active && placeholderEval.reason === 'config-error')
+  const missingKeyEval = await sdk.evaluateVerifiedToken(good, undefined, now, {})
+  check('SDK missing public key fails closed (config-error)',
+    !missingKeyEval.active && missingKeyEval.reason === 'config-error')
+  check('SDK verifyTokenSignature placeholder -> false',
+    (await sdk.verifyTokenSignature(good, 'REPLACE_ME')) === false)
+
+  for (const field of ['license_id', 'iat', 'grace_until']) {
+    const incomplete = { ...payload }
+    delete incomplete[field]
+    const evald = await sdk.evaluateVerifiedToken(await sign(incomplete), publicKey, now, {})
+    check(`SDK token missing ${field} rejected`, !evald.active && evald.reason === 'invalid-token')
+  }
+
+  // Grace comes from the signed claim only: a recent lastOkAt must not extend it.
+  const gracePast = sdk.evaluateToken(
+    { ...payload, grace_until: nowSec - 3600 }, now, { lastOkAtMs: now, graceDays: 7 })
+  check('SDK lastOkAt does not extend signed grace', !gracePast.active && gracePast.reason === 'grace-expired')
+  const graceCapped = sdk.evaluateToken(
+    { ...payload, expires_at: nowSec + 86400, grace_until: nowSec + 30 * 86400 }, now, {})
+  check('SDK grace capped at expiry', graceCapped.graceUntilMs === (nowSec + 86400) * 1000)
+
+  const wrongDomain = await sdk.evaluateVerifiedToken(good, publicKey, now, { expectedDomain: 'evil.com' })
+  check('SDK domain claim mismatch locks', !wrongDomain.active && wrongDomain.reason === 'domain-mismatch')
+  const wrongDevice = await sdk.evaluateVerifiedToken(good, publicKey, now, { expectedDeviceId: 'other-device' })
+  check('SDK device claim mismatch locks', !wrongDevice.active && wrongDevice.reason === 'device-mismatch')
+
+  const rolledBack = await sdk.evaluateVerifiedToken(good, publicKey, now,
+    { maxSeenAtMs: now + 3 * 86400000 })
+  check('SDK large clock rollback locks', !rolledBack.active && rolledBack.reason === 'clock-rollback')
+  const smallDrift = await sdk.evaluateVerifiedToken(good, publicKey, now,
+    { maxSeenAtMs: now + 3600000 })
+  check('SDK small clock drift still unlocks', smallDrift.active)
+
+  check('SDK https apiUrl required except localhost',
+    sdk.isSecureApiUrl('https://kh-tech-dashboard.pages.dev/api/license')
+    && !sdk.isSecureApiUrl('http://kh-tech-dashboard.pages.dev/api/license')
+    && sdk.isSecureApiUrl('http://localhost:8788/api/license')
+    && sdk.isSecureApiUrl('http://127.0.0.1:8788/api/license')
+    && !sdk.isSecureApiUrl('not a url'))
 }
 
 console.log(`\nAll ${passed} license checks passed.`)
