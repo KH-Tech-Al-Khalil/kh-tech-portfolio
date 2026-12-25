@@ -1,2 +1,16 @@
 # SPA fallback (section routing is hash-based, but deep links still resolve).
+#
+# NOTE: Cloudflare Pages _redirects does NOT support 404 rewrites
+# (only 200 rewrites and 301/302/303/307/308 redirects — see
+# https://developers.cloudflare.com/pages/configuration/redirects),
+# so explicit "/icons/* 404"-style rules cannot be expressed here and
+# would be ignored. The login-gate middleware is the enforcement layer
+# instead: functions/_lib/gate.ts isPublicPath() allows only exact
+# public paths (the three icon files, manifest, /login, /auth/*, and
+# the three /api/license/* endpoints), so unauthenticated requests
+# under /icons/, /api/ or /auth/ get 401 / a login redirect and never
+# receive the app shell. Defined /api/* and /auth/* Functions routes
+# also take precedence over this fallback. An authenticated member
+# hitting an unknown path may receive the shell, which contains no
+# data by itself.
 /* /index.html 200

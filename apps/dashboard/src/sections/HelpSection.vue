@@ -37,7 +37,7 @@ import { discardDraft, goSection, resetToSeed, siteUrl, state } from '../lib/sto
 
     <SectionCard title="Security">
       <ul class="list-inside list-disc space-y-2 text-sm leading-relaxed opacity-90">
-        <li>Your token never leaves this device except in requests to <strong>api.github.com</strong>. It is stored only in localStorage on this device.</li>
+        <li>Your own token is stored in two places on this device: in <strong>localStorage</strong> (the Publish / GitHub setting, sent only to <strong>api.github.com</strong> when you load, upload or publish) and in the dashboard's secure sign-in cookie (<strong>HttpOnly</strong>, so page scripts cannot read it; it is sent only to this dashboard, which checks it with GitHub to keep you signed in). It is never shared with other members — logging out clears the cookie, and deleting the token from Publish / GitHub clears the local copy.</li>
         <li>Because the token is scoped to one repo, the worst case is someone editing this site's content — revoke it anytime in GitHub settings. With branch protection on {{ state.github.branch }}, team members can't change the live site without the owner's merge.</li>
         <li>Never share your token with a teammate — each person uses their own account and token, so access can be revoked per person and every change is attributed.</li>
         <li>Don't use the dashboard on a shared computer/account unless you clear the token afterwards (delete it from the Publish / GitHub field).</li>

@@ -111,7 +111,8 @@ assert.equal(gh.effectivePublishMode('', 'khalilSarme', 'direct'), 'direct')
 assert.ok(gh.isNonOwner('esmaeel', 'khalilSarme') && !gh.isNonOwner('', 'khalilSarme') && !gh.isNonOwner('KHALILSARME', 'khalilSarme'))
 
 // 7) image upload: member with stored "direct" still commits to member branch
-const fakeFile = { name: 'Shot.PNG', arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }
+const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+const fakeFile = { name: 'Shot.PNG', size: PNG_BYTES.length, arrayBuffer: async () => PNG_BYTES.buffer }
 mockFetch((path, method) => {
   if (path === '/user') return { status: 200, body: { login: 'esmaeel' } }
   if (path.endsWith('/git/ref/heads/main')) return { status: 200, body: { object: { sha: 'base1' } } }
@@ -133,5 +134,126 @@ mockFetch((path, method) => {
 })
 await gh.uploadImage({ ...settings, publishMode: 'direct' }, fakeFile, 'projects')
 assert.equal(calls.find(c => c.method === 'PUT').body.branch, 'main')
+
+// 9) publish decision fails closed: no verified owner identity -> refuse direct
+assert.throws(() => gh.decidePublishMode('', 'direct'), /refused/)
+assert.throws(() => gh.decidePublishMode('', 'direct', new Error('network')), /refused/)
+assert.throws(() => gh.decidePublishMode('khalilSarme', 'direct', new Error('network')), /refused/)
+assert.equal(gh.decidePublishMode('khalilSarme', 'direct'), 'direct')
+assert.equal(gh.decidePublishMode('esmaeel', 'direct'), 'pull-request')
+assert.equal(gh.decidePublishMode('esmaeel', 'pull-request'), 'pull-request')
+assert.equal(gh.decidePublishMode('', 'pull-request', new Error('x')), 'pull-request')
+
+// 10) non-owner settings pinned to canonical defaults, whatever is stored
+// (including owner tampered to the member themselves)
+const tampered = {
+  owner: 'esmaeel', repo: 'evil-repo', branch: 'pwned',
+  contentPath: '.github/workflows/evil.yml', imagesDir: '.github',
+  token: 'github_pat_test', publishMode: 'direct',
+}
+const pinned = gh.pinSettingsForLogin(tampered, 'esmaeel')
+assert.equal(pinned.owner, 'khalilSarme')
+assert.equal(pinned.repo, 'kh-tech-portfolio')
+assert.equal(pinned.branch, 'main')
+assert.equal(pinned.contentPath, 'apps/portfolio/src/data/content.json')
+assert.equal(pinned.imagesDir, 'apps/portfolio/public/images')
+assert.equal(pinned.publishMode, 'pull-request')
+// canonical owner keeps stored settings
+assert.equal(gh.pinSettingsForLogin(tampered, 'KhalilSarme'), tampered)
+
+// 11) member path validation rejects traversal / .github / allowlist / outside dirs
+for (const bad of [
+  { contentPath: 'apps/portfolio/src/data/../../allowlist.json', imagesDir: settings.imagesDir },
+  { contentPath: '.github/workflows/x.json', imagesDir: settings.imagesDir },
+  { contentPath: 'allowlist.json', imagesDir: settings.imagesDir },
+  { contentPath: 'apps/portfolio/src/data/content.json', imagesDir: 'apps/portfolio/public/../secret' },
+  { contentPath: 'apps/portfolio/src/data/content.json', imagesDir: '.github' },
+  { contentPath: 'src/data/content.json', imagesDir: settings.imagesDir },
+  { contentPath: '/apps/portfolio/src/data/content.json', imagesDir: settings.imagesDir },
+]) {
+  assert.throws(() => gh.validateMemberPaths(bad), /refused|outside|Unsafe/)
+}
+gh.validateMemberPaths(settings) // defaults pass
+assert.throws(() => gh.validateImageSubdir('../.github'), /Unsafe|refused/)
+assert.throws(() => gh.validateImageSubdir('..'), /Unsafe|refused/)
+assert.equal(gh.validateImageSubdir('/projects/'), 'projects')
+
+// 12) image validation: extension allowlist + magic bytes + size cap
+assert.equal(gh.validateImageUpload('a.png', PNG_BYTES), 'png')
+assert.equal(gh.validateImageUpload('a.jpg', new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), 'jpg')
+assert.equal(gh.validateImageUpload('a.jpeg', new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), 'jpeg')
+assert.equal(gh.validateImageUpload('a.gif', new TextEncoder().encode('GIF89a....')), 'gif')
+assert.equal(gh.validateImageUpload('a.webp', new TextEncoder().encode('RIFF....WEBP')), 'webp')
+assert.equal(gh.validateImageUpload('a.avif', new Uint8Array([0,0,0,24, ...new TextEncoder().encode('ftypavif')])), 'avif')
+assert.throws(() => gh.validateImageUpload('a.svg', new TextEncoder().encode('<svg onload=alert(1)>')), /not allowed/)
+assert.throws(() => gh.validateImageUpload('a.html', new TextEncoder().encode('<html>')), /not allowed/)
+assert.throws(() => gh.validateImageUpload('a.png', new TextEncoder().encode('<svg onload=alert(1)>')), /does not look like/)
+assert.throws(() => gh.validateImageUpload('a.png', new Uint8Array([0xff, 0xd8, 0xff])), /does not look like/)
+const big = new Uint8Array(gh.MAX_IMAGE_BYTES + 1); big.set(PNG_BYTES)
+assert.throws(() => gh.validateImageUpload('a.png', big), /10 MB/)
+
+// 13) upload with tampered settings: member still writes canonical repo/path/branch;
+//     an SVG upload is rejected before any network call
+mockFetch((path, method) => {
+  if (path === '/user') return { status: 200, body: { login: 'esmaeel' } }
+  if (path.endsWith('/git/ref/heads/main')) return { status: 200, body: { object: { sha: 'base1' } } }
+  if (path.endsWith('/git/ref/heads/content/esmaeel')) return { status: 200, body: { object: { sha: 'base1' } } }
+  if (path.includes('/pulls?')) return { status: 200, body: [] }
+  if (path.includes('/contents/') && method === 'GET') return { status: 404, body: { message: 'Not Found' } }
+  if (path.includes('/contents/') && method === 'PUT') return { status: 200, body: { content: { sha: 'img3' }, commit: { html_url: 'https://x/c' } } }
+  throw new Error('unexpected ' + method + ' ' + path)
+})
+await gh.uploadImage(tampered, fakeFile, 'projects')
+const imgPut = calls.find(c => c.method === 'PUT')
+assert.ok(imgPut.path.startsWith('/repos/khalilSarme/kh-tech-portfolio/contents/apps/portfolio/public/images/projects/'), imgPut.path)
+assert.equal(imgPut.body.branch, 'content/esmaeel')
+calls = []
+await assert.rejects(
+  () => gh.uploadImage(settings, { name: 'x.svg', arrayBuffer: async () => new TextEncoder().encode('<svg/>').buffer }, 'projects'),
+  /not allowed/,
+)
+assert.equal(calls.length, 0, 'rejected image makes no network calls')
+
+// 14) load + PR publish with tampered settings use canonical repo/branch/path
+mockFetch((path, method) => {
+  if (path === '/user') return { status: 200, body: { login: 'esmaeel' } }
+  if (path.includes('/contents/') && method === 'GET') return { status: 200, body: { sha: 'blob1', content: b64({}) } }
+  throw new Error('unexpected ' + method + ' ' + path)
+})
+await gh.loadContent(tampered)
+assert.ok(calls.some(c => c.path === '/repos/khalilSarme/kh-tech-portfolio/contents/apps/portfolio/src/data/content.json?ref=main'), JSON.stringify(calls))
+
+// 15) direct publishContent: member to main refused; identity failure refused, no PUT
+mockFetch((path) => {
+  if (path === '/user') return { status: 200, body: { login: 'esmaeel' } }
+  throw new Error('unexpected ' + path)
+})
+await assert.rejects(() => gh.publishContent(tampered, content, 'msg', null, 'main'), /owner-only/)
+assert.ok(!calls.some(c => c.method === 'PUT'))
+mockFetch((path) => {
+  if (path === '/user') return { status: 401, body: { message: 'Bad credentials' } }
+  throw new Error('unexpected ' + path)
+})
+await assert.rejects(() => gh.publishContent({ ...settings, publishMode: 'direct' }, content, 'msg'), /401|rejected/)
+assert.ok(!calls.some(c => c.method === 'PUT'), 'identity failure must not attempt direct publish')
+
+// 16) prepared branch re-checked each submit: PR merged mid-session -> reset
+let prState = 'open'
+mockFetch((path, method) => {
+  if (path === '/user') return { status: 200, body: { login: 'merger' } }
+  if (path.endsWith('/git/ref/heads/main')) return { status: 200, body: { object: { sha: 'base9' } } }
+  if (path.endsWith('/git/ref/heads/content/merger') && method === 'GET') return { status: 200, body: { object: { sha: 'mergedhead' } } }
+  if (path.endsWith('/git/refs/heads/content/merger') && method === 'PATCH') return { status: 200, body: {} }
+  if (path.includes('/pulls?state=open')) return { status: 200, body: prState === 'open' ? [{ number: 5, html_url: 'https://x/pull/5', title: 't', head: { sha: 'mergedhead' } }] : [] }
+  if (path.includes('/pulls?state=all')) return { status: 200, body: [{ number: 5, html_url: 'https://x/pull/5', title: 't', head: { sha: 'mergedhead' } }] }
+  throw new Error('unexpected ' + method + ' ' + path)
+})
+let prep = await gh.ensureMemberBranch(settings, 'merger')
+assert.equal(prep.openPr.number, 5)
+assert.ok(!calls.some(c => c.method === 'PATCH'))
+prState = 'merged' // owner merges; next submit in same session must reset
+prep = await gh.ensureMemberBranch(settings, 'merger')
+assert.equal(prep.openPr, null)
+assert.ok(calls.some(c => c.method === 'PATCH' && c.body.sha === 'base9' && c.body.force === true), 'merged branch reset on re-check')
 
 console.log('team-publish tests: all passed')

@@ -25,8 +25,11 @@
     {
       "binding": "DB",
       "database_name": "kh-tech-licenses",
-      "database_id": "5d3b4438-6de1-4833-9878-386ce7192212",
-      "preview_database_id": "5d3b4438-6de1-4833-9878-386ce7192212"
+      "database_id": "5d3b4438-6de1-4833-9878-386ce7192212"
+      // Deliberately NO preview_database_id: preview deployments must not
+      // share the production D1, or a preview could read/write real
+      // licenses and the production signing keypair stored in settings.
+      // Previews get no DB binding and the license API answers 503 there.
     }
   ]
 }

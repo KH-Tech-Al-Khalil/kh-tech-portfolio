@@ -2,8 +2,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import SectionCard from './SectionCard.vue'
+import TextField from './TextField.vue'
 import { loadAllowlist, lookupUser, saveAllowlist } from '../lib/github'
-import { askConfirm, state, toast } from '../lib/store'
+import { askConfirm, isOwner, state, toast } from '../lib/store'
 
 /**
  * Owner-only control of the login-gate allowlist (allowlist.json on main).
@@ -11,10 +12,6 @@ import { askConfirm, state, toast } from '../lib/store'
  * re-reads the file within ~1 minute of saving. Members cannot edit it:
  * main is branch-protected and CODEOWNERS review is required.
  */
-const isOwner = computed(() =>
-  !!state.githubLogin &&
-  state.githubLogin.toLowerCase() === state.github.owner.trim().toLowerCase(),
-)
 const collaboratorsUrl = computed(() =>
   `https://github.com/${state.github.owner}/${state.github.repo}/settings/access`,
 )
@@ -25,6 +22,9 @@ const sha = ref<string | null>(null)
 const loaded = ref(false)
 const busy = ref('')
 const error = ref('')
+/** True when the allowlist itself failed to load: Add/Save stay
+ *  disabled (saving would overwrite a list we never saw) until Retry. */
+const loadFailed = ref(false)
 const newLogin = ref('')
 
 const dirty = computed(() =>
@@ -38,6 +38,7 @@ async function load() {
   if (!isOwner.value) return
   busy.value = 'Loading team access…'
   error.value = ''
+  loadFailed.value = false
   try {
     const file = await loadAllowlist(state.github)
     const list = [...file.logins]
@@ -47,6 +48,7 @@ async function load() {
     sha.value = file.sha
     loaded.value = true
   } catch (err) {
+    loadFailed.value = true
     error.value = err instanceof Error ? err.message : 'Could not load the allowlist.'
   } finally { busy.value = '' }
 }
@@ -54,6 +56,7 @@ onMounted(load)
 watch(isOwner, (v) => { if (v && !loaded.value) void load() })
 
 async function addMember() {
+  if (!loaded.value || loadFailed.value) return
   const wanted = newLogin.value.trim().replace(/^@/, '')
   if (!wanted) return
   if (logins.value.some((l) => l.toLowerCase() === wanted.toLowerCase())) {
@@ -90,6 +93,7 @@ async function removeMember(login: string) {
 }
 
 async function save() {
+  if (!loaded.value || loadFailed.value) return
   busy.value = 'Saving team access…'
   error.value = ''
   try {
@@ -108,22 +112,30 @@ async function save() {
     title="Team access"
     subtitle="Who may sign in to this dashboard. You control this list — changes apply within about a minute after saving.">
 
-    <p v-if="error" class="mb-3 rounded-2xl border border-red-400/50 bg-red-500/10 p-3 text-sm text-red-500" role="alert">{{ error }}</p>
-    <p v-if="!loaded && busy" class="text-sm opacity-60">{{ busy }}</p>
+    <div v-if="error" class="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-red-400/50 bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-400" role="alert">
+      <p class="min-w-0 flex-1 break-words">{{ error }}</p>
+      <button v-if="loadFailed" type="button" :disabled="!!busy"
+        class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-current/30 px-3 py-1.5 font-medium disabled:opacity-45"
+        @click="load">
+        <AppIcon name="refresh-cw" :size="15" />Retry
+      </button>
+    </div>
+    <p v-if="!loaded && busy" class="text-sm opacity-70" role="status">{{ busy }}</p>
 
     <template v-else>
       <ul class="space-y-2">
         <li v-for="login in logins" :key="login.toLowerCase()"
           class="glass-soft flex items-center gap-3 rounded-2xl px-4 py-2.5">
-          <img :src="`https://github.com/${login}.png?size=64`" :alt="`@${login}`"
-            class="h-9 w-9 rounded-full border border-current/15" loading="lazy" />
+          <img :src="`https://github.com/${login}.png?size=64`" alt="" width="36" height="36"
+            class="h-9 w-9 shrink-0 rounded-full border border-current/15" loading="lazy" />
           <span class="min-w-0 flex-1">
             <span class="block truncate font-medium">@{{ login }}</span>
-            <span class="block text-xs opacity-60">{{ isOwnerLogin(login) ? 'Owner' : 'Team member' }}</span>
+            <span class="block text-xs opacity-75">{{ isOwnerLogin(login) ? 'Owner' : 'Team member' }}</span>
           </span>
           <span v-if="isOwnerLogin(login)" class="chip"><AppIcon name="shield" :size="13" />Owner</span>
-          <button v-else type="button" :disabled="!!busy"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 text-sm font-medium hover:bg-red-500/10 hover:text-red-500"
+          <button v-else type="button" :disabled="!!busy || loadFailed"
+            :aria-label="`Remove @${login} from team access`"
+            class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 text-sm font-medium hover:bg-red-500/10 hover:text-red-500 disabled:opacity-45"
             @click="removeMember(login)">
             <AppIcon name="trash-2" :size="15" />Remove
           </button>
@@ -131,18 +143,15 @@ async function save() {
       </ul>
 
       <form class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="addMember">
-        <label class="min-w-56 flex-1">
-          <span class="mb-1.5 block text-sm font-semibold">Add GitHub username</span>
-          <input v-model="newLogin" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
-            placeholder="e.g. esmaeel-username"
-            class="w-full rounded-xl border border-current/20 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:border-current/50" />
-        </label>
-        <button type="submit" :disabled="!!busy || !newLogin.trim()"
-          class="inline-flex items-center gap-1.5 rounded-xl border border-current/20 px-4 py-2.5 text-sm font-medium hover:bg-white/20 disabled:opacity-45">
+        <TextField v-model="newLogin" label="Add GitHub username" class="min-w-56 flex-1"
+          placeholder="e.g. esmaeel-username" autocomplete="off" autocapitalize="none"
+          :spellcheck="false" :disabled="!loaded || loadFailed" />
+        <button type="submit" :disabled="!!busy || !loaded || loadFailed || !newLogin.trim()"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-current/20 px-4 py-2.5 text-sm font-medium hover:bg-white/20 disabled:opacity-45">
           <AppIcon name="plus" :size="16" />Add
         </button>
-        <button type="button" :disabled="!!busy || !dirty"
-          class="btn-accent inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-medium"
+        <button type="button" :disabled="!!busy || !loaded || loadFailed || !dirty"
+          class="btn-accent inline-flex min-h-11 items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-medium"
           @click="save">
           <AppIcon name="check" :size="16" />{{ busy === 'Saving team access…' ? 'Saving…' : 'Save' }}
         </button>

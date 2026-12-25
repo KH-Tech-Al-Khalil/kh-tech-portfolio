@@ -58,18 +58,25 @@ body {
   color: transparent;
 }
 .btn-accent {
-  background: linear-gradient(92deg, hsl(var(--accent-hue) 85% 56%), hsl(calc(var(--accent-hue) + 60) 85% 52%));
+  /* Fallback, then oklch at a clamped perceptual lightness: white text
+     stays readable at every accent hue (a plain hsl lightness is far
+     too bright for yellow/green hues), while the hue still carries
+     the brand color. */
+  background: linear-gradient(92deg, hsl(var(--accent-hue) 80% 38%), hsl(calc(var(--accent-hue) + 60) 80% 34%));
+  background: linear-gradient(92deg, oklch(50% 0.16 var(--accent-hue)), oklch(46% 0.16 calc(var(--accent-hue) + 60)));
   color: #fff;
   box-shadow: 0 6px 20px hsl(var(--accent-hue) 85% 55% / 0.35);
 }
-.btn-accent:hover:not(:disabled) { filter: brightness(1.1); }
+.btn-accent:hover:not(:disabled) { filter: brightness(1.06); }
 .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .field {
   width: 100%;
   border-radius: 0.75rem;
   padding: 0.55rem 0.8rem;
-  font-size: 0.9rem;
+  /* 1rem minimum: smaller text makes iOS Safari auto-zoom on focus. */
+  font-size: 1rem;
+  min-height: 2.75rem;
   background: rgb(255 255 255 / 0.7);
   border: 1px solid rgb(15 23 42 / 0.14);
   color: #0f172a;
@@ -85,7 +92,8 @@ body {
   border-color: hsl(var(--accent-hue) 85% 60%);
   box-shadow: 0 0 0 3px hsl(var(--accent-hue) 85% 60% / 0.25);
 }
-.field::placeholder { color: rgb(100 116 139 / 0.7); }
+.field::placeholder { color: rgb(71 85 105 / 0.9); }
+.dark .field::placeholder { color: rgb(203 213 225 / 0.75); }
 select.field option { color: #0f172a; }
 
 input[type="range"] { accent-color: hsl(var(--accent-hue) 85% 58%); }
@@ -99,7 +107,8 @@ input[type="range"] { accent-color: hsl(var(--accent-hue) 85% 58%); }
 }
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 2rem; height: 2rem; border-radius: 0.6rem; font-size: 0.85rem;
+  width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem;
+  border-radius: 0.6rem; font-size: 0.85rem;
   border: 1px solid rgb(15 23 42 / 0.12); background: rgb(255 255 255 / 0.5);
   transition: all 0.15s; cursor: pointer; flex: none;
 }
@@ -112,6 +121,34 @@ input[type="range"] { accent-color: hsl(var(--accent-hue) 85% 58%); }
 :focus-visible { outline: 2px solid hsl(var(--accent-hue) 85% 60%); outline-offset: 2px; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: hsl(var(--accent-hue) 40% 55% / 0.4); border-radius: 8px; }
+
+/* Toasts + PWA update banner: clear of the home indicator, and on
+   phone/tablet widths the toasts stack above the update banner
+   instead of overlapping it. */
+.toast-stack {
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  right: calc(1rem + env(safe-area-inset-right));
+}
+.pwa-update-banner {
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  left: calc(1rem + env(safe-area-inset-left));
+}
+@media (max-width: 1023.98px) {
+  .toast-stack { left: calc(1rem + env(safe-area-inset-left)); width: auto; }
+  .pwa-update-banner { right: calc(1rem + env(safe-area-inset-right)); width: auto; }
+  body:has(.pwa-update-banner) .toast-stack {
+    bottom: calc(9rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* Installed PWA (standalone): keep UI clear of notches / home indicator. */
 @media (display-mode: standalone) {

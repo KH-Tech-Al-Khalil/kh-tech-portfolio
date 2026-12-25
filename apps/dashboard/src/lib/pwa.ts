@@ -18,7 +18,6 @@ const DISMISS_DAYS = 14
 export const isOnline = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
 export const canInstall = ref(false)
 export const updateAvailable = ref(false)
-export const installDismissed = ref(false)
 
 export const isStandalone =
   typeof window !== 'undefined' &&
@@ -48,7 +47,6 @@ function recentlyDismissed(): boolean {
 }
 
 export function dismissInstall(): void {
-  installDismissed.value = true
   canInstall.value = false
   showIosInstallHelp.value = false
   try { localStorage.setItem(DISMISS_KEY, String(Date.now())) } catch { /* ignore */ }
@@ -56,11 +54,16 @@ export function dismissInstall(): void {
 
 export async function promptInstall(): Promise<void> {
   if (!deferredPrompt) return
-  await deferredPrompt.prompt()
-  const choice = await deferredPrompt.userChoice
+  // Clear the deferred prompt before awaiting: it can only be used
+  // once, and a second tap must not prompt again.
+  const prompt = deferredPrompt
   deferredPrompt = null
   canInstall.value = false
-  if (choice.outcome === 'dismissed') dismissInstall()
+  try {
+    await prompt.prompt()
+    const choice = await prompt.userChoice
+    if (choice.outcome === 'dismissed') dismissInstall()
+  } catch { /* prompt unavailable / already used — install stays optional */ }
 }
 
 /** Accept the waiting service worker and reload into the new version. */
@@ -96,7 +99,7 @@ function registerServiceWorker(): void {
       registration.addEventListener('updatefound', () => track(registration.installing))
       // Check for a new deploy when the app regains focus.
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') void registration.update()
+        if (document.visibilityState === 'visible') void registration.update().catch(() => { /* offline / no update */ })
       })
     })
     .catch(() => { /* offline support is progressive enhancement */ })

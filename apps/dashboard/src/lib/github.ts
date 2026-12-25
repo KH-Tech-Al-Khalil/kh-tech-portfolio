@@ -46,6 +46,142 @@ export function effectivePublishMode(login: string, owner: string, stored: Publi
   return isNonOwner(login, owner) ? 'pull-request' : stored
 }
 
+/**
+ * The canonical repository owner. Non-owner pinning is judged against
+ * THIS login, never against the stored `owner` setting — otherwise a
+ * member could edit localStorage, set owner to themselves, and unlock
+ * direct publishing / arbitrary paths.
+ */
+export const DEFAULT_REPO_OWNER = DEFAULT_GITHUB_SETTINGS.owner
+
+/**
+ * Fail-closed publish decision. Direct mode is attempted ONLY with a
+ * verified identity that is the canonical repo owner. If identity
+ * resolution failed (or never ran), direct publishing is REFUSED —
+ * never attempted on the assumption the token belongs to the owner.
+ * A verified non-owner is forced into pull-request mode.
+ */
+export function decidePublishMode(
+  login: string,
+  stored: PublishMode,
+  identityError?: unknown,
+): PublishMode {
+  if (login.trim() && isNonOwner(login, DEFAULT_REPO_OWNER)) return 'pull-request'
+  if (stored === 'pull-request') return 'pull-request'
+  if (identityError || !login.trim()) {
+    throw new GitHubError(
+      'Could not verify your GitHub identity, so publishing was refused. ' +
+      'Direct publishing is never attempted without a verified owner identity — ' +
+      'check the token and your connection, then retry.',
+    )
+  }
+  return 'direct'
+}
+
+/** Reject traversal / workflow / allowlist paths for member writes. */
+function assertSafeRelativePath(path: string, label: string): void {
+  const bad = !path.trim() || path.startsWith('/') || path.includes('\\') || path.includes('\0')
+  const segments = path.split('/')
+  if (
+    bad ||
+    segments.some((seg) => seg === '' || seg === '.' || seg === '..') ||
+    segments[0]?.toLowerCase() === '.github' ||
+    segments[segments.length - 1]?.toLowerCase() === 'allowlist.json'
+  ) {
+    throw new GitHubError(`Unsafe ${label} "${path}" — publishing was refused.`)
+  }
+}
+
+/**
+ * Member writes may only touch the expected content file location and
+ * the portfolio images directory. Anything else is refused outright.
+ */
+export function validateMemberPaths(
+  s: Pick<GitHubSettings, 'contentPath' | 'imagesDir'>,
+): void {
+  assertSafeRelativePath(s.contentPath, 'content path')
+  assertSafeRelativePath(s.imagesDir.replace(/\/+$/, ''), 'images directory')
+  if (!s.contentPath.startsWith('apps/portfolio/src/data/') || !s.contentPath.endsWith('.json')) {
+    throw new GitHubError(`Content path "${s.contentPath}" is outside the expected content directory — publishing was refused.`)
+  }
+  const imagesDir = s.imagesDir.replace(/\/+$/, '')
+  if (imagesDir !== DEFAULT_GITHUB_SETTINGS.imagesDir && !imagesDir.startsWith(`${DEFAULT_GITHUB_SETTINGS.imagesDir}/`)) {
+    throw new GitHubError(`Images directory "${s.imagesDir}" is outside the expected images directory — upload was refused.`)
+  }
+}
+
+/**
+ * Pin a verified non-owner to the canonical repo settings, whatever is
+ * stored locally: owner/repo/base branch/content path/images dir are
+ * forced to the defaults and the mode to pull-request. The canonical
+ * owner keeps their stored settings (fork/rename flexibility).
+ */
+export function pinSettingsForLogin(s: GitHubSettings, login: string): GitHubSettings {
+  if (!login.trim() || isRepoOwner(login, DEFAULT_REPO_OWNER)) return s
+  const pinned: GitHubSettings = { ...s, ...DEFAULT_GITHUB_SETTINGS, publishMode: 'pull-request' }
+  validateMemberPaths(pinned)
+  return pinned
+}
+
+/* ---------- image upload validation ---------- */
+
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MB
+export const ALLOWED_IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'] as const
+
+/** Sniff the real image type from magic bytes (extension alone is not trusted). */
+export function sniffImageType(bytes: Uint8Array): string | null {
+  const starts = (...sig: number[]) => sig.every((b, i) => bytes[i] === b)
+  if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'png'
+  if (starts(0xff, 0xd8, 0xff)) return 'jpg'
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.subarray(0, 4)) === 'RIFF' &&
+      String.fromCharCode(...bytes.subarray(8, 12)) === 'WEBP') return 'webp'
+  const head6 = String.fromCharCode(...bytes.subarray(0, 6))
+  if (head6 === 'GIF87a' || head6 === 'GIF89a') return 'gif'
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.subarray(4, 8)) === 'ftyp' &&
+      ['avif', 'avis'].includes(String.fromCharCode(...bytes.subarray(8, 12)))) return 'avif'
+  return null
+}
+
+/**
+ * Validate an image upload before any network call: extension allowlist
+ * (no SVG/HTML/etc.), 10 MB cap, and magic bytes matching the extension.
+ * Returns the normalized extension; throws a clear GitHubError otherwise.
+ */
+export function validateImageUpload(name: string, bytes: Uint8Array): string {
+  const dot = name.lastIndexOf('.')
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+  if (!(ALLOWED_IMAGE_EXTENSIONS as readonly string[]).includes(ext)) {
+    throw new GitHubError(
+      `Image type ".${ext || '(none)'}" is not allowed. Upload a PNG, JPG, WebP, GIF or AVIF image (SVG and other file types are rejected).`,
+    )
+  }
+  if (bytes.length === 0) throw new GitHubError('That image file is empty. Choose a different file.')
+  if (bytes.length > MAX_IMAGE_BYTES) {
+    throw new GitHubError(
+      `That image is ${(bytes.length / 1024 / 1024).toFixed(1)} MB — the limit is 10 MB. Compress or resize it, then upload again.`,
+    )
+  }
+  const sniffed = sniffImageType(bytes)
+  const expected = ext === 'jpeg' ? 'jpg' : ext
+  if (sniffed !== expected) {
+    throw new GitHubError(
+      `That file does not look like a real ${ext.toUpperCase()} image (its contents do not match the extension), so the upload was refused.`,
+    )
+  }
+  return ext
+}
+
+/** Validate + normalize an image subdirectory (no traversal, no .github). */
+export function validateImageSubdir(subdir: string): string {
+  const clean = subdir.replace(/^\/+|\/+$/g, '')
+  if (!clean) throw new GitHubError('Image subdirectory is missing — upload was refused.')
+  assertSafeRelativePath(clean, 'image subdirectory')
+  if (!clean.split('/').every((seg) => /^[a-z0-9][a-z0-9._-]*$/i.test(seg))) {
+    throw new GitHubError(`Unsafe image subdirectory "${subdir}" — upload was refused.`)
+  }
+  return clean
+}
+
 const KEY = 'kh-tech-github'
 
 export function loadGitHubSettings(): GitHubSettings {
@@ -74,8 +210,8 @@ function friendly(status: number, detail: string): string {
     case 401: return 'GitHub rejected the token (401). Check the token is valid and not expired, then paste it again.'
     case 403: return 'GitHub refused access (403). The token may lack the needed permission for this repo (Contents: Read and write; Pull-request mode also needs Pull requests: Read and write), branch protection may be blocking a direct publish, or you hit a rate limit. Check the token permissions and wait a minute before retrying.'
     case 404: return 'Not found on GitHub (404). Check owner / repo / branch / path — and that the token has access to this repository.'
-    case 409: return 'Conflict (409): the file changed on GitHub since you loaded it. Load from GitHub first, re-apply your changes, then publish again.'
-    case 422: return `GitHub could not process the request (422). ${detail || 'Check the branch and file path.'}`
+    case 409: return 'Conflict (409): the file or branch changed on GitHub since you loaded it (it may have been merged or updated). Load from GitHub to refresh, re-apply your changes, then publish again.'
+    case 422: return `GitHub could not process the request (422). ${detail ? `${detail} ` : ''}Load from GitHub to refresh, then retry — the branch or pull request may have changed (for example, it was already merged).`
     default: return `GitHub request failed (${status}). ${detail}`.trim()
   }
 }
@@ -140,9 +276,13 @@ export async function testConnection(s: GitHubSettings): Promise<RepoInfo> {
 export interface LoadedContent { content: PortfolioContent; sha: string }
 
 export async function loadContent(s: GitHubSettings): Promise<LoadedContent> {
+  // Identity first: a non-owner's stored owner/repo/branch/path settings
+  // are pinned to the canonical defaults before anything is read.
+  const login = await fetchLogin(s)
+  const eff = pinSettingsForLogin(s, login)
   const data = await api<{ content: string; sha: string; encoding: string }>(
-    s,
-    `/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}/contents/${encPath(s.contentPath)}?ref=${encodeURIComponent(s.branch)}`,
+    eff,
+    `/repos/${encodeURIComponent(eff.owner)}/${encodeURIComponent(eff.repo)}/contents/${encPath(eff.contentPath)}?ref=${encodeURIComponent(eff.branch)}`,
   )
   let parsed: unknown
   try { parsed = JSON.parse(decodeBase64(data.content)) } catch {
@@ -160,6 +300,14 @@ export async function publishContent(
   sha?: string | null,
   targetBranch: string = s.branch,
 ): Promise<PublishResult> {
+  // Fail-closed even when called directly: identity must resolve, a
+  // non-owner is pinned to the canonical settings and may never commit
+  // to the base branch (their target is their content/<login> branch).
+  const login = await fetchLogin(s)
+  const eff = pinSettingsForLogin(s, login)
+  if (isNonOwner(login, DEFAULT_REPO_OWNER) && targetBranch === eff.branch) {
+    throw new GitHubError('Direct publishing to the base branch is owner-only. Submit for review instead — your changes go to your own branch and open a pull request.')
+  }
   const body: Record<string, unknown> = {
     message: message.trim() || 'content: update portfolio content via dashboard',
     content: encodeBase64(JSON.stringify(content, null, 2) + '\n'),
@@ -167,8 +315,8 @@ export async function publishContent(
   }
   if (sha) body.sha = sha
   const data = await api<{ content: { sha: string }; commit: { html_url: string } }>(
-    s,
-    `/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}/contents/${encPath(s.contentPath)}`,
+    eff,
+    `/repos/${encodeURIComponent(eff.owner)}/${encodeURIComponent(eff.repo)}/contents/${encPath(eff.contentPath)}`,
     { method: 'PUT', body: JSON.stringify(body) },
   )
   return { commitUrl: data.commit.html_url, sha: data.content.sha }
@@ -187,30 +335,36 @@ export function sanitizeFilename(name: string): string {
  * return its public path ("/images/<subdir>/<name>").
  */
 export async function uploadImage(s: GitHubSettings, file: File, subdir: string): Promise<string> {
+  // Validate the file itself first (type allowlist + magic bytes + size)
+  // and the subdirectory, before any network call.
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  validateImageUpload(file.name, bytes)
+  const cleanSub = validateImageSubdir(subdir)
   // Images must land on the member branch for team members, never on the
   // protected base branch; they join the PR at submit time. Identity is
   // checked even in stored "direct" mode so a member who never opened
-  // Publish settings still cannot commit uploads to main.
-  let targetBranch = s.branch
+  // Publish settings still cannot commit uploads to main, and a
+  // non-owner's stored repo/path settings are pinned to the defaults.
   const login = await fetchLogin(s)
-  if (effectivePublishMode(login, s.owner, s.publishMode) === 'pull-request') {
-    targetBranch = (await ensureMemberBranch(s, login)).branch
+  const eff = pinSettingsForLogin(s, login)
+  let targetBranch = eff.branch
+  if (eff.publishMode === 'pull-request') {
+    targetBranch = (await ensureMemberBranch(eff, login)).branch
   }
-  const cleanSub = subdir.replace(/^\/+|\/+$/g, '')
   const name = sanitizeFilename(file.name)
-  const repoPath = `${s.imagesDir.replace(/\/+$/, '')}/${cleanSub}/${name}`
+  const repoPath = `${eff.imagesDir.replace(/\/+$/, '')}/${cleanSub}/${name}`
+  if (isNonOwner(login, DEFAULT_REPO_OWNER)) validateMemberPaths(eff)
   // Existing file? Need its sha to overwrite.
   let sha: string | undefined
   try {
     const existing = await api<{ sha: string }>(
-      s,
-      `/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}/contents/${encPath(repoPath)}?ref=${encodeURIComponent(targetBranch)}`,
+      eff,
+      `/repos/${encodeURIComponent(eff.owner)}/${encodeURIComponent(eff.repo)}/contents/${encPath(repoPath)}?ref=${encodeURIComponent(targetBranch)}`,
     )
     sha = existing.sha
   } catch (e) {
     if (!(e instanceof GitHubError && e.status === 404)) throw e
   }
-  const bytes = new Uint8Array(await file.arrayBuffer())
   const body: Record<string, unknown> = {
     message: `content: upload image ${cleanSub}/${name} via dashboard`,
     content: bytesToBase64(bytes),
@@ -218,8 +372,8 @@ export async function uploadImage(s: GitHubSettings, file: File, subdir: string)
   }
   if (sha) body.sha = sha
   await api(
-    s,
-    `/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}/contents/${encPath(repoPath)}`,
+    eff,
+    `/repos/${encodeURIComponent(eff.owner)}/${encodeURIComponent(eff.repo)}/contents/${encPath(repoPath)}`,
     { method: 'PUT', body: JSON.stringify(body) },
   )
   return `/images/${cleanSub}/${name}`
@@ -337,10 +491,6 @@ export async function findOpenPr(s: GitHubSettings, branch: string): Promise<Pul
   return prs[0] ? { number: prs[0].number, html_url: prs[0].html_url, title: prs[0].title } : null
 }
 
-// Branches already prepared this session (image uploads commit before the
-// PR exists, so re-running the reset logic mid-session could wipe them).
-const preparedBranches = new Set<string>()
-
 export interface PreparedBranch { branch: string; openPr: PullRequestInfo | null; baseSha: string }
 
 /**
@@ -353,30 +503,35 @@ export interface PreparedBranch { branch: string; openPr: PullRequestInfo | null
  *   before submitting) -> reuse as-is, never destroy pending work
  */
 export async function ensureMemberBranch(s: GitHubSettings, login: string): Promise<PreparedBranch> {
+  // Pin non-owner settings here too, so every caller is covered.
+  const eff = pinSettingsForLogin(s, login)
   const branch = memberBranchName(login)
-  const baseSha = await getRef(s, s.branch)
-  if (!baseSha) throw new GitHubError(`Base branch "${s.branch}" was not found. Check the branch setting in Publish / GitHub.`, 404)
-  const key = `${s.owner}/${s.repo}:${branch}`
-  const headSha = await getRef(s, branch)
+  const baseSha = await getRef(eff, eff.branch)
+  if (!baseSha) throw new GitHubError(`Base branch "${eff.branch}" was not found. Check the branch setting in Publish / GitHub.`, 404)
+  const headSha = await getRef(eff, branch)
   if (headSha === null) {
-    await api(s, `${repoPath(s)}/git/refs`, {
+    await api(eff, `${repoPath(eff)}/git/refs`, {
       method: 'POST',
       body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseSha }),
     })
-    preparedBranches.add(key)
     return { branch, openPr: null, baseSha }
   }
-  const openPr = await findOpenPr(s, branch)
-  if (!openPr && !preparedBranches.has(key) && headSha !== baseSha) {
-    const past = await listPrs(s, branch, 'all')
+  // PR state is re-checked on EVERY submit/upload — never cached for the
+  // session. If the previous PR was merged since the last submit, the
+  // branch head still equals that merged PR's head and is reset to the
+  // current base, so reviewed work cannot resurrect. Unreviewed commits
+  // (head differs from the last PR head, e.g. images uploaded before
+  // submitting) are never destroyed.
+  const openPr = await findOpenPr(eff, branch)
+  if (!openPr && headSha !== baseSha) {
+    const past = await listPrs(eff, branch, 'all')
     if (past.length && past[0].head.sha === headSha) {
-      await api(s, `${repoPath(s)}/git/refs/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, {
+      await api(eff, `${repoPath(eff)}/git/refs/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, {
         method: 'PATCH',
         body: JSON.stringify({ sha: baseSha, force: true }),
       })
     }
   }
-  preparedBranches.add(key)
   return { branch, openPr, baseSha }
 }
 
@@ -417,21 +572,22 @@ export async function publishViaPullRequest(
   message: string,
 ): Promise<PrPublishResult> {
   const login = await fetchLogin(s)
-  const { branch, openPr, baseSha } = await ensureMemberBranch(s, login)
+  const eff = pinSettingsForLogin(s, login)
+  const { branch, openPr, baseSha } = await ensureMemberBranch(eff, login)
 
   // Current content on the member branch (for sha + no-diff detection).
   let memberSha: string | null = null
   let memberJson: string | null = null
   try {
     const data = await api<{ content: string; sha: string }>(
-      s, `${repoPath(s)}/contents/${encPath(s.contentPath)}?ref=${encodeURIComponent(branch)}`,
+      eff, `${repoPath(eff)}/contents/${encPath(eff.contentPath)}?ref=${encodeURIComponent(branch)}`,
     )
     memberSha = data.sha
     memberJson = JSON.stringify(normalizeContent(JSON.parse(decodeBase64(data.content))))
   } catch (e) {
     if (!(e instanceof GitHubError && e.status === 404)) throw e
   }
-  const headSha = await getRef(s, branch)
+  const headSha = await getRef(eff, branch)
   const contentChanged = memberJson !== JSON.stringify(normalizeContent(content))
 
   if (!contentChanged && headSha === baseSha && !openPr) {
@@ -441,19 +597,29 @@ export async function publishViaPullRequest(
   let commitUrl: string | null = null
   let sha: string | null = memberSha
   if (contentChanged) {
-    const result = await publishContent(s, content, message, memberSha, branch)
-    commitUrl = result.commitUrl
-    sha = result.sha
+    try {
+      const result = await publishContent(eff, content, message, memberSha, branch)
+      commitUrl = result.commitUrl
+      sha = result.sha
+    } catch (e) {
+      if (e instanceof GitHubError && (e.status === 409 || e.status === 422)) {
+        throw new GitHubError(
+          `Your branch changed on GitHub since it was loaded (${e.status}) — the previous pull request may have been merged or updated. ` +
+          'Load from GitHub to refresh, then submit for review again.', e.status,
+        )
+      }
+      throw e
+    }
   }
 
   if (openPr) return { login, branch, pr: openPr, prCreated: false, commitUrl, sha }
   try {
-    const pr = await createPr(s, branch, login)
+    const pr = await createPr(eff, branch, login)
     return { login, branch, pr, prCreated: true, commitUrl, sha }
   } catch (e) {
     if (e instanceof GitHubError && e.status === 422) {
       // PR may have been created concurrently, or there is no diff.
-      const existing = await findOpenPr(s, branch)
+      const existing = await findOpenPr(eff, branch)
       if (existing) return { login, branch, pr: existing, prCreated: false, commitUrl, sha }
       throw new GitHubError('GitHub found no differences to open a pull request for. Your content may already match the live version — load from GitHub to refresh, then try again.', 422)
     }
