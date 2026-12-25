@@ -402,23 +402,25 @@ async function recordFailedLogin(request: Request, deps: GateDeps): Promise<void
 }
 
 /**
- * CSRF defense for the auth POSTs (on top of SameSite=Strict): when the
- * browser sends Origin and/or Sec-Fetch-Site, they must say same-origin.
- * Requests with neither header (non-browser clients, older browsers)
- * are allowed — they cannot be a cross-site form post.
+ * CSRF defense for the auth POSTs (on top of SameSite=Strict).
+ * Origin is authoritative: a matching Origin allows the post whatever
+ * Sec-Fetch-Site says (mobile webviews / installed PWAs may report
+ * "same-site" for a same-origin form), and a mismatched or malformed
+ * Origin blocks it. Only when Origin is absent does Sec-Fetch-Site
+ * decide, and then only an explicit "cross-site" blocks — same-origin,
+ * same-site, none, and a missing header (older browsers, non-browser
+ * clients) are allowed.
  */
 export function isSameOriginPost(request: Request): boolean {
-  const secFetchSite = request.headers.get('sec-fetch-site')
-  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') return false
   const origin = request.headers.get('origin')
   if (origin) {
     try {
-      if (new URL(origin).origin !== new URL(request.url).origin) return false
+      return new URL(origin).origin === new URL(request.url).origin
     } catch {
       return false
     }
   }
-  return true
+  return request.headers.get('sec-fetch-site') !== 'cross-site'
 }
 
 /* ------------------------------------------------------------------ */
@@ -449,6 +451,14 @@ function redirect(location: string, status: number, extraHeaders: Record<string,
     status,
     headers: { Location: location, 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...extraHeaders },
   })
+}
+
+/** Blocked auth POST: JSON for API callers, back to the login page for
+ *  browser form posts (never raw JSON in front of a person). */
+function forbiddenOrigin(request: Request): Response {
+  return wantsJson(request)
+    ? json({ error: 'forbidden-origin' }, 403)
+    : redirect('/login?error=forbidden', 303)
 }
 
 /* ------------------------------------------------------------------ */
@@ -492,7 +502,7 @@ export async function handleMiddleware(
 
 export async function handleLogin(request: Request, env: GateEnv, deps: GateDeps = {}): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405)
-  if (!isSameOriginPost(request)) return json({ error: 'forbidden-origin' }, 403)
+  if (!isSameOriginPost(request)) return forbiddenOrigin(request)
 
   if (await rateLimited(request, deps)) {
     return wantsJson(request)
@@ -534,7 +544,7 @@ export async function handleLogin(request: Request, env: GateEnv, deps: GateDeps
 
 export async function handleLogout(request: Request, env: GateEnv, deps: GateDeps = {}): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405)
-  if (!isSameOriginPost(request)) return json({ error: 'forbidden-origin' }, 403)
+  if (!isSameOriginPost(request)) return forbiddenOrigin(request)
   const { cache, waitUntil } = resolveDeps(deps)
   const token = readCookie(request, COOKIE_NAME)
   if (token && cache) {
