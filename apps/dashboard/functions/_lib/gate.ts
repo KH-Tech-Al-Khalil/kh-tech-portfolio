@@ -402,14 +402,17 @@ async function recordFailedLogin(request: Request, deps: GateDeps): Promise<void
 }
 
 /**
- * CSRF defense for the auth POSTs (on top of SameSite=Strict).
- * Origin is authoritative: a matching Origin allows the post whatever
- * Sec-Fetch-Site says (mobile webviews / installed PWAs may report
- * "same-site" for a same-origin form), and a mismatched or malformed
+ * CSRF defense for the cookie-authenticated logout POST (on top of
+ * SameSite=Strict). Origin is authoritative: a matching Origin allows
+ * the post whatever Sec-Fetch-Site says, and a mismatched or malformed
  * Origin blocks it. Only when Origin is absent does Sec-Fetch-Site
- * decide, and then only an explicit "cross-site" blocks — same-origin,
- * same-site, none, and a missing header (older browsers, non-browser
- * clients) are allowed.
+ * decide, and then only an explicit "cross-site" blocks.
+ *
+ * Login deliberately has NO origin check: it is authenticated by the
+ * GitHub token in the request body, which a cross-site attacker cannot
+ * forge without knowing the token, and some mobile webviews / PWAs
+ * send cross-site or mismatched Origin on a legitimate sign-in.
+ * Rate limiting + token validation remain the login defenses.
  */
 export function isSameOriginPost(request: Request): boolean {
   const origin = request.headers.get('origin')
@@ -502,7 +505,9 @@ export async function handleMiddleware(
 
 export async function handleLogin(request: Request, env: GateEnv, deps: GateDeps = {}): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405)
-  if (!isSameOriginPost(request)) return forbiddenOrigin(request)
+  // No origin check here (see isSameOriginPost): the token in the body
+  // is the credential, and legitimate mobile webviews/PWAs may send
+  // cross-site Sec-Fetch-Site or a mismatched/absent Origin.
 
   if (await rateLimited(request, deps)) {
     return wantsJson(request)

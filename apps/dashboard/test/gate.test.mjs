@@ -349,7 +349,9 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   console.log('ok 15 failures-only rate limit, xff ignored')
 }
 
-// 16) Origin / Sec-Fetch-Site check on login + logout POSTs
+// 16) Login has no origin check (token in body is the credential;
+// mobile webviews/PWAs may send cross-site/mismatched Origin).
+// Logout (cookie-authenticated) keeps the origin check.
 {
   const cache = fakeCache()
   const post = (path, headers) => new Request(ORIGIN + path, {
@@ -357,19 +359,18 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
     body: JSON.stringify({ token: 'pat-khalil' }),
   })
   let res = await gate.handleLogin(post('/auth/login', { Origin: 'https://evil.example' }), env, deps(cache))
-  assert.equal(res.status, 403)
+  assert.equal(res.status, 200, 'login with mismatched Origin + valid token succeeds')
   res = await gate.handleLogin(post('/auth/login', { 'Sec-Fetch-Site': 'cross-site' }), env, deps(cache))
-  assert.equal(res.status, 403)
+  assert.equal(res.status, 200, 'cross-site login with valid token succeeds')
   res = await gate.handleLogin(post('/auth/login', { Origin: ORIGIN, 'Sec-Fetch-Site': 'same-origin' }), env, deps(cache))
   assert.equal(res.status, 200)
   res = await gate.handleLogout(post('/auth/logout', { Origin: 'https://evil.example' }), env, deps(cache))
   assert.equal(res.status, 403)
   res = await gate.handleLogout(post('/auth/logout', { Origin: ORIGIN }), env, deps(cache))
   assert.equal(res.status, 200)
-  // Regression: mobile webviews / installed PWAs may report
-  // Sec-Fetch-Site: same-site for a same-origin form post. A matching
-  // Origin is authoritative and must allow it; same-site/none without
-  // Origin are allowed too. Only cross-site (or a bad Origin) blocks.
+  // Regression: mobile webviews / installed PWAs may report any
+  // Sec-Fetch-Site / Origin combination on a legitimate sign-in;
+  // none of them may block a login carrying a valid token.
   res = await gate.handleLogin(post('/auth/login', { Origin: ORIGIN, 'Sec-Fetch-Site': 'same-site' }), env, deps(cache))
   assert.equal(res.status, 200, 'same-site + matching Origin allowed')
   res = await gate.handleLogin(post('/auth/login', { 'Sec-Fetch-Site': 'same-site' }), env, deps(cache))
@@ -377,18 +378,18 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   res = await gate.handleLogin(post('/auth/login', { 'Sec-Fetch-Site': 'none' }), env, deps(cache))
   assert.equal(res.status, 200, 'none without Origin allowed')
   res = await gate.handleLogin(post('/auth/login', { Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' }), env, deps(cache))
-  assert.equal(res.status, 403, 'cross-site + bad Origin blocked')
+  assert.equal(res.status, 200, 'cross-site + bad Origin login still succeeds with valid token')
   res = await gate.handleLogin(post('/auth/login', { Origin: 'https://evil.example', 'Sec-Fetch-Site': 'same-origin' }), env, deps(cache))
-  assert.equal(res.status, 403, 'bad Origin blocked whatever Sec-Fetch-Site says')
+  assert.equal(res.status, 200, 'bad Origin login succeeds with valid token')
   // Browser form posts get a redirect to the login page, never raw JSON.
   const formPost = (path, headers) => new Request(ORIGIN + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'text/html', ...headers },
     body: 'token=pat-khalil',
   })
-  res = await gate.handleLogin(formPost('/auth/login', { Origin: 'https://evil.example' }), env, deps(cache))
-  assert.equal(res.status, 303, 'form login blocked -> redirect')
-  assert.equal(res.headers.get('location'), '/login?error=forbidden')
+  res = await gate.handleLogin(formPost('/auth/login', { Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' }), env, deps(cache))
+  assert.equal(res.status, 303, 'cross-site form login with valid token -> redirect')
+  assert.equal(res.headers.get('location'), '/', 'cross-site form login succeeds')
   assert.ok(!(res.headers.get('content-type') ?? '').includes('application/json'), 'no JSON for form post')
   res = await gate.handleLogout(formPost('/auth/logout', { 'Sec-Fetch-Site': 'cross-site' }), env, deps(cache))
   assert.equal(res.status, 303, 'form logout blocked -> redirect')
@@ -397,7 +398,7 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   res = await gate.handleLogin(formPost('/auth/login', { Origin: ORIGIN, 'Sec-Fetch-Site': 'same-site' }), env, deps(cache))
   assert.equal(res.status, 303)
   assert.equal(res.headers.get('location'), '/', 'owner form login succeeds')
-  console.log('ok 16 origin check')
+  console.log('ok 16 login origin-free, logout origin check')
 }
 
 // 17) security headers on gate JSON/redirect responses
