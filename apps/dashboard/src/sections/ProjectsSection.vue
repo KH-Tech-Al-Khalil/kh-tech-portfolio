@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
-import { emptyProject, slugify, type GalleryImage, type Project } from '@kh-tech/shared'
+import {
+  PROJECT_CATEGORIES,
+  PROJECT_CATEGORY_DESCRIPTIONS,
+  PROJECT_CATEGORY_LABELS,
+  PROJECT_PLATFORMS,
+  PROJECT_PLATFORM_DESCRIPTIONS,
+  PROJECT_PLATFORM_LABELS,
+  emptyProject,
+  slugify,
+  type GalleryImage,
+  type Project,
+} from '@kh-tech/shared'
 import CollectionShell from '../components/CollectionShell.vue'
 import ItemCard from '../components/ItemCard.vue'
 import TextField from '../components/TextField.vue'
@@ -20,7 +31,12 @@ const categoryFilter = ref('all')
 const featuredOnly = ref(false)
 
 const c = useCollection(() => state.content.projects, {
-  searchText: (p) => `${p.title} ${p.client} ${p.slug} ${p.tags.join(' ')} ${p.stack.join(' ')}`,
+  searchText: (p) => [
+    p.title, p.client, p.slug, p.category, PROJECT_CATEGORY_LABELS[p.category],
+    PROJECT_CATEGORY_DESCRIPTIONS[p.category], p.platform,
+    PROJECT_PLATFORM_LABELS[p.platform], PROJECT_PLATFORM_DESCRIPTIONS[p.platform],
+    ...p.tags, ...p.stack, ...p.services,
+  ].join(' '),
   label: (p) => p.title,
   idPrefix: 'proj',
   create: (order) => emptyProject(order),
@@ -67,15 +83,13 @@ function setCover(p: Project, img: GalleryImage) {
 }
 </script>
 <template>
-  <CollectionShell title="Projects" subtitle="Case studies with galleries. Order here is the work-grid order."
+  <CollectionShell title="Projects" subtitle="Case studies with galleries. For each project, choose the project type (what KH-TECH did) and the platform / technology used. Order here is the work-grid order."
     v-model:search="c.search.value" add-label="Add project" empty-text="No projects match these filters."
     :count="state.content.projects.length" :filtered-count="visible.length" @add="c.add">
     <template #filters>
-      <select v-model="categoryFilter" class="field max-w-44" aria-label="Filter by category">
-        <option value="all">All categories</option>
-        <option value="uiux">UI/UX</option>
-        <option value="frontend">Front-end</option>
-        <option value="product">Product</option>
+      <select v-model="categoryFilter" class="field max-w-56" aria-label="Filter by project type">
+        <option value="all">All project types</option>
+        <option v-for="option in PROJECT_CATEGORIES" :key="option.value" :value="option.value">{{ option.label }}</option>
       </select>
       <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-[9px] border border-line bg-surface px-3 py-2 text-sm transition-colors hover:bg-surface-2">
         <input v-model="featuredOnly" type="checkbox" class="h-4 w-4" /> Featured only
@@ -83,8 +97,8 @@ function setCover(p: Project, img: GalleryImage) {
     </template>
 
     <ItemCard v-for="{ item: p, index: i } in visible" :key="p.id"
-      :title="p.title" :subtitle="`${p.client || 'No client'} · ${p.year} · ${p.gallery.length} gallery image(s)`"
-      :badge="p.featured ? 'Featured' : p.category" :badge-icon="p.featured ? 'star' : undefined"
+      :title="p.title" :subtitle="`${p.client || 'No client'} · ${p.year} · ${PROJECT_PLATFORM_LABELS[p.platform]} · ${p.gallery.length} gallery image(s)`"
+      :badge="p.featured ? 'Featured' : PROJECT_CATEGORY_LABELS[p.category]" :badge-icon="p.featured ? 'star' : undefined"
       :open="c.openId.value === p.id" :is-first="i === 0" :is-last="i === state.content.projects.length - 1"
       @toggle="c.toggle(p.id)" @up="c.move(i, -1)" @down="c.move(i, 1)" @duplicate="duplicateProject(i)" @remove="c.remove(i)">
       <div class="grid gap-4 sm:grid-cols-2">
@@ -99,12 +113,10 @@ function setCover(p: Project, img: GalleryImage) {
           @update:model-value="onSlugInput(p, $event)" />
         <TextField v-model="p.client" label="Client" />
         <TextField v-model="p.year" label="Year" placeholder="2026" />
-        <SelectField v-model="p.category" label="Category" :options="[
-          { value: 'uiux', label: 'UI/UX' }, { value: 'frontend', label: 'Front-end' }, { value: 'product', label: 'Product' }]" />
-        <SelectField v-model="p.platform" label="Platform" :options="[
-          { value: 'vue', label: 'Vue' }, { value: 'react', label: 'React' },
-          { value: 'react-native', label: 'React Native' }, { value: 'uiux', label: 'UI/UX only' },
-          { value: 'other', label: 'Other' }]" />
+        <SelectField v-model="p.category" label="Project type — what we did" :options="[...PROJECT_CATEGORIES]"
+          :hint="PROJECT_CATEGORY_DESCRIPTIONS[p.category]" :error="issueFor(`projects[${i}].category`)" />
+        <SelectField v-model="p.platform" label="Platform / technology" :options="[...PROJECT_PLATFORMS]"
+          :hint="PROJECT_PLATFORM_DESCRIPTIONS[p.platform]" :error="issueFor(`projects[${i}].platform`)" />
         <TextAreaField v-model="p.summary" label="Summary (card one-liner)" :rows="2" class="sm:col-span-2" :error="issueFor(`projects[${i}].summary`)" />
         <ToggleField v-model="p.featured" label="Featured" hint="Shown in the home-page highlights." />
         <div />

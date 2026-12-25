@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PROJECT_CATEGORIES, PROJECT_PLATFORMS } from '@kh-tech/shared'
 import SectionCard from '../components/SectionCard.vue'
 import { discardDraft, goSection, resetToSeed, siteUrl, state } from '../lib/store'
 </script>
@@ -23,6 +24,33 @@ import { discardDraft, goSection, resetToSeed, siteUrl, state } from '../lib/sto
         <li><strong>Pull-request mode</strong> (team members) commits to your <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">content/&lt;your-login&gt;</code> branch and opens a pull request. The owner reviews and merges it — <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener" class="font-medium underline">the live site</a><span v-else>the live site</span> updates only after the merge.</li>
         <li>If someone else published in the meantime you'll get a conflict message — load from GitHub first, then re-apply and publish.</li>
       </ol>
+    </SectionCard>
+
+    <SectionCard title="Project types: what we did + platform" subtitle="Every project has two separate choices, so visitors can tell design-only work from web and mobile builds.">
+      <div class="grid gap-5 text-sm leading-relaxed text-ink/90 lg:grid-cols-2">
+        <div>
+          <h3 class="font-semibold text-ink">Project type — what KH-TECH did</h3>
+          <ul class="mt-2 space-y-2">
+            <li v-for="option in PROJECT_CATEGORIES" :key="option.value">
+              <strong>{{ option.label }}:</strong> {{ option.description }}
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-semibold text-ink">Platform / technology</h3>
+          <ul class="mt-2 space-y-2">
+            <li v-for="option in PROJECT_PLATFORMS" :key="option.value">
+              <strong>{{ option.label }}:</strong> {{ option.description }}
+            </li>
+          </ul>
+        </div>
+      </div>
+      <p class="mt-4 text-sm leading-relaxed text-ink/90">
+        Examples: design-only work is usually <strong>UI/UX Design only + Figma / UI design</strong>;
+        a Flutter build is <strong>Mobile App</strong> (or <strong>UI/UX + Mobile App</strong> if KH-TECH also designed it) <strong>+ Flutter</strong>;
+        a Vue website KH-TECH designed and built is <strong>UI/UX + Web Front-End + Vue</strong>.
+        Use <strong>Full Product</strong> only for end-to-end design-plus-build product work.
+      </p>
     </SectionCard>
 
     <SectionCard title="Team publishing (each member, own account)" subtitle="Never share the owner's token — every member publishes with their own.">

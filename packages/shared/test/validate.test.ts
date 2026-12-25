@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
+  PROJECT_CATEGORIES,
+  PROJECT_CATEGORY_LABELS,
+  PROJECT_PLATFORMS,
+  PROJECT_PLATFORM_LABELS,
   cloneContent,
   contentHealth,
   emptyProject,
   normalizeContent,
+  normalizeProjectCategory,
+  normalizeProjectPlatform,
   pagesSiteUrl,
   seedContent,
   slugify,
@@ -119,6 +125,77 @@ describe('validateContent', () => {
     const { errors, score } = contentHealth(seedContent)
     assert.equal(errors.length, 0)
     assert.ok(score >= 80, `score=${score}`)
+  })
+})
+
+describe('project taxonomy', () => {
+  test('offers every project type and platform with human labels', () => {
+    assert.deepEqual(
+      PROJECT_CATEGORIES.map((option) => option.value),
+      ['uiux', 'web-frontend', 'mobile-app', 'uiux-web', 'uiux-mobile', 'product'],
+    )
+    assert.deepEqual(
+      PROJECT_PLATFORMS.map((option) => option.value),
+      ['vue', 'react', 'react-native', 'flutter', 'figma', 'other'],
+    )
+    for (const option of [...PROJECT_CATEGORIES, ...PROJECT_PLATFORMS]) {
+      assert.ok(option.label.length > 0)
+      assert.ok(option.description.length > 0)
+      assert.notEqual(option.label, option.value)
+    }
+    assert.equal(PROJECT_CATEGORY_LABELS['mobile-app'], 'Mobile App')
+    assert.equal(PROJECT_CATEGORY_LABELS.uiux, 'UI/UX Design only')
+    assert.equal(PROJECT_PLATFORM_LABELS.flutter, 'Flutter')
+    assert.equal(PROJECT_PLATFORM_LABELS.figma, 'Figma / UI design')
+  })
+
+  test('migrates legacy category/platform values during normalization', () => {
+    assert.equal(normalizeProjectCategory('frontend'), 'web-frontend')
+    assert.equal(normalizeProjectCategory('uiux-mobile'), 'uiux-mobile')
+    assert.equal(normalizeProjectCategory('banana'), 'product')
+    assert.equal(normalizeProjectPlatform('uiux'), 'figma')
+    assert.equal(normalizeProjectPlatform('flutter'), 'flutter')
+    assert.equal(normalizeProjectPlatform('banana'), 'other')
+
+    const content = normalizeContent({
+      projects: [
+        { title: 'Legacy web', category: 'frontend', platform: 'vue' },
+        { title: 'Legacy design', category: 'uiux', platform: 'uiux' },
+        { title: 'Mobile build', category: 'mobile-app', platform: 'flutter' },
+      ],
+    })
+    assert.deepEqual(
+      content.projects.map((project) => [project.category, project.platform]),
+      [
+        ['web-frontend', 'vue'],
+        ['uiux', 'figma'],
+        ['mobile-app', 'flutter'],
+      ],
+    )
+  })
+
+  test('validation rejects taxonomy values outside the shared lists', () => {
+    const content = cloneContent(seedContent)
+    content.projects = [
+      {
+        ...emptyProject(0),
+        title: 'Broken taxonomy',
+        slug: 'broken-taxonomy',
+        cover: '/images/cover.svg',
+        coverAlt: 'Cover',
+        category: 'banana' as never,
+        platform: 'banana' as never,
+      },
+    ]
+    const errors = validateContent(content).filter((i) => i.severity === 'error')
+    assert.ok(errors.some((i) => i.path === 'projects[0].category'))
+    assert.ok(errors.some((i) => i.path === 'projects[0].platform'))
+  })
+
+  test('factory defaults use valid taxonomy values', () => {
+    const project = emptyProject(0)
+    assert.ok(PROJECT_CATEGORIES.some((option) => option.value === project.category))
+    assert.ok(PROJECT_PLATFORMS.some((option) => option.value === project.platform))
   })
 })
 

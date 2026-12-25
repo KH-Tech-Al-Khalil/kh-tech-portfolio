@@ -265,3 +265,19 @@ socials), `projects` (slug, client, year, category, platform, cover,
 deliverables, challenge/approach/outcome, metrics, featured, order) and
 `testimonials`. Validation rules live in `packages/shared/src/validate.ts`
 and are enforced in the dashboard.
+
+Project taxonomy is defined once in `packages/shared/src/types.ts`
+(`PROJECT_CATEGORIES` / `PROJECT_PLATFORMS`, with labels and descriptions)
+and shared by the portfolio, dashboard and desktop app:
+
+- **Project type (`category`) — what KH-TECH did:** `uiux` (UI/UX Design
+  only), `web-frontend` (Web Front-End), `mobile-app` (Mobile App),
+  `uiux-web` (UI/UX + Web Front-End), `uiux-mobile` (UI/UX + Mobile App),
+  `product` (Full Product, design + build end to end).
+- **Platform / technology (`platform`):** `vue`, `react`,
+  `react-native`, `flutter`, `figma` (Figma / UI design), `other`.
+
+Legacy values migrate during normalization (`frontend` → `web-frontend`,
+platform `uiux` → `figma`), so older content and drafts keep loading.
+Raw taxonomy values are never rendered — every surface shows the shared
+human labels.
