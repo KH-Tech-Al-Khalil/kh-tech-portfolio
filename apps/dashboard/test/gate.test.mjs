@@ -122,6 +122,19 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   res = await gate.handleLogin(loginJson('pat-unscoped'), env, deps(cache))
   assert.equal(res.status, 403)
   assert.equal((await res.json()).error, 'no-repo-access')
+  // Browser form posts keep the two 403 causes distinct in the redirect,
+  // so the login page can say exactly what to fix.
+  const loginForm = (token) => {
+    const form = new FormData()
+    form.set('token', token)
+    return new Request(ORIGIN + '/auth/login', { method: 'POST', body: form })
+  }
+  res = await gate.handleLogin(loginForm('pat-outsider'), env, deps(cache))
+  assert.equal(res.status, 303)
+  assert.equal(res.headers.get('location'), '/login?error=not-allowlisted')
+  res = await gate.handleLogin(loginForm('pat-readonly'), env, deps(cache))
+  assert.equal(res.status, 303)
+  assert.equal(res.headers.get('location'), '/login?error=no-repo-access')
   console.log('ok 3 non-allowlist / no-push / unscoped 403')
 }
 
@@ -221,6 +234,15 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   assert.ok(!/[\u0600-\u06FF]/.test(html), 'no Arabic text on login page')
   assert.match(html, /not accepted by GitHub/)
   assert.match(html, /action="\/auth\/login"/)
+  // The two 403 causes get separate, actionable messages (never combined).
+  const notAllowlisted = await gate.loginPage(new Request(ORIGIN + '/login?error=not-allowlisted')).text()
+  assert.match(notAllowlisted, /This GitHub account is not on the KH-TECH team list\./)
+  assert.ok(!notAllowlisted.includes('no write access'), 'allowlist message must not mention repo access')
+  const noRepoAccess = await gate.loginPage(new Request(ORIGIN + '/login?error=no-repo-access')).text()
+  assert.match(noRepoAccess, /This token has no write access to khalilSarme\/kh-tech-portfolio\./)
+  assert.match(noRepoAccess, /Repository access must be Only select repositories with kh-tech-portfolio selected/)
+  assert.match(noRepoAccess, /Repository permissions Contents = Read and write \(plus Pull requests = Read and write\)\./)
+  assert.ok(!noRepoAccess.includes('not on the KH-TECH team list'), 'repo-access message must not mention the team list')
   assert.ok(!/src="https?:/.test(html), 'no external assets')
   console.log('ok 9 login page')
 }

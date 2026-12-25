@@ -534,7 +534,7 @@ export async function handleLogin(request: Request, env: GateEnv, deps: GateDeps
     // outage (502) must not lock members out, and successes never count.
     if (result.status !== 502) await recordFailedLogin(request, deps)
     if (wantsJson(request)) return json({ error: result.error }, result.status)
-    const code = result.status === 401 ? 'invalid' : result.status === 403 ? 'forbidden' : 'upstream'
+    const code = result.status === 401 ? 'invalid' : result.status === 403 ? result.error : 'upstream'
     return redirect(`/login?error=${code}`, 303)
   }
 
@@ -562,8 +562,10 @@ export async function handleLogout(request: Request, env: GateEnv, deps: GateDep
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid: 'That token was not accepted by GitHub. Check it and try again.',
-  forbidden:
-    'This GitHub account is not on the KH-TECH team list, or the token has no write access to the portfolio repo.',
+  forbidden: 'This sign-in request was blocked. Open the dashboard directly and try again.',
+  'not-allowlisted': 'This GitHub account is not on the KH-TECH team list.',
+  'no-repo-access':
+    'This token has no write access to khalilSarme/kh-tech-portfolio. Check the token: Repository access must be Only select repositories with kh-tech-portfolio selected, and Repository permissions Contents = Read and write (plus Pull requests = Read and write).',
   missing: 'Paste your GitHub token to continue.',
   rate: 'Too many attempts. Wait a few minutes and try again.',
   upstream: 'GitHub could not be reached just now. Try again in a moment.',
