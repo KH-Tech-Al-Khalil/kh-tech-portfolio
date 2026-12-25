@@ -12,7 +12,7 @@ const both = computed(() => byOrder(content.team).filter((m) => m.track === 'bot
 <template>
   <div class="wrap pb-4 pt-14 sm:pt-20">
     <SectionHeading index="01" eyebrow="The studio" title="Meet the team"
-      lead="Two specialists, one workflow: design and front-end under the same roof, from Hama and Homs to clients worldwide." />
+      lead="One team, one workflow: UI/UX design, web and mobile front-end under the same roof, from Hama and Homs to clients worldwide." />
 
     <section v-if="frontend.length" aria-labelledby="frontend-title">
       <h2 id="frontend-title" class="eyebrow mb-6"><AppIcon name="code" :size="15" />Front-End</h2>
