@@ -44,6 +44,9 @@ export function emptyProject(order = 0): Project {
     title: '',
     client: '',
     year: String(new Date().getFullYear()),
+    // Starting point only — the dashboard asks the editor to confirm what
+    // the team actually did (design only / web / mobile / combined / full
+    // product) and which technology was used before publishing.
     category: 'product',
     platform: 'vue',
     summary: '',

@@ -1,27 +1,46 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
-import { byOrder } from '@kh-tech/shared'
-import { content, platformLabel } from '../lib/content'
+import {
+  PROJECT_CATEGORIES,
+  PROJECT_CATEGORY_DESCRIPTIONS,
+  PROJECT_PLATFORMS,
+  PROJECT_PLATFORM_DESCRIPTIONS,
+  byOrder,
+} from '@kh-tech/shared'
+import { categoryLabel, content, platformLabel } from '../lib/content'
 import ProjectCard from '../components/ProjectCard.vue'
 import SectionHeading from '../components/SectionHeading.vue'
 
 const query = ref('')
 const category = ref('all')
 const platform = ref('all')
-const categories = [
-  { value: 'all', label: 'All' }, { value: 'uiux', label: 'UI/UX' },
-  { value: 'frontend', label: 'Front-End' }, { value: 'product', label: 'Product' },
-]
-const platforms = computed(() => ['all', ...new Set(byOrder(content.projects).map((p) => p.platform))])
+// Only offer filters that match published work, in canonical taxonomy
+// order — no empty chips for project types/platforms with no projects yet.
+const categories = computed(() => [
+  { value: 'all', label: 'All' },
+  ...PROJECT_CATEGORIES.filter((option) =>
+    content.projects.some((project) => project.category === option.value),
+  ),
+])
+const platforms = computed(() => [
+  { value: 'all', label: 'All' },
+  ...PROJECT_PLATFORMS.filter((option) =>
+    content.projects.some((project) => project.platform === option.value),
+  ),
+])
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   return byOrder(content.projects).filter((p) => {
     if (category.value !== 'all' && p.category !== category.value) return false
     if (platform.value !== 'all' && p.platform !== platform.value) return false
     if (!q) return true
-    return [p.title, p.client, p.summary, ...p.tags, ...p.stack, ...p.services]
-      .join(' ').toLowerCase().includes(q)
+    return [
+      p.title, p.client, p.summary, p.category, categoryLabel[p.category],
+      PROJECT_CATEGORY_DESCRIPTIONS[p.category], p.platform,
+      platformLabel[p.platform], PROJECT_PLATFORM_DESCRIPTIONS[p.platform],
+      ...p.tags, ...p.stack, ...p.services, ...p.deliverables,
+    ].join(' ').toLowerCase().includes(q)
   })
 })
 function reset() { query.value = ''; category.value = 'all'; platform.value = 'all' }
@@ -29,29 +48,29 @@ function reset() { query.value = ''; category.value = 'all'; platform.value = 'a
 <template>
   <div class="wrap pb-4 pt-14 sm:pt-20">
     <SectionHeading index="01" eyebrow="Portfolio" title="Our work"
-      lead="Search and filter case studies across UI/UX, front-end and full product builds." />
+      lead="Search and filter case studies by what we did — UI/UX design, web front-end, mobile apps and full products — and by platform or technology." />
     <template v-if="content.projects.length">
       <div class="card p-5 sm:p-6">
         <label class="block">
           <span class="field-label">Search projects</span>
           <span class="relative block">
             <AppIcon name="search" :size="18" class="muted pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input v-model="query" type="search" class="input pl-11" placeholder="Search title, client, tags or stack…" aria-label="Search projects" />
+            <input v-model="query" type="search" class="input pl-11" placeholder="Search title, client, project type, platform, tags or stack…" aria-label="Search projects" />
           </span>
         </label>
         <div class="mt-6 grid gap-5 border-t pt-5 sm:grid-cols-2">
           <div>
-            <p class="meta-label mb-2.5" id="filter-category-label">Category</p>
+            <p class="meta-label mb-2.5" id="filter-category-label">Project type — what we did</p>
             <div class="flex flex-wrap gap-2" role="group" aria-labelledby="filter-category-label">
               <button v-for="c in categories" :key="c.value" type="button" class="chip chip-btn"
                 :aria-pressed="category === c.value" @click="category = c.value">{{ c.label }}</button>
             </div>
           </div>
           <div>
-            <p class="meta-label mb-2.5" id="filter-platform-label">Platform</p>
+            <p class="meta-label mb-2.5" id="filter-platform-label">Platform / technology</p>
             <div class="flex flex-wrap gap-2" role="group" aria-labelledby="filter-platform-label">
-              <button v-for="p in platforms" :key="p" type="button" class="chip chip-btn"
-                :aria-pressed="platform === p" @click="platform = p">{{ p === 'all' ? 'All' : platformLabel[p] ?? p }}</button>
+              <button v-for="p in platforms" :key="p.value" type="button" class="chip chip-btn"
+                :aria-pressed="platform === p.value" @click="platform = p.value">{{ p.label }}</button>
             </div>
           </div>
         </div>

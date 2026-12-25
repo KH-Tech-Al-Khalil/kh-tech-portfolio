@@ -14,9 +14,148 @@
 
 export type TeamTrack = 'design' | 'frontend'
 export type ServiceTrack = 'design' | 'frontend' | 'both'
-export type ProjectCategory = 'uiux' | 'frontend' | 'product'
-export type ProjectPlatform = 'vue' | 'react' | 'react-native' | 'uiux' | 'other'
 export type ThemeMode = 'dark' | 'light' | 'system'
+
+/**
+ * Project taxonomy — the single source of truth for every app.
+ *
+ * `category` answers "what did KH-TECH do on this project?" while
+ * `platform` answers "which technology / tool was it built or designed
+ * with?". Keeping the two separate lets the team describe, for example,
+ * a design-only mobile concept (uiux + figma), a Flutter build they did
+ * not design (mobile-app + flutter), or a full design-and-build product
+ * (product + react) without ambiguity.
+ */
+export interface ProjectTaxonomyOption<T extends string = string> {
+  value: T
+  label: string
+  description: string
+}
+
+export const PROJECT_CATEGORIES = [
+  {
+    value: 'uiux',
+    label: 'UI/UX Design only',
+    description: 'Design work only — research, UX flows, UI screens or a design system; no production code by KH-TECH.',
+  },
+  {
+    value: 'web-frontend',
+    label: 'Web Front-End',
+    description: 'Web front-end development only — the design came from the client or another designer.',
+  },
+  {
+    value: 'mobile-app',
+    label: 'Mobile App',
+    description: 'Mobile app development only — the design came from the client or another designer.',
+  },
+  {
+    value: 'uiux-web',
+    label: 'UI/UX + Web Front-End',
+    description: 'KH-TECH designed the experience and built the web front-end.',
+  },
+  {
+    value: 'uiux-mobile',
+    label: 'UI/UX + Mobile App',
+    description: 'KH-TECH designed the experience and built the mobile app.',
+  },
+  {
+    value: 'product',
+    label: 'Full Product',
+    description: 'End-to-end product work — design plus build across the product, not just one surface.',
+  },
+] as const satisfies readonly ProjectTaxonomyOption[]
+
+export type ProjectCategory = (typeof PROJECT_CATEGORIES)[number]['value']
+
+export const PROJECT_PLATFORMS = [
+  {
+    value: 'vue',
+    label: 'Vue',
+    description: 'Built with Vue (web front-end).',
+  },
+  {
+    value: 'react',
+    label: 'React',
+    description: 'Built with React (web front-end).',
+  },
+  {
+    value: 'react-native',
+    label: 'React Native',
+    description: 'Built with React Native (mobile app).',
+  },
+  {
+    value: 'flutter',
+    label: 'Flutter',
+    description: 'Built with Flutter (mobile app).',
+  },
+  {
+    value: 'figma',
+    label: 'Figma / UI design',
+    description: 'Designed in Figma or delivered as UI design files; no production build.',
+  },
+  {
+    value: 'other',
+    label: 'Other',
+    description: 'Another technology or tool — name it in the tech stack list.',
+  },
+] as const satisfies readonly ProjectTaxonomyOption[]
+
+export type ProjectPlatform = (typeof PROJECT_PLATFORMS)[number]['value']
+
+export const PROJECT_CATEGORY_LABELS: Record<ProjectCategory, string> =
+  Object.fromEntries(
+    PROJECT_CATEGORIES.map((option) => [option.value, option.label]),
+  ) as Record<ProjectCategory, string>
+
+export const PROJECT_PLATFORM_LABELS: Record<ProjectPlatform, string> =
+  Object.fromEntries(
+    PROJECT_PLATFORMS.map((option) => [option.value, option.label]),
+  ) as Record<ProjectPlatform, string>
+
+export const PROJECT_CATEGORY_DESCRIPTIONS: Record<ProjectCategory, string> =
+  Object.fromEntries(
+    PROJECT_CATEGORIES.map((option) => [option.value, option.description]),
+  ) as Record<ProjectCategory, string>
+
+export const PROJECT_PLATFORM_DESCRIPTIONS: Record<ProjectPlatform, string> =
+  Object.fromEntries(
+    PROJECT_PLATFORMS.map((option) => [option.value, option.description]),
+  ) as Record<ProjectPlatform, string>
+
+/** Category values used before the taxonomy split, mapped to current ones. */
+export const LEGACY_PROJECT_CATEGORIES: Record<string, ProjectCategory> = {
+  frontend: 'web-frontend',
+}
+
+/** Platform values used before the taxonomy split, mapped to current ones. */
+export const LEGACY_PROJECT_PLATFORMS: Record<string, ProjectPlatform> = {
+  uiux: 'figma',
+}
+
+/**
+ * Coerce any stored/imported category into the current taxonomy.
+ * Legacy `frontend` becomes `web-frontend`; unknown values fall back to
+ * `product` (the previous normalization default).
+ */
+export function normalizeProjectCategory(value: unknown): ProjectCategory {
+  if (typeof value !== 'string') return 'product'
+  const migrated = LEGACY_PROJECT_CATEGORIES[value] ?? value
+  return PROJECT_CATEGORIES.some((option) => option.value === migrated)
+    ? (migrated as ProjectCategory)
+    : 'product'
+}
+
+/**
+ * Coerce any stored/imported platform into the current taxonomy.
+ * Legacy `uiux` becomes `figma`; unknown values fall back to `other`.
+ */
+export function normalizeProjectPlatform(value: unknown): ProjectPlatform {
+  if (typeof value !== 'string') return 'other'
+  const migrated = LEGACY_PROJECT_PLATFORMS[value] ?? value
+  return PROJECT_PLATFORMS.some((option) => option.value === migrated)
+    ? (migrated as ProjectPlatform)
+    : 'other'
+}
 
 export const CONTENT_VERSION = 2
 
@@ -106,7 +245,9 @@ export interface Project {
   title: string
   client: string
   year: string
+  /** What KH-TECH did: design only, web, mobile, combined, or full product. */
   category: ProjectCategory
+  /** Technology/tool used: Vue, React, React Native, Flutter, Figma, other. */
   platform: ProjectPlatform
   /** Short one-liner shown on cards. */
   summary: string

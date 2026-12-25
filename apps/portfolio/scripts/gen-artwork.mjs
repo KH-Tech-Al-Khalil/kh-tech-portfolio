@@ -114,8 +114,11 @@ ${bar(250, 108, 0, 0)}${rows}`
 
 const MOTIFS = { dashboard, mobile, landing, list }
 const motifFor = (project, variant) => {
-  const base = project.platform === 'react-native' ? ['mobile', 'list', 'landing', 'dashboard']
-    : project.platform === 'uiux' ? ['landing', 'mobile', 'list', 'dashboard']
+  const isMobile = ['react-native', 'flutter'].includes(project.platform)
+    || ['mobile-app', 'uiux-mobile'].includes(project.category)
+  const isDesignOnly = project.platform === 'figma' || project.category === 'uiux'
+  const base = isMobile ? ['mobile', 'list', 'landing', 'dashboard']
+    : isDesignOnly ? ['landing', 'mobile', 'list', 'dashboard']
     : ['dashboard', 'landing', 'list', 'mobile']
   return base[variant % base.length]
 }

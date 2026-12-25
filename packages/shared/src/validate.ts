@@ -1,6 +1,10 @@
 import { initialsOf, slugify, uid } from './factories'
 import {
   CONTENT_VERSION,
+  PROJECT_CATEGORIES,
+  PROJECT_PLATFORMS,
+  normalizeProjectCategory,
+  normalizeProjectPlatform,
   type GalleryImage,
   type PortfolioContent,
   type ProcessStep,
@@ -62,14 +66,10 @@ function galleryImage(v: unknown): GalleryImage {
 function project(v: unknown, index: number): Project {
   const r = isRecord(v) ? v : {}
   const title = str(r.title)
-  const category = ['uiux', 'frontend', 'product'].includes(str(r.category))
-    ? (str(r.category) as Project['category'])
-    : 'product'
-  const platform = ['vue', 'react', 'react-native', 'uiux', 'other'].includes(
-    str(r.platform),
-  )
-    ? (str(r.platform) as Project['platform'])
-    : 'other'
+  // Legacy values migrate here: category `frontend` -> `web-frontend`,
+  // platform `uiux` -> `figma`. Unknown values get safe defaults.
+  const category = normalizeProjectCategory(r.category)
+  const platform = normalizeProjectPlatform(r.platform)
   return {
     id: str(r.id) || uid('proj'),
     slug: slugify(str(r.slug) || title),
@@ -264,6 +264,10 @@ export function validateContent(content: PortfolioContent): ValidationIssue[] {
     else if (slugs.has(p.slug))
       err(`${at}.slug`, `${label}: slug "${p.slug}" is already used by another project.`)
     else slugs.set(p.slug, i)
+    if (!PROJECT_CATEGORIES.some((option) => option.value === p.category))
+      err(`${at}.category`, `${label}: choose a valid project type (what KH-TECH did).`)
+    if (!PROJECT_PLATFORMS.some((option) => option.value === p.platform))
+      err(`${at}.platform`, `${label}: choose a valid platform / technology.`)
     if (!p.summary.trim()) warn(`${at}.summary`, `${label}: summary is empty.`)
     if (!p.cover.trim()) err(`${at}.cover`, `${label}: cover image is required.`)
     else if (!isUrlOrPath(p.cover.trim()))

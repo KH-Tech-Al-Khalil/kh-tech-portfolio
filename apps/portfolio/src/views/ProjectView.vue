@@ -73,11 +73,11 @@ const pad = (n: number) => String(n).padStart(2, '0')
         <dd class="tabular mt-1.5 font-semibold">{{ project.year }}</dd>
       </div>
       <div class="border-t py-5 pr-6 lg:border-l lg:border-t-0 lg:pl-6">
-        <dt class="meta-label">Category</dt>
+        <dt class="meta-label">Project type</dt>
         <dd class="mt-1.5 font-semibold">{{ categoryLabel[project.category] }}</dd>
       </div>
       <div class="border-t py-5 pr-6 lg:border-l lg:border-t-0 lg:pl-6">
-        <dt class="meta-label">Platform</dt>
+        <dt class="meta-label">Platform / technology</dt>
         <dd class="mt-1.5 font-semibold">{{ platformLabel[project.platform] }}</dd>
       </div>
     </dl>

@@ -22,6 +22,14 @@ never edit it by hand here. Image paths like `/images/projects/x.svg`
 are resolved against Vite's `BASE_URL`, so they work under any
 repository name (`/<repo>/`) or at the root of a user-site repo.
 
+Project cards, the Work filters and project pages show the shared
+taxonomy labels from `@kh-tech/shared`: project type (what KH-TECH did —
+UI/UX Design only, Web Front-End, Mobile App, UI/UX + Web Front-End,
+UI/UX + Mobile App, Full Product) and platform / technology (Vue, React,
+React Native, Flutter, Figma / UI design, Other). Work filters only offer
+types/platforms present in published projects, and search matches both
+labels and descriptions.
+
 ## Deploy base path
 
 `vite.config.ts` reads `VITE_BASE` (default `/` for local dev). The

@@ -50,6 +50,17 @@ Cloudflare Pages site; also the default for local dev).
     PR head (pending unreviewed work is never wiped).
 - Validation (`validateContent` from `@kh-tech/shared`) runs live;
   errors block publishing, warnings don't.
+- **Projects** ask two separate taxonomy questions (options, labels and
+  helper text come from `@kh-tech/shared`, so the portfolio shows exactly
+  the same wording): *Project type — what we did* (`UI/UX Design only`,
+  `Web Front-End`, `Mobile App`, `UI/UX + Web Front-End`,
+  `UI/UX + Mobile App`, `Full Product`) and *Platform / technology*
+  (`Vue`, `React`, `React Native`, `Flutter`, `Figma / UI design`,
+  `Other`). For example, design-only work is usually
+  `UI/UX Design only + Figma / UI design`; a Flutter app KH-TECH also
+  designed is `UI/UX + Mobile App + Flutter`. Legacy content values
+  migrate on load (`frontend` → `web-frontend`, platform `uiux` →
+  `figma`). See the in-app Help section for the full guide.
 
 ## Install as an app (PWA)
 
