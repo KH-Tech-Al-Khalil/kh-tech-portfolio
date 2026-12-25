@@ -14,7 +14,7 @@ const items = computed(() =>
 <template>
   <ul v-if="items.length" class="flex flex-wrap gap-2" :aria-label="label ?? 'Social links'">
     <li v-for="item in items" :key="item.key">
-      <a :href="item.href" target="_blank" rel="noopener noreferrer" class="chip chip-btn no-underline hover:-translate-y-0.5" :aria-label="`${item.label} (opens in new tab)`">{{ item.label }}<AppIcon name="arrow-up-right" :size="13" /></a>
+      <a :href="item.href" target="_blank" rel="noopener noreferrer" class="chip chip-btn" :aria-label="`${item.label} (opens in new tab)`">{{ item.label }}<AppIcon name="arrow-up-right" :size="13" /></a>
     </li>
   </ul>
 </template>

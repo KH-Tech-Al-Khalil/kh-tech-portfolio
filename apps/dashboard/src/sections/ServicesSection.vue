@@ -31,16 +31,16 @@ const c = useCollection(() => state.content.services, {
         <SelectField v-model="s.track" label="Track" :options="[
           { value: 'design', label: 'Design' }, { value: 'frontend', label: 'Front-end' }, { value: 'both', label: 'Both' }]" />
         <div class="sm:col-span-2">
-          <span class="mb-1.5 block text-[13px] font-medium opacity-80">Icon</span>
+          <span class="mb-1.5 block text-[13px] font-medium text-ink">Icon</span>
           <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Service icon">
             <button v-for="v in SERVICE_ICONS" :key="v" type="button" role="radio" :aria-checked="s.icon === v"
-              class="flex h-11 w-11 items-center justify-center rounded-xl border transition hover:bg-white/20"
-              :class="s.icon === v ? 'btn-accent border-transparent' : 'border-current/20'"
+              class="flex h-11 w-11 items-center justify-center rounded-[9px] border transition-colors hover:bg-surface-2"
+              :class="s.icon === v ? 'btn-accent border-transparent' : 'border-line bg-surface text-muted hover:text-ink'"
               :title="v" :aria-label="`Icon ${v}`" @click="s.icon = v">
               <AppIcon :name="v" :size="20" />
             </button>
           </div>
-          <p class="mt-1.5 text-xs opacity-55">Selected: <span class="font-mono">{{ s.icon }}</span> — rendered on the site exactly as shown.</p>
+          <p class="mt-1.5 text-xs text-muted">Selected: <span class="font-mono">{{ s.icon }}</span> — rendered on the site exactly as shown.</p>
         </div>
         <TextAreaField v-model="s.description" label="Description" :rows="3" class="sm:col-span-2" :error="issueFor(`services[${i}].description`)" />
         <ListEditor v-model="s.points" label="Bullet points" class="sm:col-span-2" placeholder="Add a point…" />

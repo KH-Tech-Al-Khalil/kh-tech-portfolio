@@ -30,13 +30,13 @@ const c = useCollection(() => state.content.testimonials, {
         <TextField v-model="t.role" label="Role" placeholder="Product Manager" />
         <TextField v-model="t.company" label="Company" />
         <div>
-          <span class="mb-1 block text-[13px] font-medium opacity-80">Rating</span>
+          <span class="mb-1 block text-[13px] font-medium text-ink">Rating</span>
           <div class="flex items-center gap-1" role="radiogroup" aria-label="Rating">
             <button v-for="n in 5" :key="n" type="button" role="radio" :aria-checked="t.rating === n"
-              class="rounded-lg p-0.5 leading-none transition hover:scale-110"
-              :class="n <= t.rating ? 'text-amber-400' : 'opacity-30'" :aria-label="`${n} star${n > 1 ? 's' : ''}`"
-              @click="t.rating = t.rating === n ? 0 : n"><AppIcon name="star" :size="24" :filled="n <= t.rating" /></button>
-            <span class="ml-2 text-xs opacity-55">{{ t.rating ? `${t.rating}/5` : 'No rating shown' }}</span>
+              class="flex h-11 w-11 items-center justify-center rounded-[9px] leading-none transition-colors hover:bg-surface-2"
+              :class="n <= t.rating ? 'text-amber-400' : 'text-muted'" :aria-label="`${n} star${n > 1 ? 's' : ''}`"
+              @click="t.rating = t.rating === n ? 0 : n"><AppIcon name="star" :size="22" :filled="n <= t.rating" /></button>
+            <span class="ml-2 text-xs text-muted">{{ t.rating ? `${t.rating}/5` : 'No rating shown' }}</span>
           </div>
         </div>
         <ImageField v-model="t.avatar" label="Avatar" subdir="testimonials" class="sm:col-span-2" hint="Optional. Leave empty for initials." />

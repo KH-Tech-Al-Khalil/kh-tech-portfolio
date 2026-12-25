@@ -18,8 +18,8 @@ const describedBy = computed(() => (props.error ? errorId : props.hint ? hintId 
 <template>
   <label class="block" :for="id">
     <span class="mb-1 flex items-baseline justify-between">
-      <span class="text-[13px] font-medium opacity-80">{{ label }}</span>
-      <span v-if="counter" class="text-xs opacity-70">{{ modelValue.length }} chars</span>
+      <span class="text-[13px] font-medium text-ink">{{ label }}</span>
+      <span v-if="counter" class="text-xs text-muted">{{ modelValue.length }} chars</span>
     </span>
     <textarea :id="id" :name="name" class="field resize-y" :rows="rows" :value="modelValue" :placeholder="placeholder"
       :autocomplete="autocomplete" :autocapitalize="autocapitalize" :spellcheck="spellcheck"
@@ -30,6 +30,6 @@ const describedBy = computed(() => (props.error ? errorId : props.hint ? hintId 
       :class="readonly || disabled ? 'cursor-not-allowed opacity-60' : ''"
       @input="$emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)" />
     <span v-if="error" :id="errorId" class="mt-1 block text-xs text-red-600 dark:text-red-400">{{ error }}</span>
-    <span v-else-if="hint" :id="hintId" class="mt-1 block text-xs opacity-75">{{ hint }}</span>
+    <span v-else-if="hint" :id="hintId" class="mt-1 block text-xs text-muted">{{ hint }}</span>
   </label>
 </template>

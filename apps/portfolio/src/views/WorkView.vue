@@ -27,42 +27,53 @@ const filtered = computed(() => {
 function reset() { query.value = ''; category.value = 'all'; platform.value = 'all' }
 </script>
 <template>
-  <div class="mx-auto max-w-6xl px-5 pt-14">
-    <SectionHeading eyebrow="Portfolio" title="Our work" lead="Search and filter case studies across UI/UX, front-end and full product builds." />
+  <div class="wrap pb-4 pt-14 sm:pt-20">
+    <SectionHeading index="01" eyebrow="Portfolio" title="Our work"
+      lead="Search and filter case studies across UI/UX, front-end and full product builds." />
     <template v-if="content.projects.length">
-    <div class="glass-card p-5">
-      <label class="block">
-        <span class="mb-2 block text-sm font-bold">Search projects</span>
-        <input v-model="query" type="search" class="input" placeholder="Search title, client, tags or stack…" aria-label="Search projects" />
-      </label>
-      <div class="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">
-        <button v-for="c in categories" :key="c.value" type="button" class="chip chip-btn !px-4 !py-2"
-          :aria-pressed="category === c.value" @click="category = c.value">{{ c.label }}</button>
+      <div class="card p-5 sm:p-6">
+        <label class="block">
+          <span class="field-label">Search projects</span>
+          <span class="relative block">
+            <AppIcon name="search" :size="18" class="muted pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input v-model="query" type="search" class="input pl-11" placeholder="Search title, client, tags or stack…" aria-label="Search projects" />
+          </span>
+        </label>
+        <div class="mt-6 grid gap-5 border-t pt-5 sm:grid-cols-2">
+          <div>
+            <p class="meta-label mb-2.5" id="filter-category-label">Category</p>
+            <div class="flex flex-wrap gap-2" role="group" aria-labelledby="filter-category-label">
+              <button v-for="c in categories" :key="c.value" type="button" class="chip chip-btn"
+                :aria-pressed="category === c.value" @click="category = c.value">{{ c.label }}</button>
+            </div>
+          </div>
+          <div>
+            <p class="meta-label mb-2.5" id="filter-platform-label">Platform</p>
+            <div class="flex flex-wrap gap-2" role="group" aria-labelledby="filter-platform-label">
+              <button v-for="p in platforms" :key="p" type="button" class="chip chip-btn"
+                :aria-pressed="platform === p" @click="platform = p">{{ p === 'all' ? 'All' : platformLabel[p] ?? p }}</button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by platform">
-        <span class="muted text-sm font-bold">Platform:</span>
-        <button v-for="p in platforms" :key="p" type="button" class="chip chip-btn !px-4 !py-2"
-          :aria-pressed="platform === p" @click="platform = p">{{ p === 'all' ? 'All' : platformLabel[p] ?? p }}</button>
+      <p class="muted tabular mt-8 text-sm font-medium" aria-live="polite">
+        Showing {{ filtered.length }} of {{ content.projects.length }} projects
+      </p>
+      <div v-if="filtered.length" class="mt-4 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <ProjectCard v-for="project in filtered" :key="project.id" :project="project" />
       </div>
-    </div>
-    <p class="muted mt-6 text-sm font-semibold" aria-live="polite">
-      Showing {{ filtered.length }} of {{ content.projects.length }} projects
-    </p>
-    <div v-if="filtered.length" class="mt-4 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-      <ProjectCard v-for="project in filtered" :key="project.id" :project="project" />
-    </div>
-    <div v-else class="glass-card mt-4 p-12 text-center">
-      <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl" style="background: var(--glass); color: hsl(var(--accent-hue) 90% 72%)"><AppIcon name="search" :size="30" :stroke-width="1.8" /></div>
-      <h2 class="mt-4 text-2xl font-extrabold">No projects match</h2>
-      <p class="muted mx-auto mt-2 max-w-md">Try a different search term, or clear the filters to see everything.</p>
-      <button type="button" class="btn-primary mt-6" @click="reset">Clear search &amp; filters</button>
-    </div>
+      <div v-else class="card mt-4 px-6 py-14 text-center">
+        <div class="icon-box mx-auto"><AppIcon name="search" :size="24" :stroke-width="1.8" /></div>
+        <h2 class="mt-5 text-2xl font-semibold">No projects match</h2>
+        <p class="muted mx-auto mt-2 max-w-md">Try a different search term, or clear the filters to see everything.</p>
+        <button type="button" class="btn-primary mt-7" @click="reset">Clear search &amp; filters</button>
+      </div>
     </template>
-    <div v-else class="glass-card p-12 text-center">
-      <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl" style="background: var(--glass); color: hsl(var(--accent-hue) 90% 72%)"><AppIcon name="layout-grid" :size="30" :stroke-width="1.8" /></div>
-      <h2 class="mt-4 text-2xl font-extrabold">Case studies coming soon</h2>
-      <p class="muted mx-auto mt-2 max-w-md">We are preparing our project showcase. In the meantime, explore our services — or tell us about your product and let's build the next case study together.</p>
-      <div class="mt-6 flex flex-wrap justify-center gap-3">
+    <div v-else class="card px-6 py-14 sm:px-12">
+      <div class="icon-box"><AppIcon name="layout-grid" :size="24" :stroke-width="1.8" /></div>
+      <h2 class="mt-6 text-2xl font-semibold sm:text-3xl">Case studies coming soon</h2>
+      <p class="muted mt-3 max-w-xl">We are preparing our project showcase. In the meantime, explore our services — or tell us about your product and let's build the next case study together.</p>
+      <div class="mt-8 flex flex-wrap gap-3">
         <RouterLink to="/contact" class="btn-primary">Start a project<AppIcon name="arrow-right" :size="16" /></RouterLink>
         <RouterLink to="/" class="btn-ghost">Explore our services</RouterLink>
       </div>

@@ -250,9 +250,9 @@ function expiryLabel(license: License): string {
 }
 
 const statusChip: Record<License['status'], string> = {
-  active: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
-  revoked: 'bg-red-500/15 text-red-600 dark:text-red-400',
-  expired: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  active: 'bg-emerald-500/12 text-emerald-700 ring-1 ring-inset ring-emerald-500/30 dark:text-emerald-400',
+  revoked: 'bg-red-500/10 text-red-700 ring-1 ring-inset ring-red-500/30 dark:text-red-400',
+  expired: 'bg-amber-500/12 text-amber-700 ring-1 ring-inset ring-amber-500/35 dark:text-amber-400',
 }
 </script>
 
@@ -261,60 +261,60 @@ const statusChip: Record<License['status'], string> = {
     <SectionCard title="Licenses" icon="key-round"
       subtitle="Issue, renew and revoke client licenses. Owner only — team members never see this section.">
       <template #actions>
-        <button type="button" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-current/20 px-3 py-2 text-sm font-medium hover:bg-white/20 disabled:opacity-45"
+        <button type="button" class="inline-flex min-h-11 items-center gap-1.5 btn-secondary px-3 py-2 disabled:opacity-45"
           :disabled="loading || reloading" @click="load">
           <AppIcon name="refresh-cw" :size="15" />{{ reloading ? 'Refreshing…' : 'Refresh' }}
         </button>
       </template>
 
-      <p v-if="!isOwner" class="rounded-2xl border border-amber-400/50 bg-amber-500/10 p-3 text-sm" role="alert">
+      <p v-if="!isOwner" class="rounded-[12px] border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="alert">
         License management is restricted to the owner. If you are the owner, add your token in Publish / GitHub so your identity resolves.
       </p>
-      <div v-else-if="error" class="flex flex-wrap items-center gap-3 rounded-2xl border border-red-400/50 bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-400" role="alert">
+      <div v-else-if="error" class="flex flex-wrap items-center gap-3 rounded-[12px] border border-red-500/35 bg-red-500/8 p-3 text-sm text-red-600 dark:text-red-400" role="alert">
         <p class="min-w-0 flex-1 break-words">
           {{ error }}<template v-if="!hasLoaded"> Licenses could not be loaded, so issuing is unavailable until this succeeds. Setup steps are in docs/license-manager.md.</template>
         </p>
-        <button type="button" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-current/30 px-3 py-1.5 font-medium disabled:opacity-45"
+        <button type="button" class="btn-secondary gap-1.5 px-3 py-1.5"
           :disabled="loading || reloading" @click="load">
           <AppIcon name="refresh-cw" :size="15" />Retry
         </button>
       </div>
-      <p v-if="isOwner && loading && !hasLoaded" class="mt-3 text-sm opacity-70" role="status">Loading licenses…</p>
-      <p v-if="isOwner && !configured && !error" class="mb-3 rounded-2xl border border-amber-400/50 bg-amber-500/10 p-3 text-sm" role="alert">
+      <p v-if="isOwner && loading && !hasLoaded" class="mt-3 text-sm text-muted" role="status">Loading licenses…</p>
+      <p v-if="isOwner && !configured && !error" class="mb-3 rounded-[12px] border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="alert">
         The license database (D1 binding DB) is not available, so client products cannot validate. See docs/license-manager.md.
       </p>
 
-      <div v-if="isOwner && publicKey" class="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-current/15 p-3 text-xs">
-        <p class="min-w-0 flex-1 break-all opacity-80">
+      <div v-if="isOwner && publicKey" class="mb-3 flex flex-wrap items-center gap-3 rounded-[10px] border border-line p-3 text-xs">
+        <p class="min-w-0 flex-1 break-all text-ink/80">
           SDK public key (embed in client products; also at /api/license/public-key):
           <code class="font-mono">{{ publicKey }}</code>
         </p>
-        <button type="button" class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 text-sm font-medium hover:bg-white/20"
+        <button type="button" class="btn-secondary shrink-0 gap-1.5 px-3 py-1.5"
           aria-label="Copy SDK public key" @click="copyPublicKey">
           <AppIcon name="copy" :size="15" />Copy
         </button>
       </div>
 
       <div v-if="newKey" ref="newKeyPanel" tabindex="-1" aria-live="polite"
-        class="mb-4 rounded-2xl border border-emerald-400/50 bg-emerald-500/10 p-4">
+        class="mb-4 rounded-[12px] border border-emerald-500/35 bg-emerald-500/8 p-4">
         <p class="flex items-center gap-2 text-sm font-semibold">
           <AppIcon name="key-round" :size="16" />License key for {{ newKeyFor }} — shown once
         </p>
         <div class="mt-2 flex flex-wrap items-center gap-2">
-          <code class="min-w-0 flex-1 break-all rounded-xl bg-black/25 px-3 py-2 font-mono text-sm tracking-wide">{{ newKey }}</code>
-          <button type="button" class="btn-accent inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium"
+          <code class="min-w-0 flex-1 break-all rounded-[9px] border border-line bg-surface px-3 py-2 font-mono text-sm tracking-wide">{{ newKey }}</code>
+          <button type="button" class="btn-accent inline-flex min-h-11 items-center gap-1.5 rounded-[9px] px-4 py-2 text-sm font-medium"
             :aria-label="`Copy license key for ${newKeyFor}`" @click="copyKey">
             <AppIcon name="copy" :size="15" />Copy
           </button>
-          <button type="button" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-current/20 px-3 py-2 text-sm font-medium hover:bg-white/20" @click="dismissNewKey">
+          <button type="button" class="inline-flex min-h-11 items-center gap-1.5 btn-secondary px-3 py-2" @click="dismissNewKey">
             <AppIcon name="check" :size="15" />Done
           </button>
         </div>
-        <p class="mt-2 text-xs opacity-80">Only a hash of this key is stored. If it is lost, revoke the license and issue a new one.</p>
+        <p class="mt-2 text-xs text-ink/80">Only a hash of this key is stored. If it is lost, revoke the license and issue a new one.</p>
       </div>
 
       <template v-if="isOwner && hasLoaded">
-      <form class="glass-soft grid gap-3 rounded-2xl p-4 sm:grid-cols-2" @submit.prevent="create">
+      <form class="glass-soft grid gap-3 rounded-[10px] p-4 sm:grid-cols-2" @submit.prevent="create">
         <TextField v-model="form.clientName" label="Client name" placeholder="Acme Studio" required autocapitalize="words" />
         <TextField v-model="form.projectName" label="Project name" placeholder="Acme website" required autocapitalize="words" />
         <SelectField v-model="form.plan" label="Plan" :options="[
@@ -331,7 +331,7 @@ const statusChip: Record<License['status'], string> = {
           hint="If set, the license only validates on this domain." />
         <TextField v-model="form.notes" label="Notes" placeholder="Paid 50%, balance on delivery" />
         <div class="flex items-end">
-          <button type="submit" class="btn-accent inline-flex min-h-11 items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-medium disabled:opacity-45"
+          <button type="submit" class="btn-accent inline-flex min-h-11 items-center gap-1.5 rounded-[9px] px-5 py-2.5 text-sm font-medium disabled:opacity-45"
             :disabled="busy === 'create'">
             <AppIcon name="plus" :size="16" />Issue license
           </button>
@@ -350,23 +350,23 @@ const statusChip: Record<License['status'], string> = {
         ]" />
       </div>
 
-      <p v-if="!filtered.length" class="mt-4 text-sm opacity-75">
+      <p v-if="!filtered.length" class="mt-4 text-sm text-muted">
         {{ licenses.length ? 'No licenses match your search.' : 'No licenses yet. Issue your first trial above.' }}
       </p>
 
       <ul v-else class="mt-4 space-y-2" :aria-busy="reloading">
-        <li v-for="license in filtered" :key="license.id" class="glass-soft rounded-2xl px-4 py-3">
+        <li v-for="license in filtered" :key="license.id" class="glass rounded-[12px] px-4 py-3.5">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <span class="min-w-0 break-words font-semibold">{{ license.clientName }}</span>
-            <span class="opacity-60">/</span>
+            <span class="text-muted">/</span>
             <span class="min-w-0 break-words">{{ license.projectName }}</span>
-            <span class="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide" :class="statusChip[license.status]">
+            <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide" :class="statusChip[license.status]">
               {{ license.status }}
             </span>
             <span class="chip">{{ license.plan }}</span>
-            <code class="ml-auto break-all font-mono text-xs opacity-75">{{ license.keyPrefix }}-…</code>
+            <code class="ml-auto break-all font-mono text-xs text-muted">{{ license.keyPrefix }}-…</code>
           </div>
-          <p class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs opacity-80">
+          <p class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink/80">
             <span class="inline-flex items-center gap-1"><AppIcon name="clock" :size="13" />{{ expiryLabel(license) }}</span>
             <span class="inline-flex items-center gap-1"><AppIcon name="smartphone" :size="13" />{{ license.activationsCount }}/{{ license.maxActivations }} activations</span>
             <span v-if="license.boundDomain" class="inline-flex min-w-0 items-center gap-1 break-all"><AppIcon name="globe" :size="13" class="shrink-0" />{{ license.boundDomain }}</span>
@@ -375,25 +375,25 @@ const statusChip: Record<License['status'], string> = {
           </p>
           <div v-if="isOwner" class="mt-2.5 flex flex-wrap gap-2">
             <button v-if="license.status !== 'revoked'" type="button"
-              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 text-sm font-medium hover:bg-red-500/10 hover:text-red-500 disabled:opacity-45"
+              class="btn-secondary gap-1.5 px-3 py-1.5 hover:!border-red-500/40 hover:!bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
               :aria-label="`Revoke license for ${license.clientName} / ${license.projectName}`"
               :disabled="!!busy" @click="revoke(license)">
               <AppIcon name="lock" :size="14" />Revoke
             </button>
             <button v-if="license.status === 'revoked'" type="button"
-              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 text-sm font-medium hover:bg-emerald-500/10 hover:text-emerald-500 disabled:opacity-45"
+              class="btn-secondary gap-1.5 px-3 py-1.5 hover:!border-emerald-500/40 hover:!bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400"
               :aria-label="`Reactivate license for ${license.clientName} / ${license.projectName}`"
               :disabled="!!busy" @click="act(license, 'reactivate')">
               <AppIcon name="check" :size="14" />Reactivate
             </button>
             <button v-if="license.plan !== 'perpetual'" type="button"
-              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 text-sm font-medium hover:bg-white/20 disabled:opacity-45"
+              class="btn-secondary gap-1.5 px-3 py-1.5 disabled:opacity-45"
               :aria-label="`${license.status === 'revoked' ? 'Renew and reactivate' : license.plan === 'trial' ? 'Convert to 1-year subscription' : 'Renew for 1 year'} license for ${license.clientName} / ${license.projectName}`"
               :disabled="!!busy" @click="renew(license)">
               <AppIcon name="refresh-cw" :size="14" />{{ license.status === 'revoked' ? 'Renew & reactivate' : license.plan === 'trial' ? 'Convert to 1-year subscription' : 'Renew 1 year' }}
             </button>
             <button type="button"
-              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 text-sm font-medium hover:bg-red-500/10 hover:text-red-500 disabled:opacity-45"
+              class="btn-secondary gap-1.5 px-3 py-1.5 hover:!border-red-500/40 hover:!bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
               :aria-label="`Delete license for ${license.clientName} / ${license.projectName}`"
               :disabled="!!busy" @click="remove(license)">
               <AppIcon name="trash-2" :size="14" />Delete
@@ -403,7 +403,7 @@ const statusChip: Record<License['status'], string> = {
       </ul>
       </template>
 
-      <div class="glass-soft mt-5 rounded-2xl p-4 text-sm leading-relaxed opacity-90">
+      <div class="glass-soft mt-5 rounded-[10px] p-4 text-sm leading-relaxed text-ink/90">
         <p class="flex items-start gap-2">
           <AppIcon name="info" :size="16" class="mt-0.5 shrink-0" />
           <span>

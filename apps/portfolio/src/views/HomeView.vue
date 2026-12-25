@@ -19,90 +19,133 @@ const featured = computed(() => {
   return (picked.length ? picked : sorted).slice(0, 3)
 })
 const starCount = (rating: number) => Math.max(0, Math.min(5, Math.round(rating)))
+const pad = (n: number) => String(n).padStart(2, '0')
 </script>
 <template>
-  <div class="mx-auto max-w-6xl px-5">
-    <!-- Hero -->
-    <section class="reveal pb-16 pt-16 text-center sm:pt-24" aria-labelledby="hero-title">
-      <p v-if="site.availability" class="glass-card mx-auto mb-7 inline-flex items-center gap-2.5 !rounded-full px-5 py-2.5 text-sm font-bold">
-        <span v-if="site.availabilityOpen" class="pulse-dot" aria-hidden="true" />
-        {{ site.availability }}
-      </p>
-      <p class="eyebrow">{{ site.heroEyebrow }}</p>
-      <h1 id="hero-title" class="mx-auto mt-4 max-w-4xl text-4xl font-black leading-[1.08] tracking-tight sm:text-6xl">
-        {{ site.heroTitleTop }} <span class="gradient-text">{{ site.heroTitleAccent }}</span><br class="hidden sm:block" />
-        {{ site.heroTitleBottom }}
-      </h1>
-      <p class="muted mx-auto mt-6 max-w-2xl text-lg leading-relaxed">{{ site.heroLead }}</p>
-      <div class="mt-9 flex flex-wrap justify-center gap-3">
-        <RouterLink to="/work" class="btn-primary">See our work<AppIcon name="arrow-right" :size="17" /></RouterLink>
-        <RouterLink to="/contact" class="btn-ghost">Start a project</RouterLink>
+  <div class="wrap">
+    <!-- Hero: left-aligned editorial composition -->
+    <section class="reveal pb-16 pt-14 sm:pt-20 lg:pb-20 lg:pt-24" aria-labelledby="hero-title">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="eyebrow">{{ site.heroEyebrow }}</p>
+        <p v-if="site.availability" class="flex items-center gap-2.5 text-sm font-medium">
+          <span v-if="site.availabilityOpen" class="status-dot" aria-hidden="true" />
+          {{ site.availability }}
+        </p>
       </div>
-      <dl v-if="site.stats.length" class="mt-14 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div v-for="stat in site.stats" :key="stat.label" class="glass-card glass-hover p-6">
-          <dt class="order-2 muted mt-1 text-sm font-semibold">{{ stat.label }}</dt>
-          <dd class="gradient-text text-3xl font-black">{{ stat.value }}</dd>
+
+      <div class="mt-10 grid gap-12 lg:grid-cols-[1fr_17rem] lg:gap-16">
+        <div>
+          <h1 id="hero-title" class="h-display max-w-3xl">
+            {{ site.heroTitleTop }} <span class="accent">{{ site.heroTitleAccent }}</span><br class="hidden sm:block" />
+            {{ site.heroTitleBottom }}
+          </h1>
+          <p class="lead mt-6 max-w-xl">{{ site.heroLead }}</p>
+          <div class="mt-9 flex flex-wrap gap-3">
+            <RouterLink to="/work" class="btn-primary">See our work<AppIcon name="arrow-right" :size="17" /></RouterLink>
+            <RouterLink to="/contact" class="btn-ghost">Start a project</RouterLink>
+          </div>
+        </div>
+
+        <!-- Studio spec sheet -->
+        <aside class="hidden self-end lg:block" aria-label="Studio details">
+          <img v-if="site.logo" :src="assetUrl(site.logo)" alt="" width="72" height="72"
+            class="h-[4.5rem] w-[4.5rem] rounded-[14px] border object-cover" />
+          <dl class="mt-6 space-y-4 border-t pt-5 text-sm">
+            <div>
+              <dt class="meta-label">Focus</dt>
+              <dd class="mt-1 font-medium">{{ site.tagline }}</dd>
+            </div>
+            <div>
+              <dt class="meta-label">Based in</dt>
+              <dd class="mt-1 font-medium">{{ site.location }}</dd>
+            </div>
+            <div>
+              <dt class="meta-label">Contact</dt>
+              <dd class="mt-1"><a :href="`mailto:${site.email}`" class="text-link break-all">{{ site.email }}</a></dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+
+      <!-- Stats: divided row, tabular numbers -->
+      <dl v-if="site.stats.length" class="mt-16 grid grid-cols-2 border-t lg:grid-cols-4">
+        <div v-for="(stat, i) in site.stats" :key="stat.label"
+          class="border-b py-6 pr-6 lg:border-b-0"
+          :class="i > 0 ? 'lg:border-l lg:pl-6' : ''">
+          <dd class="tabular font-display text-3xl font-semibold tracking-tight">{{ stat.value }}</dd>
+          <dt class="muted mt-1.5 text-sm">{{ stat.label }}</dt>
         </div>
       </dl>
     </section>
 
-    <!-- Marquee -->
-    <div v-if="site.marquee.length" class="marquee glass-card !rounded-full py-4" aria-label="Capabilities">
-      <div class="marquee-track px-6">
-        <span v-for="(item, i) in [...site.marquee, ...site.marquee]" :key="i" class="flex items-center gap-11 whitespace-nowrap font-extrabold" :aria-hidden="i >= site.marquee.length">
-          {{ item }} <AppIcon name="sparkles" :size="16" class="gradient-text" />
+    <!-- Marquee: bordered strip -->
+    <div v-if="site.marquee.length" class="marquee py-3.5" aria-label="Capabilities">
+      <div class="marquee-track">
+        <span v-for="(item, i) in [...site.marquee, ...site.marquee]" :key="i" class="marquee-item"
+          :aria-hidden="i >= site.marquee.length">
+          {{ item }}<span class="marquee-sep" aria-hidden="true" />
         </span>
       </div>
     </div>
 
     <!-- Services -->
-    <section v-if="services.length" class="pt-24" aria-labelledby="services-title">
-      <SectionHeading eyebrow="What we do" title="Design and code, one team" lead="No hand-off gap: the people who design your product are the people who build it." />
+    <section v-if="services.length" class="py-20 sm:py-24" aria-labelledby="services-title">
+      <SectionHeading index="01" id="services-title" eyebrow="What we do" title="Design and code, one team"
+        lead="No hand-off gap: the people who design your product are the people who build it." />
       <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <article v-for="service in services" :key="service.id" class="glass-card glass-hover p-7">
-          <div class="flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg"
-            style="background: linear-gradient(135deg, hsl(var(--accent-hue) 85% 55%), hsl(calc(var(--accent-hue) + 65) 88% 45%))">
-            <ServiceIcon :name="service.icon" />
+        <article v-for="(service, i) in services" :key="service.id" class="card card-hover p-6 sm:p-7">
+          <div class="flex items-start justify-between">
+            <div class="icon-box"><ServiceIcon :name="service.icon" /></div>
+            <span class="tabular muted font-display text-sm" aria-hidden="true">{{ pad(i + 1) }}</span>
           </div>
-          <p class="eyebrow mt-5 !text-[0.68rem]">{{ trackLabel[service.track] }}</p>
-          <h3 class="mt-1 text-xl font-extrabold">{{ service.title }}</h3>
-          <p class="muted mt-2 leading-relaxed">{{ service.description }}</p>
-          <ul class="mt-4 space-y-1.5 text-sm font-medium">
-            <li v-for="point in service.points" :key="point" class="flex items-start gap-2"><AppIcon name="check" :size="16" class="mt-0.5 gradient-text" />{{ point }}</li>
+          <p class="accent mt-6 text-[0.8125rem] font-semibold uppercase tracking-[0.1em]">{{ trackLabel[service.track] }}</p>
+          <h3 class="mt-1.5 text-xl font-semibold">{{ service.title }}</h3>
+          <p class="muted mt-2">{{ service.description }}</p>
+          <ul v-if="service.points.length" class="mt-5 space-y-2 border-t pt-4 text-[0.9375rem]">
+            <li v-for="point in service.points" :key="point" class="flex items-start gap-2.5">
+              <AppIcon name="check" :size="16" class="accent-2 mt-1" />{{ point }}
+            </li>
           </ul>
         </article>
       </div>
     </section>
 
     <!-- Featured work (hidden until real projects are published) -->
-    <section v-if="featured.length" class="pt-24" aria-labelledby="featured-title">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <SectionHeading eyebrow="Selected work" title="Featured projects" />
-        <RouterLink to="/work" class="btn-ghost mb-10">All projects<AppIcon name="arrow-right" :size="16" /></RouterLink>
+    <section v-if="featured.length" class="border-t py-20 sm:py-24" aria-labelledby="featured-title">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <SectionHeading index="02" id="featured-title" eyebrow="Selected work" title="Featured projects" />
+        <RouterLink to="/work" class="btn-ghost btn-sm mt-1">All projects<AppIcon name="arrow-right" :size="16" /></RouterLink>
       </div>
       <div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         <ProjectCard v-for="project in featured" :key="project.id" :project="project" />
       </div>
     </section>
 
-    <!-- Process -->
-    <section v-if="process.length" class="pt-24" aria-labelledby="process-title">
-      <SectionHeading eyebrow="How we work" title="From idea to shipped product" />
-      <ol class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <li v-for="step in process" :key="step.id" class="glass-card glass-hover p-7">
-          <p class="gradient-text text-4xl font-black">{{ step.number }}</p>
-          <h3 class="mt-3 text-lg font-extrabold">{{ step.title }}</h3>
-          <p class="muted mt-2 leading-relaxed">{{ step.description }}</p>
-          <p class="chip mt-4"><AppIcon name="clock" :size="13" />{{ step.duration }}</p>
+    <!-- Process: numbered steps on a connecting line -->
+    <section v-if="process.length" class="border-t py-20 sm:py-24" aria-labelledby="process-title">
+      <SectionHeading index="03" id="process-title" eyebrow="How we work" title="From idea to shipped product" />
+      <ol class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+        <li v-for="(step, i) in process" :key="step.id">
+          <div class="flex items-center gap-3" aria-hidden="true">
+            <span class="tabular accent font-display text-lg font-semibold">{{ step.number }}</span>
+            <span class="h-px flex-1" :style="{ background: i === process.length - 1 ? 'transparent' : 'var(--border-strong)' }" />
+            <span class="h-[7px] w-[7px] flex-none rotate-45" :style="{ background: 'var(--accent-2)' }" />
+          </div>
+          <h3 class="mt-5 text-lg font-semibold">{{ step.title }}</h3>
+          <p class="muted mt-2">{{ step.description }}</p>
+          <p class="muted mt-4 flex items-center gap-1.5 text-sm font-medium">
+            <AppIcon name="clock" :size="14" />{{ step.duration }}
+          </p>
         </li>
       </ol>
     </section>
 
     <!-- Team preview (hidden until team members are published) -->
-    <section v-if="team.length" class="pt-24" aria-labelledby="team-title">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <SectionHeading eyebrow="The studio" title="Meet KH-TECH" lead="A designer and a front-end developer — small on purpose, senior by default." />
-        <RouterLink to="/team" class="btn-ghost mb-10">Full team<AppIcon name="arrow-right" :size="16" /></RouterLink>
+    <section v-if="team.length" class="border-t py-20 sm:py-24" aria-labelledby="team-title">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <SectionHeading index="04" id="team-title" eyebrow="The studio" title="Meet KH-TECH"
+          lead="A designer and a front-end developer — small on purpose, senior by default." />
+        <RouterLink to="/team" class="btn-ghost btn-sm mt-1">Full team<AppIcon name="arrow-right" :size="16" /></RouterLink>
       </div>
       <div class="grid gap-5 md:grid-cols-2">
         <TeamCard v-for="member in team" :key="member.id" :member="member" />
@@ -110,29 +153,42 @@ const starCount = (rating: number) => Math.max(0, Math.min(5, Math.round(rating)
     </section>
 
     <!-- Testimonials -->
-    <section v-if="testimonials.length" class="pt-24" aria-labelledby="testimonials-title">
-      <SectionHeading eyebrow="Kind words" title="What clients say" />
+    <section v-if="testimonials.length" class="border-t py-20 sm:py-24" aria-labelledby="testimonials-title">
+      <SectionHeading index="05" id="testimonials-title" eyebrow="Kind words" title="What clients say" />
       <div class="grid gap-5 md:grid-cols-2">
-        <figure v-for="t in testimonials" :key="t.id" class="glass-card glass-hover p-7">
-          <p v-if="t.rating" class="flex gap-0.5 text-amber-500" role="img" :aria-label="`Rated ${t.rating} out of 5`"><AppIcon v-for="n in 5" :key="n" name="star" :size="17" :filled="n <= starCount(t.rating)" :class="n <= starCount(t.rating) ? '' : 'opacity-30'" /></p>
+        <figure v-for="t in testimonials" :key="t.id" class="card card-hover p-6 sm:p-7">
+          <span class="block h-[3px] w-10" :style="{ background: 'var(--accent-2)' }" aria-hidden="true" />
+          <p v-if="t.rating" class="mt-5 flex gap-0.5 text-amber-500" role="img" :aria-label="`Rated ${t.rating} out of 5`">
+            <AppIcon v-for="n in 5" :key="n" name="star" :size="16" :filled="n <= starCount(t.rating)" :class="n <= starCount(t.rating) ? '' : 'opacity-30'" />
+          </p>
           <blockquote class="mt-3 text-lg leading-relaxed">“{{ t.quote }}”</blockquote>
-          <figcaption class="mt-5 flex items-center gap-3">
-            <img v-if="t.avatar" :src="assetUrl(t.avatar)" :alt="`Portrait of ${t.name}`" class="h-11 w-11 rounded-full object-cover" />
-            <span><strong class="block">{{ t.name }}</strong><span class="muted text-sm">{{ t.role }}<template v-if="t.company">, {{ t.company }}</template></span></span>
+          <figcaption class="mt-6 flex items-center gap-3 border-t pt-5">
+            <img v-if="t.avatar" :src="assetUrl(t.avatar)" :alt="`Portrait of ${t.name}`" class="h-11 w-11 rounded-[10px] border object-cover" />
+            <span>
+              <strong class="block font-semibold">{{ t.name }}</strong>
+              <span class="muted text-sm">{{ t.role }}<template v-if="t.company">, {{ t.company }}</template></span>
+            </span>
           </figcaption>
         </figure>
       </div>
     </section>
 
     <!-- Contact CTA -->
-    <section class="pt-24" aria-labelledby="cta-title">
-      <div class="glass-card overflow-hidden p-10 text-center sm:p-14">
+    <section class="border-t py-20 sm:py-24" aria-labelledby="cta-title">
+      <div class="cta-panel p-8 sm:p-12 lg:p-14">
         <p class="eyebrow">Have a product in mind?</p>
-        <h2 id="cta-title" class="mx-auto mt-3 max-w-2xl text-3xl font-black tracking-tight sm:text-4xl">
-          Let's design it, <span class="gradient-text">then build it.</span>
-        </h2>
-        <p class="muted mx-auto mt-4 max-w-xl text-lg">{{ site.availability }}. Tell us about your project — we reply with honest scope and timeline.</p>
-        <RouterLink to="/contact" class="btn-primary mt-8">Start a conversation<AppIcon name="arrow-right" :size="17" /></RouterLink>
+        <div class="mt-5 grid items-end gap-8 lg:grid-cols-[1fr_auto]">
+          <div>
+            <h2 id="cta-title" class="h-section max-w-xl">
+              Let's design it, <span style="color: #6b97ff">then build it.</span>
+            </h2>
+            <p class="muted mt-4 max-w-xl text-lg">{{ site.availability }}. Tell us about your project — we reply with honest scope and timeline.</p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <RouterLink to="/contact" class="btn-primary">Start a conversation<AppIcon name="arrow-right" :size="17" /></RouterLink>
+            <RouterLink to="/work" class="btn-ghost-dark">See our work</RouterLink>
+          </div>
+        </div>
       </div>
     </section>
   </div>

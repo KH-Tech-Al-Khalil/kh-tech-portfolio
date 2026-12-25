@@ -167,9 +167,9 @@ async function quickPublish() {
 }
 </script>
 <template>
-  <div class="ambient min-h-screen text-slate-900 dark:text-slate-100">
+  <div class="ambient min-h-screen text-ink">
     <!-- Mobile sidebar backdrop -->
-    <div v-if="state.sidebarOpen" aria-hidden="true" class="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm lg:hidden" @click="closeSidebar" />
+    <div v-if="state.sidebarOpen" aria-hidden="true" class="fixed inset-0 z-30 bg-black/45 lg:hidden" @click="closeSidebar" />
 
     <!-- Sidebar -->
     <aside id="dashboard-sidebar" ref="sidebarRef"
@@ -177,62 +177,66 @@ async function quickPublish() {
       :class="state.sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
       :inert="sidebarInert" :aria-hidden="sidebarInert || undefined"
       aria-label="Dashboard sections">
-      <div class="flex items-center gap-3 p-5">
-        <img :src="logoUrl" alt="" width="44" height="44" class="h-11 w-11 rounded-2xl object-cover shadow-lg ring-1 ring-black/10 dark:ring-white/15" />
-        <div>
-          <p class="font-bold leading-tight">{{ state.content.site.brandName }}-<span class="gradient-text">{{ state.content.site.brandSuffix }}</span></p>
-          <p class="text-xs opacity-60">Content dashboard</p>
+      <div class="flex items-center gap-3 border-b border-line px-4 py-4">
+        <img :src="logoUrl" alt="" width="40" height="40" class="h-10 w-10 rounded-[9px] object-cover ring-1 ring-line" />
+        <div class="min-w-0">
+          <p class="truncate text-[15px] font-semibold leading-tight tracking-[-0.01em]">{{ state.content.site.brandName }}-<span class="text-cyan-brand">{{ state.content.site.brandSuffix }}</span></p>
+          <p class="text-xs text-muted">Content dashboard</p>
         </div>
         <button ref="closeButtonRef" type="button" class="icon-btn ml-auto lg:hidden" aria-label="Close menu" @click="closeSidebar"><AppIcon name="x" :size="17" /></button>
       </div>
-      <nav class="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        <button v-for="s in visibleSections" :key="s.id" type="button"
-          class="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-medium transition"
-          :class="state.section === s.id ? 'btn-accent' : 'hover:bg-white/30 dark:hover:bg-white/10'"
-          :aria-current="state.section === s.id ? 'page' : undefined"
-          @click="goSection(s.id)">
-          <AppIcon :name="s.icon" :size="18" />{{ s.label }}
-          <span v-if="s.id === 'publish' && errors.length" class="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">{{ errors.length }}</span>
-        </button>
+      <nav class="flex-1 overflow-y-auto px-2.5 pb-4">
+        <template v-for="s in visibleSections" :key="s.id">
+          <p v-if="s.id === 'overview'" class="nav-label">Workspace</p>
+          <p v-else-if="s.id === 'site'" class="nav-label">Content</p>
+          <p v-else-if="s.id === 'publish'" class="nav-label">Operations</p>
+          <button type="button"
+            class="nav-item flex min-h-11 w-full items-center gap-2.5 px-3 py-2 text-left text-sm font-medium transition-colors"
+            :aria-current="state.section === s.id ? 'page' : undefined"
+            @click="goSection(s.id)">
+            <AppIcon :name="s.icon" :size="18" class="shrink-0" />{{ s.label }}
+            <span v-if="s.id === 'publish' && errors.length" class="ml-auto rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{{ errors.length }}</span>
+          </button>
+        </template>
       </nav>
-      <div class="p-4 text-xs opacity-60">
+      <div class="border-t border-line px-4 py-3.5 text-xs text-muted">
         <p>{{ savedLabel }}</p>
         <p v-if="isDirty" class="mt-0.5 flex items-center gap-1.5 text-amber-600 dark:text-amber-400"><span class="inline-block h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />Unpublished changes</p>
         <button v-if="showLogout" type="button"
-          class="mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-current/20 px-3 py-2 text-xs font-medium opacity-100 transition hover:bg-white/20 dark:hover:bg-white/10"
+          class="btn-secondary mt-3 px-3 py-2 text-xs"
           @click="logout"><AppIcon name="log-out" :size="15" />Log out</button>
       </div>
     </aside>
 
     <!-- Main column -->
     <div class="lg:pl-64">
-      <header class="glass sticky top-0 z-20 flex items-center gap-2 px-4 py-3 sm:px-6">
+      <header class="glass sticky top-0 z-20 flex items-center gap-2 px-4 py-2.5 sm:px-6">
         <button ref="menuButtonRef" type="button" class="icon-btn lg:hidden"
           :aria-label="state.sidebarOpen ? 'Close menu' : 'Open menu'"
           :aria-expanded="state.sidebarOpen" aria-controls="dashboard-sidebar"
           @click="state.sidebarOpen = !state.sidebarOpen"><AppIcon name="menu" :size="18" /></button>
-        <h1 class="min-w-0 flex-1 truncate text-base font-semibold sm:text-lg">
+        <h1 class="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em] sm:text-base">
           {{ sectionLabel }}
-          <span class="ml-2 hidden items-center gap-1.5 text-xs font-normal opacity-60 sm:inline-flex">
+          <span class="ml-2 hidden items-center gap-1.5 text-xs font-normal text-muted sm:inline-flex">
             <span class="inline-block h-2 w-2 rounded-full" :class="isDirty ? 'bg-amber-400' : 'bg-emerald-400'" />
             {{ isDirty ? 'Unsaved vs published' : savedLabel }}
           </span>
         </h1>
         <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener"
-          class="hidden min-h-11 items-center gap-1.5 rounded-xl border border-current/20 px-3 py-2 text-sm font-medium hover:bg-white/20 md:inline-flex"><AppIcon name="eye" :size="16" />Preview site</a>
+          class="btn-secondary hidden px-3 py-2 md:inline-flex"><AppIcon name="eye" :size="16" />Preview site</a>
         <button type="button" class="icon-btn" :aria-label="dashTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
           :title="dashTheme === 'dark' ? 'Light theme' : 'Dark theme'" @click="toggleDashTheme"><AppIcon :name="dashTheme === 'dark' ? 'sun' : 'moon'" :size="18" /></button>
-        <button type="button" class="min-h-11 min-w-11 rounded-xl border border-current/20 px-3 py-2 text-sm font-medium hover:bg-white/20"
+        <button type="button" class="btn-secondary min-w-11 px-3 py-2"
           aria-label="Load from GitHub"
           :disabled="!!state.busy" @click="quickLoad"><span class="inline-flex items-center gap-1.5"><AppIcon name="download" :size="16" /><span class="hidden sm:inline" aria-hidden="true">Load</span></span></button>
-        <button type="button" class="btn-accent min-h-11 shrink-0 rounded-xl px-3 py-2 text-sm font-medium sm:px-4"
+        <button type="button" class="btn-accent min-h-11 shrink-0 rounded-[9px] px-3 py-2 text-sm font-medium sm:px-4"
           :aria-label="isPrMode ? 'Submit for review' : 'Publish'"
           :disabled="!!state.busy" @click="quickPublish"><span class="inline-flex items-center gap-1.5"><AppIcon :name="isPrMode ? 'git-pull-request' : 'rocket'" :size="16" /><template v-if="isPrMode"><span class="sm:hidden" aria-hidden="true">Submit</span><span class="hidden sm:inline" aria-hidden="true">Submit for review</span></template><span v-else aria-hidden="true">Publish</span></span></button>
       </header>
 
-      <main class="mx-auto w-full max-w-5xl p-4 sm:p-6">
+      <main class="mx-auto w-full max-w-5xl p-4 sm:p-6 lg:p-8">
         <PwaBanner />
-        <p v-if="state.busy" class="mb-4 text-sm opacity-70" role="status">{{ state.busy }}</p>
+        <p v-if="state.busy" class="mb-4 text-sm text-muted" role="status">{{ state.busy }}</p>
         <OverviewSection v-if="state.section === 'overview'" />
         <SiteSection v-else-if="state.section === 'site'" />
         <SeoSection v-else-if="state.section === 'seo'" />
@@ -244,27 +248,27 @@ async function quickPublish() {
         <TestimonialsSection v-else-if="state.section === 'testimonials'" />
         <PublishSection v-else-if="state.section === 'publish'" />
         <LicensesSection v-else-if="state.section === 'licenses' && isOwner" />
-        <section v-else-if="state.section === 'licenses'" class="glass rounded-3xl p-6" aria-labelledby="licenses-restricted-title">
+        <section v-else-if="state.section === 'licenses'" class="glass rounded-[14px] p-6" aria-labelledby="licenses-restricted-title">
           <h2 id="licenses-restricted-title" class="flex items-center gap-2 text-lg font-semibold">
-            <AppIcon name="key-round" :size="20" />Licenses are owner-only
+            <AppIcon name="key-round" :size="18" class="text-accent" />Licenses are owner-only
           </h2>
-          <p v-if="!state.githubLogin" class="mt-2 text-sm leading-relaxed opacity-80">
+          <p v-if="!state.githubLogin" class="mt-2 text-sm leading-relaxed text-ink/80">
             Your identity has not resolved yet, so license management stays hidden.
             Add your GitHub token in Publish / GitHub — if you are the repository
             owner, this section will open for you.
           </p>
-          <p v-else class="mt-2 text-sm leading-relaxed opacity-80">
+          <p v-else class="mt-2 text-sm leading-relaxed text-ink/80">
             You are signed in as @{{ state.githubLogin }}, a team member. Client
             licenses can only be issued, renewed or revoked by the repository owner.
           </p>
           <button v-if="!state.githubLogin" type="button"
-            class="btn-accent mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium"
+            class="btn-accent mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-[9px] px-4 py-2 text-sm font-medium"
             @click="goSection('publish')">
             <AppIcon name="rocket" :size="16" />Add token in Publish / GitHub
           </button>
         </section>
         <HelpSection v-else-if="state.section === 'help'" />
-        <footer class="mt-8 pb-4 text-center text-xs opacity-70">
+        <footer class="mt-8 pb-4 text-center text-xs text-muted">
           KH-TECH dashboard · edits autosave locally · publish commits to {{ state.github.owner }}/{{ state.github.repo }}
         </footer>
       </main>
@@ -272,11 +276,11 @@ async function quickPublish() {
 
     <!-- Toasts -->
     <div class="toast-stack pointer-events-none fixed z-50 flex w-[min(92vw,380px)] flex-col gap-2">
-      <div v-for="t in toasts" :key="t.id" class="glass pointer-events-auto rounded-2xl p-3.5 text-sm shadow-lg"
+      <div v-for="t in toasts" :key="t.id" class="glass pointer-events-auto rounded-[12px] p-3.5 text-sm"
         :role="t.kind === 'error' ? 'alert' : 'status'"
-        :class="t.kind === 'error' ? 'border !border-red-400/60' : t.kind === 'success' ? 'border !border-emerald-400/60' : ''">
+        :class="t.kind === 'error' ? '!border-red-500/45' : t.kind === 'success' ? '!border-emerald-500/45' : ''">
         <span class="flex items-start gap-2">
-          <AppIcon :name="t.kind === 'error' ? 'triangle-alert' : t.kind === 'success' ? 'check' : 'info'" :size="17" class="mt-0.5 shrink-0" :class="t.kind === 'error' ? 'text-red-500' : t.kind === 'success' ? 'text-emerald-500' : 'opacity-60'" />
+          <AppIcon :name="t.kind === 'error' ? 'triangle-alert' : t.kind === 'success' ? 'check' : 'info'" :size="17" class="mt-0.5 shrink-0" :class="t.kind === 'error' ? 'text-red-500' : t.kind === 'success' ? 'text-emerald-500' : 'text-accent'" />
           <span class="min-w-0 flex-1 break-words">{{ t.text }}</span>
           <button type="button" class="icon-btn -my-1 shrink-0" aria-label="Dismiss notification" @click="dismissToast(t.id)"><AppIcon name="x" :size="15" /></button>
         </span>
