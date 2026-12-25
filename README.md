@@ -1,7 +1,8 @@
 # KH-TECH Portfolio
 
-Full-featured portfolio for **KH-TECH** — a UI/UX design + front-end development
-duo (Khalil F Sarme, front-end, Hama · Esmaeel M Khalil, UI/UX, Homs) — with a
+Full-featured portfolio for **KH-TECH** — a UI/UX design, web and mobile
+front-end development studio (Khalil F Sarme, front-end · Esmaeel M Khalil,
+UI/UX · Mohammad A Al-Mahmoud, Flutter) — with a
 web **dashboard** (also an installable **PWA** — the mobile manager) and an
 **Ubuntu desktop app** that manage 100% of the site content.
 

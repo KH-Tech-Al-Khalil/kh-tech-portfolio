@@ -19,20 +19,20 @@ export const seedContent: PortfolioContent = {
     brandName: 'KH',
     brandSuffix: 'TECH',
     logo: '/images/logo.png',
-    tagline: 'UI/UX design & front-end development studio',
-    heroEyebrow: 'UI/UX × Front-End — Hama & Homs, Syria',
+    tagline: 'UI/UX design, web & mobile front-end development studio',
+    heroEyebrow: 'UI/UX × Web & Mobile Front-End — Hama & Homs, Syria',
     heroTitleTop: 'We design interfaces',
     heroTitleAccent: 'people love',
     heroTitleBottom: 'and build them pixel-perfect.',
     heroLead:
-      'KH-TECH is a two-person studio pairing UI/UX design with modern front-end engineering. From first wireframe to production Vue, React and React Native code — one team, no hand-off gap.',
+      'KH-TECH is a studio pairing UI/UX design with modern web and mobile front-end engineering. From first wireframe to production Vue, React, React Native and Flutter code — one team, no hand-off gap.',
     email: 'hello@example.com',
     phone: '',
     location: 'Hama & Homs, Syria — working worldwide, remote-first',
     availability: 'Available for new projects — Q1 2027',
     availabilityOpen: true,
     stats: [
-      { value: '2', label: 'Specialists, design + code' },
+      { value: 'Web + Mobile', label: 'Interfaces designed & built in-house' },
       { value: '100%', label: 'Responsive, accessible builds' },
       { value: 'Vue · React', label: 'Production front-end stacks' },
       { value: 'Figma → Code', label: 'Zero hand-off loss' },
@@ -43,6 +43,8 @@ export const seedContent: PortfolioContent = {
       'Vue 3',
       'React',
       'React Native',
+      'Flutter',
+      'Mobile UI',
       'Design Systems',
       'TypeScript',
       'Tailwind CSS',
@@ -56,9 +58,9 @@ export const seedContent: PortfolioContent = {
     footerNote: 'Designed and built by KH-TECH.',
   },
   seo: {
-    title: 'KH-TECH — UI/UX Design & Front-End Development',
+    title: 'KH-TECH — UI/UX Design, Web & Mobile Front-End Development',
     description:
-      'KH-TECH is a UI/UX and front-end studio (Vue, React, React Native) crafting accessible, pixel-perfect web and mobile products.',
+      'KH-TECH is a UI/UX, web and mobile front-end studio (Vue, React, React Native, Flutter) crafting accessible, pixel-perfect websites and mobile app interfaces.',
     ogImage: '/images/og-cover.png',
     keywords: [
       'UI/UX design',
@@ -66,6 +68,9 @@ export const seedContent: PortfolioContent = {
       'Vue',
       'React',
       'React Native',
+      'mobile app development',
+      'mobile UI design',
+      'Flutter',
       'design systems',
       'KH-TECH',
     ],
@@ -92,7 +97,7 @@ export const seedContent: PortfolioContent = {
       title: 'Design Systems',
       description:
         'Token-based component libraries that keep design and code in sync — dark/light themes included from day one.',
-      points: ['Design tokens & theming', 'Component libraries', 'Glass & motion guidelines', 'Documentation'],
+      points: ['Design tokens & theming', 'Component libraries', 'Motion & interaction guidelines', 'Documentation'],
       order: 1,
     },
     {
@@ -111,8 +116,8 @@ export const seedContent: PortfolioContent = {
       track: 'frontend',
       title: 'Mobile Apps',
       description:
-        'Cross-platform React Native apps with native feel: offline drafts, secure storage and store-ready builds via EAS.',
-      points: ['React Native + Expo', 'Offline-first data', 'Push & deep links', 'App Store / Play release'],
+        'Mobile app interfaces and cross-platform builds — React Native and Flutter apps with a native feel: offline drafts, secure storage and store-ready releases.',
+      points: ['React Native + Flutter', 'Mobile UI development', 'Offline-first data', 'App Store / Play release'],
       order: 3,
     },
     {
@@ -121,7 +126,7 @@ export const seedContent: PortfolioContent = {
       track: 'both',
       title: 'Landing Pages',
       description:
-        'Conversion-focused marketing pages with striking visuals, glassmorphism and motion — designed and shipped by the same team.',
+        'Conversion-focused marketing pages with striking visuals, refined typography and motion — designed and shipped by the same team.',
       points: ['Art direction', 'Copy structure', 'Animation & micro-interactions', 'Analytics-ready'],
       order: 4,
     },
