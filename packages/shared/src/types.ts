@@ -42,7 +42,7 @@ export interface GitHubRepoSettings {
 }
 
 export const DEFAULT_GITHUB_SETTINGS: GitHubRepoSettings = {
-  owner: 'khalilSarme',
+  owner: 'KH-Tech-Al-Khalil',
   repo: 'kh-tech-portfolio',
   branch: 'main',
   contentPath: 'apps/portfolio/src/data/content.json',

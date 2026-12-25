@@ -133,7 +133,7 @@ const mockFetch = async (url, init = {}) => {
   const respond = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
   if (u.hostname === 'raw.githubusercontent.com') return respond(404, {})
   if (u.pathname === '/user') return TOKENS[token] ? respond(200, { login: TOKENS[token] }) : respond(401, {})
-  if (u.pathname === '/repos/khalilSarme/kh-tech-portfolio') {
+  if (u.pathname === '/repos/KH-Tech-Al-Khalil/kh-tech-portfolio') {
     return TOKENS[token] ? respond(200, { permissions: { push: true } }) : respond(401, {})
   }
   return respond(404, {})
@@ -142,7 +142,7 @@ const mockFetch = async (url, init = {}) => {
 const db = fakeDb()
 const env = {
   ALLOWED_LOGINS: 'khalilSarme,EsmaeelDev',
-  GITHUB_REPO: 'khalilSarme/kh-tech-portfolio',
+  GITHUB_REPO: 'KH-Tech-Al-Khalil/kh-tech-portfolio',
   DB: db,
   LICENSE_SIGNING_KEY: signingKey,
   LICENSE_PUBLIC_KEY: publicKey,

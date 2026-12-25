@@ -13,7 +13,7 @@ await build({
 const gh = await import(outfile)
 
 const settings = {
-  owner: 'khalilSarme', repo: 'kh-tech-portfolio', branch: 'main',
+  owner: 'KH-Tech-Al-Khalil', repo: 'kh-tech-portfolio', branch: 'main',
   contentPath: 'apps/portfolio/src/data/content.json',
   imagesDir: 'apps/portfolio/public/images',
   token: 'github_pat_test', publishMode: 'pull-request',
@@ -103,12 +103,16 @@ await assert.rejects(() => gh.publishViaPullRequest(settings, content, 'msg'), /
 assert.ok(!calls.some(c => c.method === 'PUT' || (c.path.endsWith('/pulls') && c.method === 'POST')))
 
 // 6) mode forcing: known non-owner always pull-request; owner/unknown keep stored
-assert.equal(gh.effectivePublishMode('esmaeel', 'khalilSarme', 'direct'), 'pull-request')
-assert.equal(gh.effectivePublishMode('esmaeel', 'khalilSarme', 'pull-request'), 'pull-request')
-assert.equal(gh.effectivePublishMode('KhalilSarme', 'khalilSarme', 'direct'), 'direct')
-assert.equal(gh.effectivePublishMode('khalilSarme', 'khalilSarme', 'pull-request'), 'pull-request')
-assert.equal(gh.effectivePublishMode('', 'khalilSarme', 'direct'), 'direct')
-assert.ok(gh.isNonOwner('esmaeel', 'khalilSarme') && !gh.isNonOwner('', 'khalilSarme') && !gh.isNonOwner('KHALILSARME', 'khalilSarme'))
+// Repo owner is the org; owner identity is the personal login.
+assert.equal(gh.OWNER_LOGIN, 'khalilSarme')
+assert.equal(gh.DEFAULT_REPO_OWNER, 'KH-Tech-Al-Khalil')
+assert.equal(gh.effectivePublishMode('esmaeelkhalil64-sudo', 'direct'), 'pull-request')
+assert.equal(gh.effectivePublishMode('esmaeelkhalil64-sudo', 'pull-request'), 'pull-request')
+assert.equal(gh.effectivePublishMode('KhalilSarme', 'direct'), 'direct')
+assert.equal(gh.effectivePublishMode('khalilSarme', 'pull-request'), 'pull-request')
+assert.equal(gh.effectivePublishMode('', 'direct'), 'direct')
+assert.ok(gh.isNonOwner('esmaeelkhalil64-sudo') && !gh.isNonOwner('') && !gh.isNonOwner('KHALILSARME'))
+assert.ok(gh.isOwnerLogin('khalilSarme') && !gh.isOwnerLogin('KH-Tech-Al-Khalil'))
 
 // 7) image upload: member with stored "direct" still commits to member branch
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
@@ -152,7 +156,7 @@ const tampered = {
   token: 'github_pat_test', publishMode: 'direct',
 }
 const pinned = gh.pinSettingsForLogin(tampered, 'esmaeel')
-assert.equal(pinned.owner, 'khalilSarme')
+assert.equal(pinned.owner, 'KH-Tech-Al-Khalil')
 assert.equal(pinned.repo, 'kh-tech-portfolio')
 assert.equal(pinned.branch, 'main')
 assert.equal(pinned.contentPath, 'apps/portfolio/src/data/content.json')
@@ -205,7 +209,7 @@ mockFetch((path, method) => {
 })
 await gh.uploadImage(tampered, fakeFile, 'projects')
 const imgPut = calls.find(c => c.method === 'PUT')
-assert.ok(imgPut.path.startsWith('/repos/khalilSarme/kh-tech-portfolio/contents/apps/portfolio/public/images/projects/'), imgPut.path)
+assert.ok(imgPut.path.startsWith('/repos/KH-Tech-Al-Khalil/kh-tech-portfolio/contents/apps/portfolio/public/images/projects/'), imgPut.path)
 assert.equal(imgPut.body.branch, 'content/esmaeel')
 calls = []
 await assert.rejects(
@@ -221,7 +225,7 @@ mockFetch((path, method) => {
   throw new Error('unexpected ' + method + ' ' + path)
 })
 await gh.loadContent(tampered)
-assert.ok(calls.some(c => c.path === '/repos/khalilSarme/kh-tech-portfolio/contents/apps/portfolio/src/data/content.json?ref=main'), JSON.stringify(calls))
+assert.ok(calls.some(c => c.path === '/repos/KH-Tech-Al-Khalil/kh-tech-portfolio/contents/apps/portfolio/src/data/content.json?ref=main'), JSON.stringify(calls))
 
 // 15) direct publishContent: member to main refused; identity failure refused, no PUT
 mockFetch((path) => {

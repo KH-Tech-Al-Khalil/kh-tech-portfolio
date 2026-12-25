@@ -16,7 +16,7 @@ export interface GitHubSettings extends GitHubRepoSettings {
 }
 
 /**
- * Defaults preset to the live repo (khalilSarme/kh-tech-portfolio, from
+ * Defaults preset to the live repo (KH-Tech-Al-Khalil/kh-tech-portfolio, from
  * DEFAULT_GITHUB_SETTINGS) — first run only needs a fine-grained PAT.
  * Owner/repo stay editable in Publish / GitHub for forks/renames; the
  * values are persisted in localStorage on this device.
@@ -27,14 +27,19 @@ export const defaultGitHubSettings = (): GitHubSettings => ({
   publishMode: 'direct',
 })
 
-/** True when the token's login is the repository owner (case-insensitive). */
-export function isRepoOwner(login: string, owner: string): boolean {
-  return !!login.trim() && login.trim().toLowerCase() === owner.trim().toLowerCase()
+/** Personal login of the human owner. The repo lives in the
+ *  KH-Tech-Al-Khalil organisation, so the repo owner (org) is NOT the
+ *  owner login — owner-only features key off this constant. */
+export const OWNER_LOGIN = 'khalilSarme'
+
+/** True when the token's login is the human owner (case-insensitive). */
+export function isOwnerLogin(login: string): boolean {
+  return !!login.trim() && login.trim().toLowerCase() === OWNER_LOGIN.toLowerCase()
 }
 
 /** True only once identity is known AND it is not the owner. */
-export function isNonOwner(login: string, owner: string): boolean {
-  return !!login.trim() && !isRepoOwner(login, owner)
+export function isNonOwner(login: string): boolean {
+  return !!login.trim() && !isOwnerLogin(login)
 }
 
 /**
@@ -42,15 +47,16 @@ export function isNonOwner(login: string, owner: string): boolean {
  * whatever is stored. Unknown identity (no token yet) keeps the stored
  * mode so first-run setup is unaffected; the owner keeps their choice.
  */
-export function effectivePublishMode(login: string, owner: string, stored: PublishMode): PublishMode {
-  return isNonOwner(login, owner) ? 'pull-request' : stored
+export function effectivePublishMode(login: string, stored: PublishMode): PublishMode {
+  return isNonOwner(login) ? 'pull-request' : stored
 }
 
 /**
- * The canonical repository owner. Non-owner pinning is judged against
- * THIS login, never against the stored `owner` setting — otherwise a
- * member could edit localStorage, set owner to themselves, and unlock
- * direct publishing / arbitrary paths.
+ * The canonical repository owner (the organisation). Member settings
+ * are pinned to the canonical defaults, and owner identity is judged
+ * against OWNER_LOGIN, never against the stored `owner` setting —
+ * otherwise a member could edit localStorage, set owner to
+ * themselves, and unlock direct publishing / arbitrary paths.
  */
 export const DEFAULT_REPO_OWNER = DEFAULT_GITHUB_SETTINGS.owner
 
@@ -66,7 +72,7 @@ export function decidePublishMode(
   stored: PublishMode,
   identityError?: unknown,
 ): PublishMode {
-  if (login.trim() && isNonOwner(login, DEFAULT_REPO_OWNER)) return 'pull-request'
+  if (login.trim() && isNonOwner(login)) return 'pull-request'
   if (stored === 'pull-request') return 'pull-request'
   if (identityError || !login.trim()) {
     throw new GitHubError(
@@ -117,7 +123,7 @@ export function validateMemberPaths(
  * owner keeps their stored settings (fork/rename flexibility).
  */
 export function pinSettingsForLogin(s: GitHubSettings, login: string): GitHubSettings {
-  if (!login.trim() || isRepoOwner(login, DEFAULT_REPO_OWNER)) return s
+  if (!login.trim() || isOwnerLogin(login)) return s
   const pinned: GitHubSettings = { ...s, ...DEFAULT_GITHUB_SETTINGS, publishMode: 'pull-request' }
   validateMemberPaths(pinned)
   return pinned
@@ -190,6 +196,10 @@ export function loadGitHubSettings(): GitHubSettings {
     if (raw) {
       const merged = { ...defaultGitHubSettings(), ...(JSON.parse(raw) as Partial<GitHubSettings>) }
       if (merged.publishMode !== 'pull-request') merged.publishMode = 'direct'
+      // Repo transferred to the org: migrate stored pre-transfer settings.
+      if (merged.owner.trim().toLowerCase() === OWNER_LOGIN.toLowerCase() && merged.repo === DEFAULT_GITHUB_SETTINGS.repo) {
+        merged.owner = DEFAULT_GITHUB_SETTINGS.owner
+      }
       return merged
     }
   } catch { /* ignore */ }
@@ -305,7 +315,7 @@ export async function publishContent(
   // to the base branch (their target is their content/<login> branch).
   const login = await fetchLogin(s)
   const eff = pinSettingsForLogin(s, login)
-  if (isNonOwner(login, DEFAULT_REPO_OWNER) && targetBranch === eff.branch) {
+  if (isNonOwner(login) && targetBranch === eff.branch) {
     throw new GitHubError('Direct publishing to the base branch is owner-only. Submit for review instead — your changes go to your own branch and open a pull request.')
   }
   const body: Record<string, unknown> = {
@@ -353,7 +363,7 @@ export async function uploadImage(s: GitHubSettings, file: File, subdir: string)
   }
   const name = sanitizeFilename(file.name)
   const repoPath = `${eff.imagesDir.replace(/\/+$/, '')}/${cleanSub}/${name}`
-  if (isNonOwner(login, DEFAULT_REPO_OWNER)) validateMemberPaths(eff)
+  if (isNonOwner(login)) validateMemberPaths(eff)
   // Existing file? Need its sha to overwrite.
   let sha: string | undefined
   try {

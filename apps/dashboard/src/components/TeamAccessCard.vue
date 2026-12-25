@@ -3,12 +3,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import SectionCard from './SectionCard.vue'
 import TextField from './TextField.vue'
-import { loadAllowlist, lookupUser, saveAllowlist } from '../lib/github'
+import { OWNER_LOGIN, isOwnerLogin, loadAllowlist, lookupUser, saveAllowlist } from '../lib/github'
 import { askConfirm, isOwner, state, toast } from '../lib/store'
 
 /**
  * Owner-only control of the login-gate allowlist (allowlist.json on main).
- * Rendered only when the connected GitHub user is the repo owner; the gate
+ * Rendered only when the connected GitHub user is the human owner; the gate
  * re-reads the file within ~1 minute of saving. Members cannot edit it:
  * main is branch-protected and CODEOWNERS review is required.
  */
@@ -31,8 +31,6 @@ const dirty = computed(() =>
   JSON.stringify(logins.value.map((l) => l.toLowerCase())) !==
   JSON.stringify(savedLogins.value.map((l) => l.toLowerCase())),
 )
-const isOwnerLogin = (login: string) =>
-  login.toLowerCase() === state.github.owner.trim().toLowerCase()
 
 async function load() {
   if (!isOwner.value) return
@@ -42,7 +40,7 @@ async function load() {
   try {
     const file = await loadAllowlist(state.github)
     const list = [...file.logins]
-    if (!list.some(isOwnerLogin)) list.unshift(state.github.owner)
+    if (!list.some(isOwnerLogin)) list.unshift(OWNER_LOGIN)
     logins.value = list
     savedLogins.value = [...list]
     sha.value = file.sha

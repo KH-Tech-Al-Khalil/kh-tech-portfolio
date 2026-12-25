@@ -18,9 +18,15 @@ export interface GateEnv {
    * Comma-separated GitHub logins allowed in — fallback only. The owner
    * manages the real list from the dashboard (Team access), which commits
    * allowlist.json to the repo root; the gate fetches it (see below).
-   * Default: khalilSarme.
+   * Default: khalilSarme,esmaeelkhalil64-sudo.
    */
   ALLOWED_LOGINS?: string
+  /**
+   * Personal login of the human owner (org owner). The repo lives in
+   * the KH-Tech-Al-Khalil organisation, so repo owner != owner login.
+   * Default: khalilSarme.
+   */
+  OWNER_LOGIN?: string
   /** owner/repo the token must have push access to. */
   GITHUB_REPO?: string
 }
@@ -60,8 +66,9 @@ const ALLOWLIST_STALE_TTL = 24 * 60 * 60 // serve last-known list on fetch error
 const GITHUB_FETCH_TIMEOUT_MS = 5000
 const RATE_LIMIT_MAX = 10
 const RATE_LIMIT_WINDOW = 600 // seconds
-const DEFAULT_ALLOWED = 'khalilSarme'
-const DEFAULT_REPO = 'khalilSarme/kh-tech-portfolio'
+const DEFAULT_ALLOWED = 'khalilSarme,esmaeelkhalil64-sudo'
+const DEFAULT_OWNER_LOGIN = 'khalilSarme'
+const DEFAULT_REPO = 'KH-Tech-Al-Khalil/kh-tech-portfolio'
 
 /* ------------------------------------------------------------------ */
 /* Small pure helpers                                                  */
@@ -76,9 +83,10 @@ export function repoSlug(env: GateEnv): string {
   return (env.GITHUB_REPO ?? '').trim() || DEFAULT_REPO
 }
 
-/** Repo owner login — always allowed, so Khalil can never lock himself out. */
+/** Human owner login — always allowed, so Khalil can never lock himself out.
+ *  NOT derived from the repo slug: the repo owner is the organisation. */
 export function ownerLogin(env: GateEnv): string {
-  return repoSlug(env).split('/')[0]?.toLowerCase() || DEFAULT_ALLOWED.toLowerCase()
+  return (env.OWNER_LOGIN ?? '').trim().toLowerCase() || DEFAULT_OWNER_LOGIN.toLowerCase()
 }
 
 /**
@@ -570,7 +578,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   forbidden: 'This sign-in request was blocked. Open the dashboard directly and try again.',
   'not-allowlisted': 'This GitHub account is not on the KH-TECH team list.',
   'no-repo-access':
-    'This token has no write access to khalilSarme/kh-tech-portfolio. Check the token: Repository access must be Only select repositories with kh-tech-portfolio selected, and Repository permissions Contents = Read and write (plus Pull requests = Read and write).',
+    'This token has no write access to KH-Tech-Al-Khalil/kh-tech-portfolio. Check the token: Repository access must be Only select repositories with kh-tech-portfolio selected, and Repository permissions Contents = Read and write (plus Pull requests = Read and write).',
   missing: 'Paste your GitHub token to continue.',
   rate: 'Too many attempts. Wait a few minutes and try again.',
   upstream: 'GitHub could not be reached just now. Try again in a moment.',

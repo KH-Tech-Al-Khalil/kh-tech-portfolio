@@ -44,7 +44,7 @@ downloads.
 ## First run
 
 1. Open **Publish / GitHub**. Owner/repository are already preset to
-   **`khalilSarme/kh-tech-portfolio`** (branch `main`, content/image
+   **`KH-Tech-Al-Khalil/kh-tech-portfolio`** (branch `main`, content/image
    paths filled in) — the fields stay editable for forks/renames.
 2. Paste a **fine-grained personal access token** scoped to that one
    repository with **Contents: Read and write**. The in-app
@@ -86,7 +86,7 @@ usage** (section state only), persists to `localStorage` (which Electron
 keeps per-user), and image previews already resolve site-relative paths
 (`/images/…`) against the configured repo's live Pages URL
 (`previewSrc` in `apps/dashboard/src/lib/helpers.ts`) — so seed/uploaded
-images preview from `https://khalilsarme.github.io/kh-tech-portfolio/…`
+images preview from `https://kh-tech-al-khalil.github.io/kh-tech-portfolio/…`
 in the desktop app exactly as on the web. Security posture:
 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`,
 navigation/window-open guards (http(s)/mailto → system browser),
@@ -147,7 +147,7 @@ update by downloading the newer AppImage/.deb from GitHub Releases —
 drafts, settings and token in `~/.config/KH-TECH Dashboard/` carry over.
 
 To enable it later: add
-`publish: { provider: github, owner: khalilSarme, repo: kh-tech-portfolio }`
+`publish: { provider: github, owner: KH-Tech-Al-Khalil, repo: kh-tech-portfolio }`
 to `electron-builder.yml`, add the `electron-updater` dependency, call
 `autoUpdater.checkForUpdatesAndNotify()` after the window is created in
 `src/main.cjs`, and let the workflow publish the update metadata
