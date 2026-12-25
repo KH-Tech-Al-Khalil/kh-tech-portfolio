@@ -4,7 +4,7 @@ import {
   pagesSiteUrl, seedContent, validateContent, type PortfolioContent,
 } from '@kh-tech/shared'
 import {
-  decidePublishMode, fetchLogin, isNonOwner, isRepoOwner, loadGitHubSettings,
+  decidePublishMode, fetchLogin, isNonOwner, isOwnerLogin, loadGitHubSettings,
   pinSettingsForLogin, publishContent, publishViaPullRequest, saveGitHubSettings,
   type GitHubSettings, type PullRequestInfo,
 } from './github'
@@ -56,9 +56,9 @@ export const githubConfigured = computed(() =>
   !!(state.github.token.trim() && isGitHubRepoConfigured(state.github)),
 )
 /** Identity resolved and it is the repo owner. */
-export const isOwner = computed(() => isRepoOwner(state.githubLogin, state.github.owner))
+export const isOwner = computed(() => isOwnerLogin(state.githubLogin))
 /** Identity resolved and it is NOT the owner — PR mode + locked settings. */
-export const isMember = computed(() => isNonOwner(state.githubLogin, state.github.owner))
+export const isMember = computed(() => isNonOwner(state.githubLogin))
 /** Live GitHub Pages URL derived from the configured owner/repo ('' until set). */
 export const siteUrl = computed(() => pagesSiteUrl(state.github))
 

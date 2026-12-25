@@ -1,9 +1,9 @@
 {
   "author": "Khalil <khalilSarme@users.noreply.github.com>",
-  "homepage": "https://khalilsarme.github.io/kh-tech-portfolio/",
+  "homepage": "https://kh-tech-al-khalil.github.io/kh-tech-portfolio/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/khalilSarme/kh-tech-portfolio.git"
+    "url": "https://github.com/KH-Tech-Al-Khalil/kh-tech-portfolio.git"
   },
   "description": "KH-TECH Dashboard for Ubuntu \u2014 Electron shell around the existing Vue content manager (full CRUD, gallery, offline drafts, GitHub publish).",
   "desktopName": "com.khtech.dashboard.desktop",

@@ -36,7 +36,7 @@ Pages Functions in `apps/dashboard/functions/`:
      `raw.githubusercontent.com/<repo>/main/allowlist.json` and cached
      ~60 seconds — unioned with the `ALLOWED_LOGINS` env var and the
      repo owner as a fail-safe fallback.
-  3. `GET /repos/khalilSarme/kh-tech-portfolio` must report
+  3. `GET /repos/KH-Tech-Al-Khalil/kh-tech-portfolio` must report
      `permissions.push: true` (owner and Write collaborators pass;
      a token not scoped to the repo gets 404 → denied).
 - On success the token is stored in the `__Host-kh_auth` cookie
@@ -82,7 +82,7 @@ at the site root.
 Prerequisites (Khalil does these once per member):
 
 1. Invite them as a **Collaborator with Write access** on
-   `khalilSarme/kh-tech-portfolio` (they accept the invitation).
+   `KH-Tech-Al-Khalil/kh-tech-portfolio` (they accept the invitation).
 2. Add their GitHub username in the dashboard under
    **Publish / GitHub → Team access** (see below). Both are required:
    the list alone or the invitation alone is not enough.
@@ -125,7 +125,7 @@ The file is plain JSON at the repo root and can also be edited on
 GitHub directly:
 
 ```json
-{ "logins": ["khalilSarme", "esmaeel-login", "mobile-dev-login"] }
+{ "logins": ["khalilSarme", "esmaeelkhalil64-sudo", "mobile-dev-login"] }
 ```
 
 Fail-safe: the effective list is `allowlist.json` ∪ `ALLOWED_LOGINS`
@@ -213,7 +213,7 @@ immediately.
 - [x] Update README links: dashboard URL →
       `https://kh-tech-dashboard.pages.dev` (login-gated).
 - [ ] Confirm the old URL
-      `https://khalilsarme.github.io/kh-tech-portfolio/dashboard/`
+      `https://kh-tech-al-khalil.github.io/kh-tech-portfolio/dashboard/`
       returns 404 after the next Pages deploy.
 - [ ] Optional later: custom domain for the dashboard; make the
       GitHub repo private (Cloudflare Pages deploys from private

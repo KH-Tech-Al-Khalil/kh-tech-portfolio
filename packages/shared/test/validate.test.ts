@@ -143,8 +143,8 @@ describe('pagesSiteUrl', () => {
 
   test('preset defaults resolve to the live site; placeholder/empty do not', () => {
     assert.equal(
-      pagesSiteUrl({ owner: 'khalilSarme', repo: 'kh-tech-portfolio' }),
-      'https://khalilsarme.github.io/kh-tech-portfolio/',
+      pagesSiteUrl({ owner: 'KH-Tech-Al-Khalil', repo: 'kh-tech-portfolio' }),
+      'https://kh-tech-al-khalil.github.io/kh-tech-portfolio/',
     )
     assert.equal(
       pagesSiteUrl({ owner: 'your-github-username', repo: 'kh-tech-portfolio' }),

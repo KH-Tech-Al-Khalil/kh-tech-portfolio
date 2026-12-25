@@ -27,7 +27,8 @@ const BACKGROUND = '#070812'
 
 const LINKS = {
   portfolio: 'https://khalilsarme.github.io/kh-tech-portfolio/',
-  repo: 'https://github.com/khalilSarme/kh-tech-portfolio',
+  dashboardWeb: 'https://khalilsarme.github.io/kh-tech-portfolio/dashboard/',
+  repo: 'https://github.com/KH-Tech-Al-Khalil/kh-tech-portfolio',
 }
 
 const RENDERER_INDEX = path.join(__dirname, '..', 'renderer', 'index.html')
@@ -157,7 +158,7 @@ async function showAbout() {
       'drafts, upload images, and publish to GitHub (Pages redeploys).',
       '',
       `Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · Node ${process.versions.node}`,
-      'Repository preset: khalilSarme/kh-tech-portfolio',
+      'Repository preset: KH-Tech-Al-Khalil/kh-tech-portfolio',
     ].join('\n'),
     buttons: ['OK', 'Open GitHub repo'],
     defaultId: 0,
@@ -216,6 +217,7 @@ function buildMenu() {
       label: 'Help',
       submenu: [
         { label: 'Open live portfolio', click: () => openExternal(LINKS.portfolio) },
+        { label: 'Open dashboard (web)', click: () => openExternal(LINKS.dashboardWeb) },
         { label: 'Open GitHub repo', click: () => openExternal(LINKS.repo) },
         { type: 'separator' },
         { label: `About ${APP_TITLE}`, click: () => void showAbout() },

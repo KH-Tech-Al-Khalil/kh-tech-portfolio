@@ -150,7 +150,7 @@ function onImport(e: Event) {
 </script>
 <template>
   <div class="space-y-4">
-    <SectionCard title="GitHub connection" subtitle="First-run setup: owner/repository are preset to khalilSarme/kh-tech-portfolio — just paste a fine-grained token scoped to it. Settings + your own token are stored on this device (localStorage, sent to api.github.com for publishing; the same token also sits in the dashboard's HttpOnly sign-in cookie).">
+    <SectionCard title="GitHub connection" subtitle="First-run setup: owner/repository are preset to KH-Tech-Al-Khalil/kh-tech-portfolio — just paste a fine-grained token scoped to it. Settings + your own token are stored on this device (localStorage, sent to api.github.com for publishing; the same token also sits in the dashboard's HttpOnly sign-in cookie).">
       <div v-if="isMember" class="glass-soft mb-4 rounded-2xl p-4" role="status">
         <p class="flex items-center gap-2 text-sm font-semibold"><AppIcon name="git-pull-request" :size="16" />Team member publishing</p>
         <dl class="mt-2 grid gap-1 text-sm opacity-85 sm:grid-cols-2">
@@ -162,8 +162,8 @@ function onImport(e: Event) {
         <p class="mt-2 text-sm opacity-70">Direct publishing is owner-only. Your changes go to your branch <span class="font-mono">{{ memberBranch }}</span> and open a Pull Request for review — nothing goes live until the owner merges it.</p>
       </div>
       <div class="grid gap-4 sm:grid-cols-2">
-        <TextField v-model="state.github.owner" label="Owner" placeholder="khalilSarme" :readonly="isMember"
-          :hint="isMember ? 'Locked for team members.' : 'Preset to khalilSarme. Change only for a fork/rename.'" />
+        <TextField v-model="state.github.owner" label="Owner" placeholder="KH-Tech-Al-Khalil" :readonly="isMember"
+          :hint="isMember ? 'Locked for team members.' : 'Preset to the KH-Tech-Al-Khalil organisation. Change only for a fork/rename.'" />
         <TextField v-model="state.github.repo" label="Repository" placeholder="kh-tech-portfolio" :readonly="isMember"
           :hint="isMember ? 'Locked for team members.' : 'Preset to kh-tech-portfolio. Any name works; the Pages URL follows it.'" />
         <TextField v-model="state.github.branch" label="Branch (base)" :readonly="isMember"

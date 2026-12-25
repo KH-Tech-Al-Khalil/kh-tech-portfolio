@@ -4,9 +4,9 @@ Web content manager for the KH-TECH portfolio. Edits every field of
 `apps/portfolio/src/data/content.json` (via the shared types in
 `packages/shared`) and publishes by committing to GitHub, which triggers
 the GitHub Pages deploy of the portfolio. The dashboard itself is hosted
-separately on a private Cloudflare Pages site behind a login gate
-(team only; URL supplied by the owner — it is not part of the public
-GitHub Pages site).
+separately on Cloudflare Pages behind a login gate —
+**https://kh-tech-dashboard.pages.dev** (team only; it is not part of
+the public GitHub Pages site).
 
 ## Develop
 
@@ -26,7 +26,7 @@ Cloudflare Pages site; also the default for local dev).
 - Drafts autosave to `localStorage` (`kh-tech-draft`); on load the draft
   is restored, otherwise seed content is shown.
 - GitHub settings (owner / repo / branch / paths — preset to
-  `khalilSarme/kh-tech-portfolio`, editable for forks/renames; first run
+  `KH-Tech-Al-Khalil/kh-tech-portfolio`, editable for forks/renames; first run
   only needs a PAT) + token live in
   `localStorage` (`kh-tech-github`) and are sent only to
   `api.github.com`. Create a fine-grained PAT scoped to that one
@@ -89,8 +89,8 @@ never share the owner's PAT.
 2. Each member creates a fine-grained PAT from their own account:
    only this repository, **Contents: Read and write** +
    **Pull requests: Read and write**, with an expiry (e.g. 90 days).
-3. On their own device they open the private dashboard URL supplied by
-   the owner, sign in at the login gate with their token, select **Pull request**
+3. On their own device they open https://kh-tech-dashboard.pages.dev,
+   sign in at the login gate with their token, select **Pull request**
    mode in Publish / GitHub, paste their token, and Test connection
    (shows "Publishing as @login" and their `content/<login>` branch).
 4. **Submit for review** opens a PR; the owner reviews/merges on

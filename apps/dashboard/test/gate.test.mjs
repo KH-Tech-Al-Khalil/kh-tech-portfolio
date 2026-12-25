@@ -11,7 +11,7 @@ await build({
 })
 const gate = await import(outfile)
 
-const env = { ALLOWED_LOGINS: 'khalilSarme,EsmaeelDev', GITHUB_REPO: 'khalilSarme/kh-tech-portfolio' }
+const env = { ALLOWED_LOGINS: 'khalilSarme,EsmaeelDev', GITHUB_REPO: 'KH-Tech-Al-Khalil/kh-tech-portfolio' }
 const ORIGIN = 'https://kh-tech-dashboard.pages.dev'
 
 // Fake Cache API: stores response bodies by key.
@@ -61,7 +61,7 @@ const mockFetch = async (url, init = {}) => {
     if (!record) return respond(401, { message: 'Bad credentials' })
     return respond(200, { login: record.login })
   }
-  if (u.pathname === '/repos/khalilSarme/kh-tech-portfolio') {
+  if (u.pathname === '/repos/KH-Tech-Al-Khalil/kh-tech-portfolio') {
     if (!record) return respond(401, { message: 'Bad credentials' })
     if (record.repoStatus) return new Response(JSON.stringify({ message: 'Forbidden' }), {
       status: record.repoStatus, headers: { 'Content-Type': 'application/json', ...(record.repoHeaders ?? {}) },
@@ -239,7 +239,7 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   assert.match(notAllowlisted, /This GitHub account is not on the KH-TECH team list\./)
   assert.ok(!notAllowlisted.includes('no write access'), 'allowlist message must not mention repo access')
   const noRepoAccess = await gate.loginPage(new Request(ORIGIN + '/login?error=no-repo-access')).text()
-  assert.match(noRepoAccess, /This token has no write access to khalilSarme\/kh-tech-portfolio\./)
+  assert.match(noRepoAccess, /This token has no write access to KH-Tech-Al-Khalil\/kh-tech-portfolio\./)
   assert.match(noRepoAccess, /Repository access must be Only select repositories with kh-tech-portfolio selected/)
   assert.match(noRepoAccess, /Repository permissions Contents = Read and write \(plus Pull requests = Read and write\)\./)
   assert.ok(!noRepoAccess.includes('not on the KH-TECH team list'), 'repo-access message must not mention the team list')

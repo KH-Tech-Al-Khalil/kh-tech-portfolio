@@ -5,14 +5,14 @@ duo (Khalil F Sarme, front-end, Hama · Esmaeel M Khalil, UI/UX, Homs) — with 
 web **dashboard** (also an installable **PWA** — the mobile manager) and an
 **Ubuntu desktop app** that manage 100% of the site content.
 
-Live deployment (this repository, `khalilSarme/kh-tech-portfolio`):
+Live deployment (this repository, `KH-Tech-Al-Khalil/kh-tech-portfolio`):
 
-- Live site: https://khalilsarme.github.io/kh-tech-portfolio/
-- Dashboard (login-gated, team only): private URL — ask the repository owner for access.
+- Live site: https://kh-tech-al-khalil.github.io/kh-tech-portfolio/
+- Dashboard (login-gated, team only): https://kh-tech-dashboard.pages.dev
 - Ubuntu AppImage/.deb: see **Releases** on GitHub (`desktop-v*` tags).
-- Phone: install the dashboard PWA from the private URL supplied by the owner.
+- Phone: install the dashboard PWA from the dashboard URL (below).
 
-The managers ship preset to publish to `khalilSarme/kh-tech-portfolio`
+The managers ship preset to publish to `KH-Tech-Al-Khalil/kh-tech-portfolio`
 (owner/repo/branch editable in each app's Publish settings for forks or
 renames), so first run only needs a fine-grained PAT. The Pages base path
 is still derived from the repository name, so renaming just works.
@@ -59,7 +59,7 @@ kh-tech-portfolio/
 5. The dashboard autosaves **offline drafts** (browser `localStorage`),
    so you never lose work before publishing.
 6. The publish target (owner / repo / branch / paths) ships preset to
-   `khalilSarme/kh-tech-portfolio` and stays **editable in each manager's
+   `KH-Tech-Al-Khalil/kh-tech-portfolio` and stays **editable in each manager's
    settings**, stored only on your device.
 
 ## Create the repository & deploy (one-time)
@@ -107,10 +107,10 @@ Keep `apps/*/package-lock.json` committed — CI uses `npm ci`.
 
 ## First-run setup: dashboard & desktop
 
-All managers ship preset to owner `khalilSarme`, repository
+All managers ship preset to owner `KH-Tech-Al-Khalil`, repository
 `kh-tech-portfolio`, branch `main`. On first run you only add your token:
 
-1. **Dashboard** (private URL supplied by the owner — sign in with your
+1. **Dashboard** (https://kh-tech-dashboard.pages.dev — sign in with your
    own GitHub token at the login gate first) → **Publish / GitHub**: paste
    your token (below), **Test connection**, then **Load from GitHub**.
 2. **Ubuntu desktop app** → **Publish**: same — paste the token, test,
@@ -123,7 +123,7 @@ Settings and the token persist only on the device (browser / desktop
 ### Install the dashboard as a phone app (PWA)
 
 The web dashboard is also an installable PWA — the easiest manager on
-Android: open the private dashboard URL supplied by the owner in Chrome, sign in at
+Android: open https://kh-tech-dashboard.pages.dev in Chrome, sign in at
 the login gate with your token, and tap **Install app** (in-app banner, or Chrome menu ⋮ →
 **Install app** / **Add to Home screen**). On iOS Safari use Share →
 **Add to Home Screen**. It runs full-screen, opens offline (drafts keep
@@ -207,8 +207,8 @@ in `apps/dashboard/assets/`.)
 
 ## Dashboard access protection (login gate)
 
-The dashboard runs on its own private Cloudflare Pages site behind a
-server-side login gate
+The dashboard runs on its own Cloudflare Pages site
+(`kh-tech-dashboard.pages.dev`) behind a server-side login gate
 (Pages Functions): each team member signs in with their own GitHub
 token, checked against an allowlist the owner manages in the
 dashboard (Publish / GitHub → Team access, stored as `allowlist.json`).
@@ -219,7 +219,7 @@ allowlist management and cutover checklist:
 ## Ubuntu desktop app (AppImage + .deb)
 
 Download from the latest `desktop-v*`
-[GitHub Release](https://github.com/khalilSarme/kh-tech-portfolio/releases):
+[GitHub Release](https://github.com/KH-Tech-Al-Khalil/kh-tech-portfolio/releases):
 
 ```bash
 # AppImage (no install, any modern Ubuntu)
