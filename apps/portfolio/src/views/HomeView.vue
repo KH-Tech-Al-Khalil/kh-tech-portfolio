@@ -144,7 +144,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
     <section v-if="team.length" class="border-t py-20 sm:py-24" aria-labelledby="team-title">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <SectionHeading index="04" id="team-title" eyebrow="The studio" title="Meet KH-TECH"
-          lead="A designer and a front-end developer — small on purpose, senior by default." />
+          lead="UI/UX design, web and mobile front-end — one team, senior by default." />
         <RouterLink to="/team" class="btn-ghost btn-sm mt-1">Full team<AppIcon name="arrow-right" :size="16" /></RouterLink>
       </div>
       <div class="grid gap-5 md:grid-cols-2">
