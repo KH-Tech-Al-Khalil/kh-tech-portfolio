@@ -333,6 +333,73 @@
       "metrics": [],
       "featured": true,
       "order": 0
+    },
+    {
+      "id": "proj_elite_motors",
+      "slug": "elite-motors",
+      "title": "Elite Motors — Luxury Car Showroom",
+      "client": "Concept demo by KH-TECH",
+      "year": "2026",
+      "category": "uiux-web",
+      "platform": "vue",
+      "summary": "A luxury car showroom website with its own dashboard, in an Ivory & Gold theme: inventory with search and filters, car details with booking and test-drive requests, and full management of cars and bookings.",
+      "cover": "/images/projects/elite-motors/01-home-desktop.png",
+      "coverAlt": "Elite Motors luxury car showroom homepage",
+      "gallery": [
+        {
+          "id": "img_em1",
+          "src": "/images/projects/elite-motors/01-home-desktop.png",
+          "alt": "Elite Motors homepage",
+          "caption": "Homepage — Ivory & Gold luxury theme"
+        },
+        {
+          "id": "img_em2",
+          "src": "/images/projects/elite-motors/03-inventory.png",
+          "alt": "Elite Motors inventory",
+          "caption": "Inventory with search, filters and sorting"
+        },
+        {
+          "id": "img_em3",
+          "src": "/images/projects/elite-motors/04-car-detail.png",
+          "alt": "Elite Motors car detail",
+          "caption": "Car detail with booking and test-drive request"
+        },
+        {
+          "id": "img_em4",
+          "src": "/images/projects/elite-motors/05-dashboard.png",
+          "alt": "Elite Motors dashboard",
+          "caption": "Showroom dashboard — cars and bookings management"
+        }
+      ],
+      "liveUrl": "https://elite-motors-61r.pages.dev",
+      "repoUrl": "https://github.com/KH-Tech-Al-Khalil/kh-tech-portfolio/tree/main/demos/elite-motors",
+      "tags": [
+        "Luxury",
+        "Car Showroom",
+        "Dashboard",
+        "Arabic RTL"
+      ],
+      "services": [
+        "UI/UX Design",
+        "Web Front-End",
+        "Dashboard"
+      ],
+      "stack": [
+        "Vue 3",
+        "TypeScript",
+        "Tailwind CSS"
+      ],
+      "deliverables": [
+        "Showroom website",
+        "Management dashboard",
+        "Booking requests"
+      ],
+      "challenge": "Luxury car buyers expect calm, trust and refinement — not a cluttered classifieds look.",
+      "approach": "Ivory & Gold editorial design, Arabic RTL, inventory filters, booking/test-drive flow, and a matching dashboard to manage cars and requests.",
+      "outcome": "A complete showroom experience with live demo and self-managed content.",
+      "metrics": [],
+      "featured": true,
+      "order": 0
     }
   ],
   "testimonials": []
