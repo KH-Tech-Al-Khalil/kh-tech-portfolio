@@ -27,3 +27,25 @@ export const platformLabel = PROJECT_PLATFORM_LABELS
 export const trackLabel: Record<string, string> = {
   design: 'Design', frontend: 'Front-End', both: 'Design + Code',
 }
+
+/** "KH-TECH" — brandName + brandSuffix from content, never hardcoded. */
+export const brand = content.site.brandSuffix
+  ? `${content.site.brandName}-${content.site.brandSuffix}`
+  : content.site.brandName
+
+/**
+ * Normalize an owner-entered external URL. A bare domain ("example.com")
+ * would otherwise resolve as a relative path and land on the SPA 404;
+ * scheme-ful, protocol-relative, mailto:/tel: and fragment values pass through.
+ */
+export function externalUrl(url: string | undefined | null): string {
+  const v = (url ?? '').trim()
+  if (!v) return ''
+  if (/^([a-z][a-z0-9+.-]*:)?\/\//i.test(v) || /^(mailto|tel):/i.test(v) || v.startsWith('#')) return v
+  return `https://${v.replace(/^\/+/, '')}`
+}
+
+/** True when at least one social link is set (for wrapper visibility). */
+export function hasSocials(socials: Record<string, string | undefined>): boolean {
+  return Object.values(socials).some((v) => !!v?.trim())
+}
