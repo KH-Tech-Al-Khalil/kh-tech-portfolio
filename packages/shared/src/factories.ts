@@ -7,8 +7,12 @@ import type {
   Testimonial,
 } from './types'
 
-/** Small unique id, e.g. "p_lx3k9a2f". Safe in JSON, URLs and React keys. */
+/** Small unique id, e.g. "p_lx3k9a2f". Safe in JSON, URLs and list keys. */
 export function uid(prefix = 'id'): string {
+  const cryptoObj = globalThis.crypto
+  if (cryptoObj && typeof cryptoObj.randomUUID === 'function') {
+    return `${prefix}_${cryptoObj.randomUUID().replace(/-/g, '').slice(0, 16)}`
+  }
   const rand = Math.random().toString(36).slice(2, 9)
   const time = Date.now().toString(36).slice(-4)
   return `${prefix}_${time}${rand}`
@@ -22,6 +26,7 @@ export function slugify(input: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80)
+    .replace(/-+$/g, '')
 }
 
 export function initialsOf(name: string): string {
@@ -116,7 +121,9 @@ export function emptyTestimonial(order = 0): Testimonial {
     role: '',
     company: '',
     avatar: '',
-    rating: 5,
+    // 0 = no rating shown. Never invent a 5-star review by default;
+    // the editor sets a rating explicitly.
+    rating: 0,
     order,
   }
 }

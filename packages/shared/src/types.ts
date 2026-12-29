@@ -284,7 +284,7 @@ export interface TeamMember {
   /** Optional photo: public path or absolute URL. Empty = initials avatar. */
   photo: string
   skills: string[]
-  /** Accent hue (0–360) used for the initials avatar gradient. */
+  /** Accent hue (0–360, OKLCH) tinting the initials avatar. */
   hue: number
   socials: SocialLinks
   order: number
@@ -331,7 +331,7 @@ export interface SiteStat {
 export interface SiteSettings {
   brandName: string
   brandSuffix: string
-  /** Logo image path (public path or URL); empty = gradient initial mark. */
+  /** Logo image path (public path or URL); empty = solid initial mark. */
   logo: string
   tagline: string
   heroEyebrow: string
@@ -360,11 +360,29 @@ export interface SeoSettings {
 }
 
 export interface ThemeSettings {
-  /** Default theme for first-time visitors. */
+  /**
+   * Default theme for first-time visitors only. A visitor's own toggle
+   * choice is stored in their browser and wins over this default.
+   */
   defaultMode: ThemeMode
-  /** Accent hue (0–360) driving gradients/glass highlights. */
+  /**
+   * Accent hue (0–360, OKLCH hue) from which the portfolio derives its
+   * accent palette. OKLCH hues differ from HSL: ~29 red, ~90 yellow,
+   * ~145 green, ~210 cyan, ~258 blue, ~330 pink.
+   */
   accentHue: number
 }
+
+/**
+ * Service icon keys the portfolio/dashboard icon sets understand
+ * (including the refresh/message aliases). Anything else falls back to
+ * a generic sparkles icon when rendered.
+ */
+export const KNOWN_SERVICE_ICONS = [
+  'pen-tool', 'layers', 'code', 'smartphone', 'rocket', 'refresh',
+  'refresh-cw', 'sparkles', 'palette', 'layout', 'globe', 'zap',
+  'shield', 'search', 'message', 'message-circle', 'heart', 'star',
+] as const
 
 /** Shape of apps/portfolio/src/data/content.json — everything the managers edit. */
 export interface PortfolioContent {
