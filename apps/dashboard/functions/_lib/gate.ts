@@ -183,6 +183,10 @@ const PUBLIC_PATHS = new Set([
   '/api/license/activate',
   '/api/license/validate',
   '/api/license/public-key',
+  // Portfolio contact form relay (Resend): exact endpoint only. The
+  // handler enforces the portfolio origin, validation, honeypot and
+  // rate limits itself; it exposes no dashboard data or actions.
+  '/api/contact',
 ])
 
 export function isPublicPath(pathname: string): boolean {
