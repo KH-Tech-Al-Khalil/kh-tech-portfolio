@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import SectionCard from '../components/SectionCard.vue'
+import SectionSkeleton from '../components/SectionSkeleton.vue'
 import SelectField from '../components/SelectField.vue'
 import TextField from '../components/TextField.vue'
 import { askConfirm, isOwner, toast } from '../lib/store'
@@ -289,7 +290,7 @@ const statusChip: Record<License['status'], string> = {
           <AppIcon name="refresh-cw" :size="15" />Retry
         </button>
       </div>
-      <p v-if="isOwner && loading && !hasLoaded" class="mt-3 text-sm text-muted" role="status">Loading licenses…</p>
+      <SectionSkeleton v-if="isOwner && loading && !hasLoaded" variant="list" label="Loading licenses…" class="mt-3" />
       <p v-if="isOwner && !configured && !error" class="mb-3 rounded-[12px] border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="alert">
         The license database (D1 binding DB) is not available, so client products cannot validate. See docs/license-manager.md.
       </p>

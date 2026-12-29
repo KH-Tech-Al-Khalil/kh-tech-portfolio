@@ -85,6 +85,13 @@ async function ensureIdentity() {
   const seq = ++identitySeq
   const token = state.github.token
   if (!token.trim()) { state.githubLogin = ''; return }
+  // Identity already resolved for this token (app mount, or a previous
+  // visit to this section): do not refetch /user on every section
+  // switch. A token change clears githubLogin (watchers in store +
+  // below) and forces a fresh lookup; publish/load/upload/allowlist
+  // operations each re-verify identity with GitHub themselves, so
+  // this display-level reuse cannot authorize anything.
+  if (state.githubLogin) return
   try {
     const login = await refreshLogin()
     if (seq !== identitySeq || state.github.token !== token) return // stale

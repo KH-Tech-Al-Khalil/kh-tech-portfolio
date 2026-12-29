@@ -23,6 +23,7 @@ import ListEditor from '../components/ListEditor.vue'
 import PairListEditor from '../components/PairListEditor.vue'
 import ImageField from '../components/ImageField.vue'
 import GalleryManager from '../components/GalleryManager.vue'
+import LazyImage from '../components/LazyImage.vue'
 import { useCollection } from '../composables/useCollection'
 import { previewSrc } from '../lib/helpers'
 import { issueFor, siteUrl, state, toast } from '../lib/store'
@@ -143,10 +144,12 @@ function setCover(p: Project, img: GalleryImage) {
       :open="c.openId.value === p.id" :is-first="pos === 0" :is-last="pos === visible.length - 1"
       @toggle="c.toggle(p.id)" @up="c.move(i, -1)" @down="c.move(i, 1)" @duplicate="duplicateProject(i)" @remove="c.remove(i)">
       <div class="grid gap-4 sm:grid-cols-2">
-        <div class="glass-soft flex h-36 items-center justify-center overflow-hidden rounded-[10px] sm:col-span-2">
-          <img v-if="p.cover" :key="p.cover" :src="previewSrc(p.cover, siteUrl)" :alt="p.coverAlt || p.title" class="h-full w-full object-cover"
-            @error="($event.target as HTMLImageElement).style.display = 'none'" />
-          <span v-else class="flex flex-col items-center gap-1.5 text-sm text-muted"><AppIcon name="image" :size="26" />No cover image yet</span>
+        <div class="glass-soft aspect-[16/6] max-h-44 overflow-hidden rounded-[10px] sm:col-span-2">
+          <LazyImage :src="previewSrc(p.cover, siteUrl)" :alt="p.coverAlt || p.title">
+            <template #fallback>
+              <span class="flex flex-col items-center gap-1.5 text-sm text-muted"><AppIcon name="image" :size="26" />{{ p.cover ? 'Cover preview unavailable — image may not be published yet' : 'No cover image yet' }}</span>
+            </template>
+          </LazyImage>
         </div>
 
         <TextField v-model="p.title" label="Title" :error="issueFor(`projects[${i}].title`)" />
