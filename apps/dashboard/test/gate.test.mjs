@@ -455,4 +455,30 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   console.log('ok 20 fetch timeouts')
 }
 
+// 21) repo allowlist is authoritative: env-listed member removed from
+// allowlist.json is denied (Team-access removal must actually work)
+{
+  repoAllowlist = ['khalilSarme'] // EsmaeelDev is in env.ALLOWED_LOGINS
+  const res = await gate.handleLogin(loginJson('pat-esmaeel', '3.3.3.3'), env, deps(fakeCache()))
+  assert.equal(res.status, 403)
+  assert.equal((await res.json()).error, 'not-allowlisted')
+  repoAllowlist = null
+  console.log('ok 21 repo allowlist authoritative over env fallback')
+}
+
+// 22) upstream failure on navigation -> readable 503 page, cookie kept;
+// oversized token refused without a GitHub call
+{
+  const cache = fakeCache()
+  const res = await gate.handleMiddleware(nav('/', '__Host-kh_auth=pat-ratelimited'), env, next, deps(cache))
+  assert.equal(res.status, 503)
+  assert.match(res.headers.get('content-type'), /text\/html/)
+  assert.equal(res.headers.get('set-cookie'), null)
+  githubCalls = []
+  const big = await gate.handleLogin(loginJson('x'.repeat(600), '4.4.4.4'), env, deps(fakeCache()))
+  assert.equal(big.status, 401)
+  assert.ok(!githubCalls.some((c) => c.host === 'api.github.com'), 'oversized token never reaches GitHub')
+  console.log('ok 22 navigation 503 page + oversized token refused')
+}
+
 console.log('\nAll gate tests passed.')

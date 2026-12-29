@@ -505,6 +505,35 @@ let trialKey, trialId
   check('admin list with malformed keypair -> 503', listRes.status === 503)
 }
 
+/* 15b. Audit regressions: malformed JSON, reactivate-expired, no
+ * activation consumed when signing is misconfigured */
+{
+  const badJson = await lic.handlePublicLicense(publicReq('/api/license/validate', '{not json'), env, deps)
+  check('malformed JSON -> 400 invalid-json', badJson.status === 400
+    && (await badJson.json()).error === 'invalid-json')
+
+  const expDb = fakeDb()
+  const expEnv = { ...env, DB: expDb }
+  const expDeps = { ...deps, db: expDb }
+  const issued = await lic.issueLicense(expDb, { clientName: 'Old', projectName: 'Old', plan: 'trial', durationDays: 1 }, 'khalilSarme', now)
+  await lic.handleAdminLicenses(adminReq(`/api/admin/licenses/${issued.license.id}/revoke`, 'POST', 'pat-owner', {}), expEnv, expDeps)
+  const laterDeps = { ...expDeps, now: () => now + 2 * 86400000 }
+  const reactivate = await lic.handleAdminLicenses(
+    adminReq(`/api/admin/licenses/${issued.license.id}/reactivate`, 'POST', 'pat-owner', {}), expEnv, laterDeps)
+  check('reactivate expired -> 409 with renew guidance', reactivate.status === 409
+    && (await reactivate.json()).error === 'license-expired')
+
+  const badDb2 = fakeDb()
+  badDb2.settings.set('signing_keypair', { key: 'signing_keypair', value: '{"privateKey":123}', updated_at: '' })
+  const badEnv2 = { ALLOWED_LOGINS: env.ALLOWED_LOGINS, GITHUB_REPO: env.GITHUB_REPO, DB: badDb2 }
+  const issued2 = await lic.issueLicense(badDb2, { clientName: 'NoSign', projectName: 'NoSign', plan: 'trial' }, 'khalilSarme', now)
+  const res2 = await lic.handlePublicLicense(publicReq('/api/license/activate', {
+    licenseKey: issued2.key, deviceId: 'd1',
+  }), badEnv2, { ...deps, db: badDb2 })
+  check('signing failure -> 503 without consuming an activation',
+    res2.status === 503 && badDb2.activations.length === 0)
+}
+
 /* 16. SDK: verified-token evaluation (tamper, placeholder, claims, clock) */
 {
   const nowSec = Math.floor(now / 1000)

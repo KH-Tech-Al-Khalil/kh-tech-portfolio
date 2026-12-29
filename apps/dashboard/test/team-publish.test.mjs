@@ -260,4 +260,25 @@ prep = await gh.ensureMemberBranch(settings, 'merger')
 assert.equal(prep.openPr, null)
 assert.ok(calls.some(c => c.method === 'PATCH' && c.body.sha === 'base9' && c.body.force === true), 'merged branch reset on re-check')
 
+// 17) public upload path derives from the public/ segment; a directory
+// outside public/ is refused instead of returning a dead /images path
+assert.equal(gh.publicPathForUpload('apps/portfolio/public/images', 'projects', 'a.png'), '/images/projects/a.png')
+assert.equal(gh.publicPathForUpload('apps/portfolio/public', 'misc', 'a.png'), '/misc/a.png')
+assert.throws(() => gh.publicPathForUpload('apps/portfolio/src/assets', 'misc', 'a.png'), /not inside a public folder/)
+
+// 18) allowlist: member token refused in the client; 404 seeds owner login
+mockFetch((path) => {
+  if (path === '/user') return { status: 200, body: { login: 'esmaeel' } }
+  throw new Error('unexpected ' + path)
+})
+await assert.rejects(() => gh.loadAllowlist(settings), /owner-only/)
+await assert.rejects(() => gh.saveAllowlist(settings, ['esmaeel'], null), /owner-only/)
+mockFetch((path, method) => {
+  if (path === '/user') return { status: 200, body: { login: 'khalilSarme' } }
+  if (path.includes('/contents/allowlist.json') && method === 'GET') return { status: 404, body: { message: 'Not Found' } }
+  throw new Error('unexpected ' + method + ' ' + path)
+})
+const seeded = await gh.loadAllowlist(settings)
+assert.deepEqual(seeded.logins, ['khalilSarme'])
+
 console.log('team-publish tests: all passed')
