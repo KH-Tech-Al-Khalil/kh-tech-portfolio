@@ -22,7 +22,27 @@
     </script>
   </head>
   <body>
-    <div id="app"></div>
+    <!-- Initial-load skeleton: painted before the entry chunk arrives
+         (no blank flash), replaced when Vue mounts. Inline + token-
+         free colors keyed off the .dark class set by the theme script
+         above; shimmer stops under prefers-reduced-motion. -->
+    <style>
+      .boot-skeleton{max-width:64rem;margin:0 auto;padding:1.5rem 1rem}
+      .boot-skeleton .bar{border-radius:8px;background:#edf0f5;position:relative;overflow:hidden}
+      .dark .boot-skeleton .bar{background:#111b30}
+      .boot-skeleton .bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(127,140,165,.18),transparent);transform:translateX(-100%);animation:boot-shimmer 1.6s ease-in-out infinite}
+      @keyframes boot-shimmer{to{transform:translateX(100%)}}
+      @media (prefers-reduced-motion:reduce){.boot-skeleton .bar::after{animation:none}}
+    </style>
+    <div id="app">
+      <div class="boot-skeleton" role="status" aria-label="Loading KH-TECH dashboard">
+        <div aria-hidden="true">
+          <div class="bar" style="height:1.4rem;width:13rem"></div>
+          <div class="bar" style="height:9rem;margin-top:1.25rem;border-radius:14px"></div>
+          <div class="bar" style="height:9rem;margin-top:1rem;border-radius:14px"></div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -17,10 +17,18 @@ import type { Plugin } from 'vite'
  *    every deploy is a new service-worker version and stale shells are
  *    cleaned up on activate.
  *
- * The service worker itself: precaches the app shell, cache-first for
- * hashed assets, network-first for navigations with an offline shell
- * fallback, and NEVER touches cross-origin requests (api.github.com
- * publishing must always hit the network) or non-GET requests.
+ * The service worker itself: precaches only the app shell (index,
+ * entry chunk + its static imports, CSS, latin font, logo — NOT the
+ * lazy section chunks, the other font subsets, or the ~1.3 MB of
+ * 1024px icons), cache-first for hashed assets/icons at runtime (so
+ * a section chunk is cached after its first visit and then works
+ * offline), stale-while-revalidate for other same-origin GETs,
+ * network-first for navigations with an offline shell fallback, and
+ * NEVER touches cross-origin requests (api.github.com publishing,
+ * avatars and portfolio images must always hit the network / browser
+ * HTTP cache — no opaque-response caching), /login, /auth/* or
+ * /api/* (auth and license responses are never cached), or non-GET
+ * requests.
  */
 
 const ICON_SOURCES: Record<string, string> = {
@@ -41,14 +49,30 @@ const PRECACHE = ${JSON.stringify(precache, null, 2)}
 
 // Only same-origin, non-redirected, successful responses are cacheable,
 // so the login page (gate redirect) can never enter the cache — during
-// precache or at runtime.
+// precache or at runtime. The content-type must also match the file
+// extension: the SPA fallback answers unknown paths (e.g. a stale lazy
+// chunk name after a deploy) with index.html + 200, and caching that
+// HTML under a .js URL would poison the chunk until the next deploy.
+const TYPE_BY_EXT = [
+  [/\\.m?js$/, /javascript|ecmascript/],
+  [/\\.css$/, /text\\/css/],
+  [/\\.woff2$/, /font|woff/],
+  [/\\.(png|jpe?g|webp|gif|avif|svg)$/, /^image\\//],
+  [/\\.webmanifest$/, /json|manifest/],
+  [/\\.html$/, /text\\/html/],
+]
 const cacheable = (response) => {
   if (!response.ok || response.redirected) return false
   const finalUrl = new URL(response.url)
-  return finalUrl.origin === self.location.origin &&
-    finalUrl.pathname !== '/login' &&
-    !finalUrl.pathname.startsWith('/auth/') &&
-    !finalUrl.pathname.startsWith('/api/')
+  if (finalUrl.origin !== self.location.origin) return false
+  if (finalUrl.pathname === '/login' ||
+      finalUrl.pathname.startsWith('/auth/') ||
+      finalUrl.pathname.startsWith('/api/')) return false
+  const type = response.headers.get('content-type') || ''
+  for (const [ext, expected] of TYPE_BY_EXT) {
+    if (ext.test(finalUrl.pathname)) return expected.test(type)
+  }
+  return true
 }
 
 self.addEventListener('install', (event) => {
@@ -85,13 +109,16 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  // Same-origin only: api.github.com (load/publish) and any other
-  // cross-origin request always go straight to the network.
+  // Same-origin only: api.github.com (load/publish/identity/allowlist),
+  // GitHub avatars and portfolio-site images always go straight to the
+  // network / browser HTTP cache. Cross-origin responses are never
+  // stored here (opaque entries are unverifiable and quota-heavy).
   if (url.origin !== self.location.origin) return
 
-  // Login gate (Pages Functions): /login and /auth/* are network-only.
-  // Never intercept or cache them — a cached login page would poison the
-  // app shell and break the installed PWA.
+  // Login gate + license API (Pages Functions): /login, /auth/* and
+  // /api/* are network-only. Never intercept or cache them — auth,
+  // allowlist-adjacent and license data must stay authoritative, and a
+  // cached login page would poison the app shell.
   if (url.pathname === '/login' || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/api/')) return
 
   // When the gate session has expired, navigations redirect to /login.
@@ -120,17 +147,42 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Hashed build assets and icons are immutable per deploy: cache-first.
+  // Hashed build assets (entry, lazy section chunks, fonts, logo) and
+  // icons are immutable per deploy and the cache is versioned per
+  // deploy: cache-first, filling the cache on first use. This is what
+  // makes a visited section available offline without precaching
+  // every section (and every font subset / 1024px icon) up front.
+  const immutable = url.pathname.includes('/assets/') ||
+    url.pathname.includes('/icons/') ||
+    /\\.(m?js|css|woff2|png|jpe?g|webp|gif|avif|svg)$/.test(url.pathname)
+  if (immutable) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached
+        return fetch(request).then((response) => {
+          if (cacheable(response)) {
+            const copy = response.clone()
+            caches.open(CACHE).then((cache) => cache.put(request, copy))
+          }
+          return response
+        })
+      }),
+    )
+    return
+  }
+
+  // Everything else same-origin (manifest, …): stale-while-revalidate
+  // so repeat loads are instant but never stuck on a stale copy.
   event.respondWith(
     caches.match(request).then((cached) => {
-      if (cached) return cached
-      return fetch(request).then((response) => {
+      const network = fetch(request).then((response) => {
         if (cacheable(response)) {
           const copy = response.clone()
           caches.open(CACHE).then((cache) => cache.put(request, copy))
         }
         return response
       })
+      return cached || network
     }),
   )
 })
@@ -158,16 +210,33 @@ export function pwaPlugin(): Plugin {
       for (const [fileName, rel] of Object.entries(ICON_SOURCES)) {
         this.emitFile({ type: 'asset', fileName, source: readFileSync(iconPath(rel)) })
       }
-      const assets = Object.keys(bundle)
-        .filter((name) => !name.endsWith('.map'))
-        .map((name) => `./${name}`)
-        .sort()
+      // Precache ONLY the offline shell: index + manifest, the entry
+      // chunk and everything it statically imports, the CSS, the
+      // latin font subset (English-only UI; other subsets runtime-
+      // cache if ever used) and the logo. Lazy section chunks, the
+      // remaining font subsets and the 1024px icons (~1.3 MB) are
+      // runtime-cached on first use instead of taxing every install.
+      const shellChunks = new Set<string>()
+      const visit = (name: string) => {
+        if (shellChunks.has(name)) return
+        const item = bundle[name]
+        if (!item || item.type !== 'chunk') return
+        shellChunks.add(name)
+        for (const dep of item.imports) visit(dep)
+      }
+      for (const [name, item] of Object.entries(bundle)) {
+        if (item.type === 'chunk' && item.isEntry) visit(name)
+      }
+      const shellAssets = Object.keys(bundle).filter((name) =>
+        shellChunks.has(name) ||
+        name.endsWith('.css') ||
+        /inter-latin-wght-normal-[^/]+\.woff2$/.test(name) ||
+        /(^|\/)logo-[^/]+\.png$/.test(name))
       const precache = [...new Set([
         './',
         './index.html',
         './manifest.webmanifest',
-        ...Object.keys(ICON_SOURCES).map((name) => `./${name}`),
-        ...assets,
+        ...shellAssets.sort().map((name) => `./${name}`),
       ])]
       // Version hashes file CONTENTS, not just names: the manifest
       // (public/, copied verbatim) and the icons keep fixed file
