@@ -8,7 +8,21 @@ import SocialLinks from '../components/SocialLinks.vue'
 const site = content.site
 const name = ref(''); const email = ref(''); const message = ref('')
 const errors = ref<Record<string, string>>({})
-const composed = ref(false)
+/** Honeypot: humans never see or fill this; bots that do get a fake success. */
+const website = ref('')
+/** Form render time, sent so the server can spot impossibly fast bots. */
+const startedAt = Date.now()
+type SendState = 'idle' | 'sending' | 'sent' | 'failed'
+const sendState = ref<SendState>('idle')
+const sendError = ref('')
+
+/**
+ * Direct-send endpoint: a Cloudflare Pages Function on the dashboard
+ * project that relays through Resend (see docs/contact-form.md in the
+ * repo). Overridable at build time; mailto stays as the fallback link.
+ */
+const CONTACT_ENDPOINT =
+  import.meta.env.VITE_CONTACT_ENDPOINT || 'https://kh-tech-dashboard.pages.dev/api/contact'
 
 const mailtoHref = computed(() => {
   const subject = encodeURIComponent(`Project enquiry from ${name.value.trim() || 'your website'}`)
@@ -24,8 +38,8 @@ function validate(): boolean {
   errors.value = e
   return Object.keys(e).length === 0
 }
-function submit() {
-  composed.value = false
+async function submit() {
+  if (sendState.value === 'sending') return
   if (!validate()) {
     // Move focus to the first invalid field so keyboard/screen-reader
     // users land on the problem instead of hunting for it.
@@ -33,8 +47,38 @@ function submit() {
     if (first) document.getElementById(`contact-${first}`)?.focus()
     return
   }
-  composed.value = true
-  window.location.href = mailtoHref.value
+  sendState.value = 'sending'
+  sendError.value = ''
+  try {
+    const res = await fetch(CONTACT_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: name.value.trim(),
+        email: email.value.trim(),
+        message: message.value.trim(),
+        website: website.value,
+        startedAt,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    })
+    const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
+    if (!res.ok || !data?.ok) {
+      throw new Error(
+        res.status === 429
+          ? 'Too many messages just now — please wait a little and try again.'
+          : 'Your message could not be sent just now.',
+      )
+    }
+    sendState.value = 'sent'
+    name.value = ''; email.value = ''; message.value = ''
+  } catch (err) {
+    // Keep everything typed; the fallback below offers the mailto link.
+    sendState.value = 'failed'
+    sendError.value = err instanceof Error && err.message.startsWith('Too many')
+      ? err.message
+      : 'Your message could not be sent just now.'
+  }
 }
 function clearError(field: string) {
   if (errors.value[field]) {
@@ -47,7 +91,7 @@ function clearError(field: string) {
 <template>
   <div class="wrap pb-4 pt-14 sm:pt-20">
     <SectionHeading index="01" eyebrow="Contact" title="Let's build something people love"
-      lead="Tell us about your product, timeline and goals. The form opens your email app with everything pre-filled — no account, no backend." />
+      lead="Tell us about your product, timeline and goals. Send it straight from here — it lands in our inbox, and we reply to your email." />
     <div class="grid items-start gap-5 lg:grid-cols-[1fr_1.4fr]">
       <div class="space-y-5">
         <section class="card p-6 sm:p-7" aria-labelledby="direct-title">
@@ -104,7 +148,7 @@ function clearError(field: string) {
         </section>
       </div>
 
-      <form v-if="site.email" class="card p-6 sm:p-8" novalidate @submit.prevent="submit" aria-labelledby="form-title">
+      <form v-if="site.email" class="card relative p-6 sm:p-8" novalidate @submit.prevent="submit" aria-labelledby="form-title">
         <h2 id="form-title" class="text-2xl font-semibold">Send a message</h2>
         <p class="muted mt-2 text-[0.9375rem]">A few lines about the product, timeline and budget range is plenty to start.</p>
         <div class="mt-7 space-y-5">
@@ -127,12 +171,29 @@ function clearError(field: string) {
             <p v-if="errors.message" id="err-message" class="mt-1.5 text-sm font-medium text-red-600 dark:text-red-400" role="alert">{{ errors.message }}</p>
           </div>
         </div>
-        <button type="submit" class="btn-primary mt-7 w-full sm:w-auto">Compose email<AppIcon name="mail" :size="17" /></button>
-        <p v-if="composed" class="mt-4 font-medium text-green-700 dark:text-green-400" role="status">
-          Your email app should open with the message ready to send. If it didn't,
-          <a :href="mailtoHref" class="underline underline-offset-4">tap here</a> or write to {{ site.email }}.
+        <!-- Honeypot: off-screen, never labelled for humans, skipped by tab. -->
+        <div class="absolute -left-[9999px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
+          <label>Website<input v-model="website" type="text" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        <button type="submit" class="btn-primary mt-7 w-full disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          :disabled="sendState === 'sending'" :aria-busy="sendState === 'sending'">
+          <template v-if="sendState === 'sending'">
+            Sending…<AppIcon name="loader-circle" :size="17" class="motion-safe:animate-spin" />
+          </template>
+          <template v-else>Send message<AppIcon name="send" :size="17" /></template>
+        </button>
+        <p v-if="sendState === 'sent'" class="mt-4 flex items-start gap-2 font-medium text-green-700 dark:text-green-400" role="status">
+          <AppIcon name="check" :size="18" class="mt-0.5" />
+          Message sent — thank you. We will reply to your email as soon as we can.
         </p>
-        <p class="muted mt-4 border-t pt-4 text-sm">This opens your own email client addressed to {{ site.email }} — nothing is sent until you press send there.</p>
+        <p v-else-if="sendState === 'failed'" class="mt-4 flex items-start gap-2 font-medium text-red-600 dark:text-red-400" role="alert">
+          <AppIcon name="triangle-alert" :size="18" class="mt-0.5" />
+          <span>{{ sendError }} Your text is still here — try again, or
+            <a :href="mailtoHref" class="underline underline-offset-4">send it from your email app</a>
+            to {{ site.email }}.</span>
+        </p>
+        <p class="muted mt-4 border-t pt-4 text-sm">Prefer your own email client? Write to
+          <a :href="`mailto:${site.email}`" class="underline underline-offset-4">{{ site.email }}</a>.</p>
       </form>
     </div>
   </div>
