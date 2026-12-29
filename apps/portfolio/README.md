@@ -39,8 +39,15 @@ GitHub Pages workflow derives it from the repository name
 
 ## Theme
 
-Dark/light toggle persisted in `localStorage` (`kh-tech-theme`),
-default from `content.theme.defaultMode`, accent from
-`content.theme.accentHue` (`--accent-hue`). An inline script in
-`index.html` applies the class before first paint (keep its fallback
-in sync if the seed default mode changes).
+Dark/light toggle persisted in `localStorage` (`kh-tech-theme`) — a stored
+visitor choice wins over the site default. Otherwise the default comes from
+`content.theme.defaultMode` (`system` follows the OS, live), and the whole
+accent palette derives in oklch from `content.theme.accentHue`
+(`--accent-hue`, see `src/style.css`; note oklch hue angles differ from HSL).
+The `kh-tech-content-head` plugin in `vite.config.ts` injects the theme
+defaults, SEO/OG meta and favicon (from `site.logo`) from `content.json`
+into `index.html` at build/dev time, and an inline script applies the
+resolved mode + hue before first paint — so dashboard theme/SEO edits take
+effect on the next deploy with no manual sync. Set `VITE_SITE_URL` (origin,
+e.g. `https://owner.github.io`) at build time to make `og:image` absolute
+in the static HTML.

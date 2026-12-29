@@ -1,37 +1,36 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KH-TECH — UI/UX Design &amp; Front-End Development</title>
-    <meta name="description" content="KH-TECH is a UI/UX, web and mobile front-end studio (Vue, React, React Native, Flutter) crafting accessible, pixel-perfect websites and mobile app interfaces." />
-    <meta name="keywords" content="UI/UX design, front-end development, Vue, React, React Native, design systems, KH-TECH" />
+    <!-- Title, SEO/OG meta and favicon are injected from src/data/content.json
+         by the kh-tech-content-head plugin in vite.config.ts, so dashboard
+         edits reach crawlers (which don't run JS) on the next deploy. -->
     <meta name="theme-color" content="#070b14" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="KH-TECH" />
-    <meta property="og:title" content="KH-TECH — UI/UX Design &amp; Front-End Development" />
-    <meta property="og:description" content="KH-TECH is a UI/UX, web and mobile front-end studio (Vue, React, React Native, Flutter) crafting accessible, pixel-perfect websites and mobile app interfaces." />
-    <meta property="og:image" content="%BASE_URL%images/og-cover.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="KH-TECH — UI/UX Design &amp; Front-End Development" />
-    <meta name="twitter:description" content="KH-TECH is a UI/UX, web and mobile front-end studio (Vue, React, React Native, Flutter) crafting accessible, pixel-perfect websites and mobile app interfaces." />
-    <meta name="twitter:image" content="%BASE_URL%images/og-cover.png" />
-    <link rel="icon" type="image/png" href="%BASE_URL%favicon.png" />
-    <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
     <script>
-      // No-flash theme: stored choice wins, else content.theme.defaultMode
-      // (seed: "dark"; if changed to "system", respect prefers-color-scheme).
+      // No-flash theme, before first paint. The default-mode and accent-hue
+      // literals below are injected from content.theme at build/dev time
+      // by the plugin in vite.config.ts. A stored visitor choice wins over
+      // the content default; 'system' respects prefers-color-scheme.
       (function () {
         try {
-          var stored = localStorage.getItem('kh-tech-theme')
-          var fallback = 'dark'
+          var hue = parseFloat('__KH_ACCENT_HUE__')
+          if (!isFinite(hue)) hue = 258
+          hue = Math.min(360, Math.max(0, hue))
+          document.documentElement.style.setProperty('--accent-hue', String(hue))
+          var fallback = '__KH_DEFAULT_MODE__'
+          if (fallback !== 'dark' && fallback !== 'light' && fallback !== 'system') fallback = 'dark'
+          var stored = null
+          try { stored = localStorage.getItem('kh-tech-theme') } catch (e) { /* private mode */ }
           var mode = stored === 'dark' || stored === 'light' ? stored : fallback
           if (mode === 'system') {
             mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
           }
           document.documentElement.classList.toggle('dark', mode === 'dark')
           document.documentElement.style.colorScheme = mode
-        } catch (e) { /* keep dark default */ }
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', mode === 'dark' ? '#070b14' : '#f7f8fa')
+        } catch (e) { /* keep the class baked in at build time */ }
       })()
     </script>
   </head>
