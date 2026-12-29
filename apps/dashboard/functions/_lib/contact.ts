@@ -293,12 +293,25 @@ export async function handleContact(
       }),
       signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
     })
-  } catch {
-    return json({ ok: false, error: 'send-failed' }, 502, origin)
+  } catch (err) {
+    // Safe diagnostics only: error class, never key or visitor data.
+    console.error('contact: Resend request failed', err instanceof Error ? err.name : 'unknown')
+    return json({ ok: false, error: 'send-failed', detail: 'provider-network' }, 502, origin)
   }
   if (!res.ok) {
-    // Never leak provider details (or anything about the key) to visitors.
-    return json({ ok: false, error: 'send-failed' }, 502, origin)
+    // Log provider status + Resend error name/message server-side for
+    // diagnosis (emails redacted); visitors only get the status code.
+    let name = ''
+    let message = ''
+    try {
+      const data = (await res.json()) as { name?: unknown; message?: unknown }
+      if (typeof data.name === 'string') name = data.name.slice(0, 100)
+      if (typeof data.message === 'string') {
+        message = data.message.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]').slice(0, 300)
+      }
+    } catch { /* non-JSON provider body: status alone still helps */ }
+    console.error('contact: Resend rejected send', res.status, name, message)
+    return json({ ok: false, error: 'send-failed', detail: `provider-${res.status}` }, 502, origin)
   }
   return json({ ok: true }, 200, origin)
 }
