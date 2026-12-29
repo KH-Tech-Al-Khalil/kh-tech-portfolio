@@ -1,21 +1,65 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import AppIcon from './components/AppIcon.vue'
 import logoUrl from './assets/logo.png'
 import ConfirmModal from './components/ConfirmModal.vue'
 import PwaBanner from './components/PwaBanner.vue'
 import OverviewSection from './sections/OverviewSection.vue'
-import SiteSection from './sections/SiteSection.vue'
-import SeoSection from './sections/SeoSection.vue'
-import ThemeSection from './sections/ThemeSection.vue'
-import ServicesSection from './sections/ServicesSection.vue'
-import ProcessSection from './sections/ProcessSection.vue'
-import TeamSection from './sections/TeamSection.vue'
-import ProjectsSection from './sections/ProjectsSection.vue'
-import TestimonialsSection from './sections/TestimonialsSection.vue'
-import PublishSection from './sections/PublishSection.vue'
-import LicensesSection from './sections/LicensesSection.vue'
-import HelpSection from './sections/HelpSection.vue'
+import SectionSkeleton from './components/SectionSkeleton.vue'
+import SectionLoadError from './components/SectionLoadError.vue'
+import type { SectionId } from './lib/helpers'
+
+/*
+ * Section-level code splitting: Overview (the default landing section)
+ * ships in the initial bundle; every other section is a lazy chunk
+ * downloaded on first visit, with a skeleton instead of a blank flash
+ * and an error card (never a dead blank) if the chunk cannot load —
+ * e.g. offline before that section was ever opened, or a stale chunk
+ * name after a deploy. Chunks are prefetched on nav hover/focus so a
+ * deliberate switch usually resolves before the click lands. The
+ * service worker precaches only the shell + entry assets and runtime-
+ * caches each section chunk after its first successful load.
+ */
+const sectionLoaders: Partial<Record<SectionId, () => Promise<Component>>> = {
+  site: () => import('./sections/SiteSection.vue'),
+  seo: () => import('./sections/SeoSection.vue'),
+  theme: () => import('./sections/ThemeSection.vue'),
+  services: () => import('./sections/ServicesSection.vue'),
+  process: () => import('./sections/ProcessSection.vue'),
+  team: () => import('./sections/TeamSection.vue'),
+  projects: () => import('./sections/ProjectsSection.vue'),
+  testimonials: () => import('./sections/TestimonialsSection.vue'),
+  publish: () => import('./sections/PublishSection.vue'),
+  licenses: () => import('./sections/LicensesSection.vue'),
+  help: () => import('./sections/HelpSection.vue'),
+}
+function lazySection(id: SectionId) {
+  return defineAsyncComponent({
+    loader: sectionLoaders[id] as () => Promise<Component>,
+    loadingComponent: SectionSkeleton,
+    errorComponent: SectionLoadError,
+    // Skeleton immediately (no blank frame); a prefetched/cached chunk
+    // resolves in a microtask, before the skeleton can paint.
+    delay: 0,
+    timeout: 20000,
+  })
+}
+const SiteSection = lazySection('site')
+const SeoSection = lazySection('seo')
+const ThemeSection = lazySection('theme')
+const ServicesSection = lazySection('services')
+const ProcessSection = lazySection('process')
+const TeamSection = lazySection('team')
+const ProjectsSection = lazySection('projects')
+const TestimonialsSection = lazySection('testimonials')
+const PublishSection = lazySection('publish')
+const LicensesSection = lazySection('licenses')
+const HelpSection = lazySection('help')
+
+/** Warm a section chunk on nav hover/focus/touch — import() is cached. */
+function prefetchSection(id: SectionId) {
+  void sectionLoaders[id]?.().catch(() => { /* real navigation retries */ })
+}
 import { loadContent } from './lib/github'
 import { SECTIONS } from './lib/helpers'
 import {
@@ -202,7 +246,7 @@ async function quickPublish() {
       :inert="sidebarInert" :aria-hidden="sidebarInert || undefined"
       aria-label="Dashboard sections">
       <div class="flex items-center gap-3 border-b border-line px-4 py-4">
-        <img :src="logoUrl" alt="" width="40" height="40" class="h-10 w-10 rounded-[9px] object-cover ring-1 ring-line" />
+        <img :src="logoUrl" alt="" width="40" height="40" decoding="async" fetchpriority="high" class="h-10 w-10 rounded-[9px] bg-surface-2 object-cover ring-1 ring-line" />
         <div class="min-w-0">
           <p class="truncate text-[15px] font-semibold leading-tight tracking-[-0.01em]">{{ state.content.site.brandName }}-<span class="text-cyan-brand">{{ state.content.site.brandSuffix }}</span></p>
           <p class="text-xs text-muted">Content dashboard</p>
@@ -217,6 +261,7 @@ async function quickPublish() {
           <button type="button"
             class="nav-item flex min-h-11 w-full items-center gap-2.5 px-3 py-2 text-left text-sm font-medium transition-colors"
             :aria-current="state.section === s.id ? 'page' : undefined"
+            @pointerenter="prefetchSection(s.id)" @focus="prefetchSection(s.id)"
             @click="goSection(s.id)">
             <AppIcon :name="s.icon" :size="18" class="shrink-0" />{{ s.label }}
             <span v-if="s.id === 'publish' && errors.length" class="ml-auto rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{{ errors.length }}</span>
@@ -258,9 +303,18 @@ async function quickPublish() {
           :disabled="!!state.busy" @click="quickPublish"><span class="inline-flex items-center gap-1.5"><AppIcon :name="isPrMode ? 'git-pull-request' : 'rocket'" :size="16" /><template v-if="isPrMode"><span class="sm:hidden" aria-hidden="true">Submit</span><span class="hidden sm:inline" aria-hidden="true">Submit for review</span></template><span v-else aria-hidden="true">Publish</span></span></button>
       </header>
 
-      <main class="mx-auto w-full max-w-5xl p-4 sm:p-6 lg:p-8">
+      <main class="mx-auto w-full max-w-5xl p-4 sm:p-6 lg:p-8" :aria-busy="!!state.busy">
         <PwaBanner />
-        <p v-if="state.busy" class="mb-4 text-sm text-muted" role="status">{{ state.busy }}</p>
+        <!-- Blocking fetch/publish: skeleton progress card above the
+             (still mounted) section, so editor state/scroll survive a
+             Load-from-GitHub round trip and failure. -->
+        <div v-if="state.busy" class="glass mb-4 rounded-[14px] p-4" role="status" aria-busy="true">
+          <p class="text-sm font-medium">{{ state.busy }}</p>
+          <div aria-hidden="true" class="mt-3 space-y-2">
+            <div class="skeleton h-3.5 w-3/4 rounded-md" />
+            <div class="skeleton h-3.5 w-1/2 rounded-md" />
+          </div>
+        </div>
         <OverviewSection v-if="state.section === 'overview'" />
         <SiteSection v-else-if="state.section === 'site'" />
         <SeoSection v-else-if="state.section === 'seo'" />
