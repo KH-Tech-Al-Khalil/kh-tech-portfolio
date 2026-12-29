@@ -3,7 +3,7 @@ import { content } from '../lib/content'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+  scrollBehavior: (to, _from, saved) => saved ?? (to.hash ? { el: to.hash } : { top: 0 }),
   routes: [
     { path: '/', name: 'home', component: () => import('../views/HomeView.vue'), meta: { title: '' } },
     { path: '/work', name: 'work', component: () => import('../views/WorkView.vue'), meta: { title: 'Work' } },
@@ -15,6 +15,16 @@ const router = createRouter({
 })
 
 router.afterEach((to) => {
+  // Project pages title themselves after the project (the view-level watch
+  // this replaces never fired on first load and raced this hook on
+  // prev/next navigation, so the tab always read "Project — …").
+  if (to.name === 'project') {
+    const project = content.projects.find((p) => p.slug === to.params.slug)
+    document.title = project
+      ? `${project.title} — ${content.seo.title}`
+      : `Project not found — ${content.seo.title}`
+    return
+  }
   const page = typeof to.meta.title === 'string' && to.meta.title ? `${to.meta.title} — ` : ''
   document.title = `${page}${content.seo.title}`
 })
