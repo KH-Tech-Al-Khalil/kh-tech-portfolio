@@ -237,7 +237,7 @@ export async function handleContact(
   if (parsed.kind === 'invalid') return json({ ok: false, error: parsed.error }, 400, origin)
   const msg = parsed.msg
 
-  const apiKey = (env.RESEND_API_KEY ?? '').trim()
+  const apiKey = (env.RESEND_API_KEY ?? '').replace(/\s+/g, '')
   const to = (env.CONTACT_TO_EMAIL ?? '').trim()
   if (!apiKey || !EMAIL_RE.test(to)) {
     // Not configured yet: honest 503 so the form shows its mailto fallback.
