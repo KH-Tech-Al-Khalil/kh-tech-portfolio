@@ -4,15 +4,19 @@ Issue, renew and revoke licenses for client products from the gated
 dashboard. Client products validate against a public API and lock
 themselves when a license is revoked or expired.
 
-- **Admin UI:** dashboard → **Licenses** (owner only; team members
-  never see the section, and the API returns 403 for them).
+- **Admin UI:** dashboard → **Licenses**, and the standalone mobile
+  app's Licenses section (both owner only; team members never see the
+  section, and the API returns 403 for them).
 - **Public API:** `POST https://kh-tech-dashboard.pages.dev/api/license/activate`
   and `.../validate` (same payload; activate is just the first call), plus
   `GET .../api/license/public-key` → `{ public_key }`.
 - **SDK:** `packages/license-sdk/` — drop into each client web product.
 
-Defaults: trial **14 days**, offline grace **7 days**, daily heartbeat
-validation, revocation reaches an online product within 24 hours.
+Defaults: trial **14 days**, offline grace **7 days** (never past
+expiry), validation on every product load plus a daily heartbeat while
+open — revocation reaches an online product at its next load, or
+within 24 hours for a page left open; a product inside its offline
+grace keeps working until that grace ends.
 
 ## One-time setup (done — no secrets to manage)
 
@@ -60,7 +64,10 @@ public key embedded in client products.
    Licenses section. Same key, no re-delivery.
 4. Client does not pay / breaks the agreement → **Revoke**. The product
    locks at its next validation with a professional lock screen; client
-   data is never deleted. **Reactivate** undoes it.
+   data is never deleted. **Reactivate** undoes it — unless the license
+   has also expired, in which case **Renew** (365 days added to the
+   current expiry, or to today if already expired; trial converts to
+   subscription) is the way back.
 5. Lost key: only a SHA-256 hash is stored, so revoke and issue a new
    license. The full key is shown exactly once, at issue time.
 
@@ -98,6 +105,14 @@ endpoint stays rate-limited per IP.
 
 `GET /api/license/public-key` → `200 { ok, public_key }` (SPKI DER
 base64). Public by design; the private key never leaves the server.
+
+Licenses are **not bound to a product**: the `product` field the SDK
+sends is logged/namespaces storage only, so any valid key validates in
+any product embedding the same public key. Keep clients apart with
+per-client keys and domain binding. There is also no per-device
+deactivation: a customer who exhausts activations (each browser
+profile counts once; clearing site data counts again) needs a raised
+limit or a new key.
 
 Admin API (`/api/admin/licenses`, gate cookie + owner check):
 `GET` list, `POST` issue (returns the full key once),

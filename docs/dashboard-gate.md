@@ -2,8 +2,8 @@
 
 Goal: the dashboard at `https://kh-tech-dashboard.pages.dev` is reachable
 **only** by KH-TECH team members Khalil authorizes. The portfolio stays
-public; after the gate verifies live, the dashboard is removed from the
-public GitHub Pages deploy.
+public; the dashboard is not part of the public GitHub Pages deploy
+(verified live 2026-12-24).
 
 Cloudflare Access was the first choice, but activating Zero Trust
 demanded a payment card, which Khalil declined. This gate replaces it:
@@ -35,7 +35,10 @@ Pages Functions in `apps/dashboard/functions/`:
      root (owner-managed from the dashboard, see below), fetched from
      `raw.githubusercontent.com/<repo>/main/allowlist.json` and cached
      ~60 seconds — unioned with the `ALLOWED_LOGINS` env var and the
-     repo owner as a fail-safe fallback.
+     owner login (`OWNER_LOGIN`, default `khalilSarme` — the human
+     owner, not the `KH-Tech-Al-Khalil` organization) as a fail-safe
+     fallback. Anyone in `ALLOWED_LOGINS` keeps gate access even if
+     removed from `allowlist.json`; full revocation must update both.
   3. `GET /repos/KH-Tech-Al-Khalil/kh-tech-portfolio` must report
      `permissions.push: true` (owner and Write collaborators pass;
      a token not scoped to the repo gets 404 → denied).
@@ -54,9 +57,12 @@ Pages Functions in `apps/dashboard/functions/`:
   keyed only on `cf-connecting-ip` (set by Cloudflare;
   `x-forwarded-for` is spoofable and ignored — without
   `cf-connecting-ip`, e.g. local dev, all attempts share one bucket).
-- `POST /auth/login` and `POST /auth/logout` also check
-  `Origin`/`Sec-Fetch-Site` when the browser sends them (must be
-  same-origin), on top of `SameSite=Strict`.
+- `POST /auth/logout` checks `Origin`/`Sec-Fetch-Site` when the
+  browser sends them (must be same-origin), on top of
+  `SameSite=Strict`. `POST /auth/login` deliberately has **no** origin
+  check: it is authenticated by the secret token in the body, and an
+  origin check there broke legitimate mobile/PWA sign-ins (the cookie
+  it sets is still `SameSite=Strict`).
 - Gate JSON/redirect responses carry `nosniff`, `X-Frame-Options:
   DENY`, CSP `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`
   and HSTS. Static responses get the same via `public/_headers`
@@ -81,8 +87,8 @@ at the site root.
 
 Prerequisites (Khalil does these once per member):
 
-1. Invite them as a **Collaborator with Write access** on
-   `KH-Tech-Al-Khalil/kh-tech-portfolio` (they accept the invitation).
+1. Give them **Write access** to `KH-Tech-Al-Khalil/kh-tech-portfolio`
+   (organization membership, or a collaborator invitation they accept).
 2. Add their GitHub username in the dashboard under
    **Publish / GitHub → Team access** (see below). Both are required:
    the list alone or the invitation alone is not enough.
@@ -90,19 +96,20 @@ Prerequisites (Khalil does these once per member):
 Each member, on their own device:
 
 1. Create their own fine-grained PAT (GitHub → Settings → Developer
-   settings → Fine-grained tokens): repository access = only
-   `kh-tech-portfolio`; permissions **Contents: Read and write** and
-   **Pull requests: Read and write**; set an expiry (e.g. 90 days).
-   Never use or share Khalil's token.
+   settings → Fine-grained tokens): **Resource owner =
+   `KH-Tech-Al-Khalil`**, repository access = only `kh-tech-portfolio`;
+   permissions **Contents: Read and write** and **Pull requests: Read
+   and write**; set an expiry (e.g. 90 days). Never use or share
+   Khalil's token.
 2. Open `https://kh-tech-dashboard.pages.dev` → the login page appears
    → paste the token → **Sign in**. The dashboard opens and stays
    signed in for 30 days on that device.
 3. Install the PWA from this URL (Chrome → Install app); remove the
    old GitHub Pages shortcut afterwards.
-4. In Publish / GitHub, enter the same token and pick the publish
-   mode (owner: Direct; members: Pull Request). Settings and drafts
-   do not transfer from the old origin — publish or export anything
-   pending from the old dashboard first.
+4. In Publish / GitHub, enter the same token. Publish mode is not a
+   member choice: identity is resolved from the token, members are
+   pinned to the canonical settings and forced into pull-request mode,
+   and direct publishing is owner-only and fail-closed.
 5. When the token expires, create a new one and sign in again with it
    (both at the gate and in Publish / GitHub).
 
@@ -129,7 +136,10 @@ GitHub directly:
 ```
 
 Fail-safe: the effective list is `allowlist.json` ∪ `ALLOWED_LOGINS`
-env var ∪ repo owner. If the file is missing (404), env + owner still
+env var ∪ owner login. As shipped, `ALLOWED_LOGINS` in
+`apps/dashboard/wrangler.jsonc` lists the owner and Esmaeel, so
+removing Esmaeel in Team access alone would **not** revoke his gate
+access — the wrangler fallback must be edited too (and redeployed). If the file is missing (404), env + owner still
 apply — Khalil can never lock himself out. If fetching it fails
 (network error, 5xx, malformed JSON), the **last-known list** is
 served from cache for up to 24 hours instead of suddenly dropping
@@ -146,9 +156,10 @@ which is branch-protected with required CODEOWNERS review, so a
 member's only route is a PR that Khalil reviews and merges. The Team
 access card itself is hidden for non-owners.
 
-For full revocation also remove the member from the repo
-Collaborators; their token then fails the push-access check
-immediately.
+For full revocation also remove the member's organization/collaborator
+access; their token then fails the push-access check. (The standalone
+mobile app's Team access card edits the same canonical
+`allowlist.json`; it cannot edit the wrangler fallback either.)
 
 ## Cloudflare Pages project settings (already created)
 
@@ -157,6 +168,12 @@ immediately.
   output `dist`, build environment variable `VITE_BASE=/`
 - Functions deploy automatically from `apps/dashboard/functions/`
   with the same Git integration — no extra setup, no secrets.
+- Preview deployments are **disabled** in the Cloudflare project
+  settings (preview branch = none, production from `main` only), and
+  `wrangler.jsonc` deliberately has no `preview_database_id`, so a
+  preview could never share the production license D1. That toggle
+  lives only in Cloudflare, not in this repo — if previews are ever
+  re-enabled, re-check both the gate and the D1 binding there.
 
 ## Security notes and limits (vs Cloudflare Access)
 
@@ -185,14 +202,10 @@ immediately.
   method, Access can be layered in front without code changes.
 - **GitHub dependency:** if the GitHub API is unreachable, the gate
   fails closed (`503`, cookie kept) rather than letting anyone in.
-- Preview deployments (`<hash>.kh-tech-dashboard.pages.dev`) run the
-  same functions and gate — they are protected too. **Recommendation
-  (Cloudflare setting, not code):** in the Pages project →
-  Settings → Builds & deployments, consider disabling preview
-  deployments (or restricting preview branches) so old dashboard
-  builds do not accumulate on guessable subdomains; each preview is
-  gated, but fewer live copies of an admin UI is better. This cannot
-  be fixed from the repo — Khalil/owner must toggle it in Cloudflare.
+- Preview deployments are disabled (Cloudflare project setting, see
+  above). If they are ever re-enabled, previews run the same functions
+  and gate, but old dashboard builds would accumulate on guessable
+  subdomains and must not receive the production D1 binding.
 - **SPA fallback:** `public/_redirects` keeps the `/* /index.html 200`
   fallback. Cloudflare Pages `_redirects` does not support 404
   rewrites, so explicit 404 rules for `/icons/*`, `/api/*`, `/auth/*`
@@ -205,17 +218,23 @@ immediately.
 - [x] Incognito: `https://kh-tech-dashboard.pages.dev` redirects to
       `/login`; assets return 401; Khalil signed in with his token and
       Load from GitHub succeeded (verified 2026-12-24).
-- [ ] Add Esmaeel + mobile developer in Publish / GitHub → Team
-      access, send Collaborator invitations, members sign in +
-      install PWA.
+- [x] Add Esmaeel in Publish / GitHub → Team access (done; he is in
+      `allowlist.json` and the organization).
+- [ ] Add the mobile developer (Mohammad) in Team access + give Write
+      access, member signs in + installs PWA/mobile app (not yet
+      confirmed).
 - [x] Remove the dashboard build/assembly from
       `.github/workflows/deploy-pages.yml` (portfolio only).
 - [x] Update README links: dashboard URL →
       `https://kh-tech-dashboard.pages.dev` (login-gated).
-- [ ] Confirm the old URL
+- [x] Confirm the old URL
       `https://kh-tech-al-khalil.github.io/kh-tech-portfolio/dashboard/`
-      returns 404 after the next Pages deploy.
-- [ ] Optional later: custom domain for the dashboard; make the
-      GitHub repo private (Cloudflare Pages deploys from private
-      repos on the free plan); layer Cloudflare Access if a payment
-      method is ever added.
+      returns 404 (verified after cutover).
+- [ ] Optional later: custom domain for the dashboard; layer
+      Cloudflare Access if a payment method is ever added. Making the
+      GitHub repo private is **not** a drop-in change: the gate fetches
+      `allowlist.json` unauthenticated from
+      `raw.githubusercontent.com`, which fails for a private repo
+      (members would fall back to `ALLOWED_LOGINS` + owner after the
+      last-known cache expires), and GitHub Pages on a private repo
+      needs a paid plan — both would need rework first.
