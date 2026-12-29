@@ -59,6 +59,11 @@ export const PROJECT_CATEGORIES = [
     description: 'KH-TECH designed the experience and built the mobile app.',
   },
   {
+    value: 'uiux-mobile-web',
+    label: 'UI/UX + Mobile-First Web App',
+    description: 'KH-TECH designed the experience and built a mobile-first web app — a phone-shaped interface that runs in the browser (Vue/React), not a native store app.',
+  },
+  {
     value: 'product',
     label: 'Full Product',
     description: 'End-to-end product work — design plus build across the product, not just one surface.',
@@ -71,12 +76,12 @@ export const PROJECT_PLATFORMS = [
   {
     value: 'vue',
     label: 'Vue',
-    description: 'Built with Vue (web front-end).',
+    description: 'Built with Vue (web front-end, including mobile-first web apps).',
   },
   {
     value: 'react',
     label: 'React',
-    description: 'Built with React (web front-end).',
+    description: 'Built with React (web front-end, including mobile-first web apps).',
   },
   {
     value: 'react-native',
@@ -155,6 +160,65 @@ export function normalizeProjectPlatform(value: unknown): ProjectPlatform {
   return PROJECT_PLATFORMS.some((option) => option.value === migrated)
     ? (migrated as ProjectPlatform)
     : 'other'
+}
+
+/** A taxonomy combination note: a real contradiction, or a gentle hint. */
+export interface ProjectTaxonomyNote {
+  level: 'warn' | 'info'
+  message: string
+}
+
+/**
+ * Sanity-check a project type + platform combination.
+ *
+ * Returns a warning for genuinely contradictory combinations (design-only
+ * with a build platform, a built type with Figma, web type with a native
+ * platform, mobile-first web type with a native platform). A mobile-app
+ * type on a web platform (Vue/React) is NOT a contradiction: it is how
+ * mobile-first web apps were classified before `uiux-mobile-web` existed,
+ * so it only earns an informational hint pointing at the clearer type.
+ */
+export function projectTaxonomyNote(
+  category: ProjectCategory,
+  platform: ProjectPlatform,
+): ProjectTaxonomyNote | null {
+  const designOnly = category === 'uiux'
+  const nativeMobile = category === 'mobile-app' || category === 'uiux-mobile'
+  const mobileWeb = category === 'uiux-mobile-web'
+  const web = category === 'web-frontend' || category === 'uiux-web'
+  const webPlatform = platform === 'vue' || platform === 'react'
+  const nativePlatform = platform === 'react-native' || platform === 'flutter'
+  if (designOnly && platform !== 'figma' && platform !== 'other') {
+    return {
+      level: 'warn',
+      message: 'Check this combination: design-only work is usually Figma / UI design — a build platform suggests KH-TECH also built it.',
+    }
+  }
+  if (!designOnly && platform === 'figma') {
+    return {
+      level: 'warn',
+      message: 'Check this combination: Figma / UI design means no production build, but the project type says KH-TECH built it.',
+    }
+  }
+  if (web && nativePlatform) {
+    return {
+      level: 'warn',
+      message: 'Check this combination: React Native/Flutter are mobile platforms, but the project type is web front-end.',
+    }
+  }
+  if (mobileWeb && nativePlatform) {
+    return {
+      level: 'warn',
+      message: 'Check this combination: React Native/Flutter build native apps, but the project type is a mobile-first web app (Vue/React in the browser). For a native build use UI/UX + Mobile App.',
+    }
+  }
+  if (nativeMobile && webPlatform) {
+    return {
+      level: 'info',
+      message: 'Mobile-first web app? This combination is fine — for a phone-shaped interface built with Vue/React, the UI/UX + Mobile-First Web App type describes it more precisely.',
+    }
+  }
+  return null
 }
 
 export const CONTENT_VERSION = 2

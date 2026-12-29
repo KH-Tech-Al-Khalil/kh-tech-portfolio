@@ -378,10 +378,15 @@ export function validateContent(content: PortfolioContent): ValidationIssue[] {
   if (!seo.description.trim()) warn('seo.description', 'SEO description is empty.')
   else if (seo.description.length > 160)
     warn('seo.description', 'SEO description is longer than 160 characters.')
-  if (seo.ogImage.trim() && !isUrlOrPath(seo.ogImage)) {
+  // A relative /path is fine: the portfolio build absolutizes og:image
+  // against the site origin (VITE_SITE_URL) in the static HTML, and the
+  // runtime meta update does the same. Only genuinely broken values warn.
+  if (!seo.ogImage.trim()) {
+    warn('seo.ogImage', 'Open Graph image is empty — shared links will have no preview image.')
+  } else if (!isUrlOrPath(seo.ogImage)) {
     err('seo.ogImage', 'Open Graph image must be a /path or https:// URL.')
-  } else if (seo.ogImage.trim().startsWith('/')) {
-    warn('seo.ogImage', 'Open Graph image is a relative path — social scrapers may not resolve it. A full https:// URL is safer.')
+  } else if (seo.ogImage.trim().startsWith('http://')) {
+    warn('seo.ogImage', 'Open Graph image uses http:// — some social scrapers require https://.')
   }
   checkList(seo.keywords, 'seo.keywords', 'Keywords')
 
