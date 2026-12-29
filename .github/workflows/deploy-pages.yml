@@ -2,9 +2,11 @@ name: Deploy portfolio to GitHub Pages
 
 # Works under ANY repository name: the Pages base path is derived from
 # github.event.repository.name at build time.
+#   - Project site  (<owner>/<repo>)            -> base /<repo>/
+#   - User site     (<owner>/<owner>.github.io) -> base /
 # The portfolio is served at the base. The dashboard is NOT deployed here:
-# it lives on a private Cloudflare Pages site behind a login gate
-# (private URL supplied by the owner, see docs/dashboard-gate.md).
+# it lives on Cloudflare Pages behind a login gate
+# (https://kh-tech-dashboard.pages.dev, see docs/dashboard-gate.md).
 
 on:
   push:
@@ -29,6 +31,7 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Derive Pages base path from repository name
         id: base
         env:
@@ -43,30 +46,41 @@ jobs:
             base="/${REPO_NAME}/"
           fi
           echo "base=${base}" >> "$GITHUB_OUTPUT"
+          echo "site_url=https://${owner_lc}.github.io" >> "$GITHUB_OUTPUT"
+          echo "Repository ${REPO_OWNER}/${REPO_NAME} -> Pages base ${base}" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: apps/portfolio/package-lock.json
+
       - name: Build portfolio (served at the Pages base)
         working-directory: apps/portfolio
         env:
           VITE_BASE: ${{ steps.base.outputs.base }}
+          VITE_SITE_URL: ${{ steps.base.outputs.site_url }}
         run: |
           npm ci
           npm run build
+
       - name: Assemble Pages artifact
         run: |
           mkdir -p _site
           cp -r apps/portfolio/dist/. _site/
+          # SPA fallback: GitHub Pages serves 404.html for unknown paths,
+          # so deep links like <base>work/<slug> load the portfolio app.
           cp _site/index.html _site/404.html
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
