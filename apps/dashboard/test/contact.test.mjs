@@ -138,18 +138,34 @@ const valid = (extra = {}) => ({
   console.log('ok 5 unconfigured -> 503')
 }
 
-// 6) provider failure -> generic 502, no provider detail or key leaked
+// 6) provider failure -> 502 with status detail only; safe server log
 {
-  resendStatus = 422
-  const res = await contact.handleContact(post(valid()), env, deps())
-  assert.equal(res.status, 502)
-  const text = await res.text()
-  assert.ok(!text.includes('provider detail') && !text.includes('re_test_key'))
-  resendStatus = 200
-  const throwing = { ...deps(), fetchFn: async () => { throw new Error('network') } }
-  const res2 = await contact.handleContact(post(valid()), env, throwing)
-  assert.equal(res2.status, 502)
-  console.log('ok 6 provider failure -> generic 502')
+  const logs = []
+  const origError = console.error
+  console.error = (...args) => logs.push(args.join(' '))
+  try {
+    resendStatus = 401
+    const res = await contact.handleContact(post(valid()), env, deps())
+    assert.equal(res.status, 502)
+    const body = await res.json()
+    assert.equal(body.error, 'send-failed')
+    assert.equal(body.detail, 'provider-401')
+    assert.ok(!JSON.stringify(body).includes('provider detail'))
+    assert.ok(!JSON.stringify(body).includes('re_test_key'))
+    // Server log carries status + provider message, never key/visitor data
+    assert.ok(logs.some((l) => l.includes('401') && l.includes('provider detail')))
+    assert.ok(!logs.join(' ').includes('re_test_key'))
+    assert.ok(!logs.join(' ').includes('jane@company.com'))
+    assert.ok(!logs.join(' ').includes('mobile app interface'))
+    resendStatus = 200
+    const throwing = { ...deps(), fetchFn: async () => { throw new Error('network') } }
+    const res2 = await contact.handleContact(post(valid()), env, throwing)
+    assert.equal(res2.status, 502)
+    assert.equal((await res2.json()).detail, 'provider-network')
+  } finally {
+    console.error = origError
+  }
+  console.log('ok 6 provider failure -> 502 + status detail, safe log')
 }
 
 // 7) rate limit: 5/hour/IP, 6th is 429; other IP unaffected
