@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { GalleryImage } from '@kh-tech/shared'
 import { assetUrl } from '../lib/content'
+import LazyImage from './LazyImage.vue'
 
 const props = defineProps<{ images: GalleryImage[]; index: number }>()
 const emit = defineEmits<{ close: []; 'update:index': [number] }>()
@@ -44,8 +45,12 @@ watch(() => props.index, () => { imgFailed.value = false })
     @click.self="emit('close')">
     <figure class="max-h-full w-full max-w-5xl overflow-hidden rounded-[14px] border"
       style="background: #0c1322; border-color: rgb(255 255 255 / 0.12); color: #edf2fb">
-      <img v-if="current && !imgFailed" :src="assetUrl(current.src)" :alt="current.alt"
-        class="max-h-[72vh] w-full bg-black object-contain" @error="imgFailed = true" />
+      <!-- Reserved 16/10 box (capped at 72vh) so the caption never jumps
+           while the full-size image loads; skeleton shows on the black. -->
+      <LazyImage v-if="current && !imgFailed" :src="assetUrl(current.src)" :alt="current.alt"
+        :width="1600" :height="1000" priority
+        class="aspect-[16/10] max-h-[72vh] w-full bg-black" img-class="object-contain"
+        @error="imgFailed = true" />
       <div v-else class="flex h-[40vh] w-full flex-col items-center justify-center gap-3 bg-black" style="color: #9aa8c2">
         <AppIcon name="image" :size="36" :stroke-width="1.5" />
         <p class="text-sm font-medium">This image could not be loaded.</p>

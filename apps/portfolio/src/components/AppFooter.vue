@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { assetUrl, content, hasSocials } from '../lib/content'
 import SocialLinks from './SocialLinks.vue'
+import LazyImage from './LazyImage.vue'
 const year = new Date().getFullYear()
 const logoFailed = ref(false)
 </script>
@@ -10,9 +11,9 @@ const logoFailed = ref(false)
     <div class="wrap grid gap-12 py-16 md:grid-cols-[1.5fr_1fr_1fr]">
       <div>
         <div class="flex items-center gap-2.5">
-          <img v-if="content.site.logo && !logoFailed" :src="assetUrl(content.site.logo)" alt="" width="40" height="40"
-            @error="logoFailed = true"
-            class="h-10 w-10 rounded-[10px] border object-cover" />
+          <LazyImage v-if="content.site.logo && !logoFailed" :src="assetUrl(content.site.logo)" alt=""
+            :width="40" :height="40" class="h-10 w-10 flex-none rounded-[10px] border"
+            @error="logoFailed = true" />
           <p class="font-display text-xl font-semibold tracking-tight">{{ content.site.brandName }}-<span class="accent">{{ content.site.brandSuffix }}</span></p>
         </div>
         <p v-if="content.site.tagline" class="muted mt-4 max-w-sm">{{ content.site.tagline }}</p>

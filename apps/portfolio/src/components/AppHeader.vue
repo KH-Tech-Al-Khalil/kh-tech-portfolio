@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import LazyImage from './LazyImage.vue'
 import { useRoute } from 'vue-router'
 import { assetUrl, content } from '../lib/content'
 import { theme, toggleTheme } from '../lib/theme'
@@ -17,9 +18,11 @@ const links = [
   <header class="site-header sticky top-0 z-40">
     <div class="wrap flex h-16 items-center justify-between gap-4">
       <RouterLink to="/" class="flex items-center gap-2.5 no-underline" :aria-label="`${content.site.brandName}-${content.site.brandSuffix} home`">
-        <img v-if="content.site.logo && !logoFailed" :src="assetUrl(content.site.logo)" alt="" width="36" height="36"
-          @error="logoFailed = true"
-          class="h-9 w-9 rounded-[9px] border object-cover" />
+        <!-- Header logo: above the fold on every route, so eager (the
+             hero H1 / project cover is the LCP candidate, not this). -->
+        <LazyImage v-if="content.site.logo && !logoFailed" :src="assetUrl(content.site.logo)" alt=""
+          :width="36" :height="36" loading="eager"
+          class="h-9 w-9 flex-none rounded-[9px] border" @error="logoFailed = true" />
         <span v-else aria-hidden="true" class="flex h-9 w-9 items-center justify-center rounded-[9px] font-display text-sm font-bold text-white"
           style="background: var(--accent-solid)">{{ content.site.brandName }}</span>
         <span class="font-display text-[1.0625rem] font-semibold tracking-tight">{{ content.site.brandName }}-<span class="accent">{{ content.site.brandSuffix }}</span></span>

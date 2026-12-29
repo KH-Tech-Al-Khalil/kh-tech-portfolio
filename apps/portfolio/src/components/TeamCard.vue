@@ -4,14 +4,16 @@ import type { TeamMember } from '@kh-tech/shared'
 import AppIcon from './AppIcon.vue'
 import { assetUrl, hasSocials, trackLabel } from '../lib/content'
 import SocialLinks from './SocialLinks.vue'
+import LazyImage from './LazyImage.vue'
 withDefaults(defineProps<{ member: TeamMember; detailed?: boolean }>(), { detailed: false })
 const photoFailed = ref(false)
 </script>
 <template>
   <article class="card card-hover p-6 sm:p-7">
     <div class="flex items-start gap-5">
-      <img v-if="member.photo && !photoFailed" :src="assetUrl(member.photo)" :alt="`Portrait of ${member.name}`"
-        class="h-20 w-20 flex-none rounded-[10px] border object-cover" @error="photoFailed = true" />
+      <LazyImage v-if="member.photo && !photoFailed" :src="assetUrl(member.photo)" :alt="`Portrait of ${member.name}`"
+        :width="80" :height="80" class="h-20 w-20 flex-none rounded-[10px] border"
+        @error="photoFailed = true" />
       <div v-else aria-hidden="true"
         class="initials-avatar flex h-20 w-20 flex-none items-center justify-center rounded-[10px] border font-display text-2xl font-semibold"
         :style="{ '--member-hue': member.hue }">

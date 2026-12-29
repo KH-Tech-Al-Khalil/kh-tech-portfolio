@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import type { Project } from '@kh-tech/shared'
 import AppIcon from './AppIcon.vue'
+import LazyImage from './LazyImage.vue'
 import { assetUrl, categoryLabel, platformLabel } from '../lib/content'
 defineProps<{ project: Project }>()
 const coverFailed = ref(false)
@@ -10,8 +11,9 @@ const coverFailed = ref(false)
   <article class="card card-hover group overflow-hidden">
     <RouterLink :to="`/work/${project.slug}`" class="block no-underline" :aria-label="`View ${project.title}`">
       <div class="overflow-hidden border-b">
-        <img v-if="project.cover && !coverFailed" :src="assetUrl(project.cover)" :alt="project.coverAlt" loading="lazy"
-          class="aspect-[3/2] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        <LazyImage v-if="project.cover && !coverFailed" :src="assetUrl(project.cover)" :alt="project.coverAlt"
+          :width="1200" :height="800" class="aspect-[3/2] w-full"
+          img-class="transition-[opacity,transform] duration-300 group-hover:scale-[1.03]"
           @error="coverFailed = true" />
         <div v-else class="img-placeholder aspect-[3/2] w-full" aria-hidden="true">
           <AppIcon name="image" :size="36" :stroke-width="1.5" />
