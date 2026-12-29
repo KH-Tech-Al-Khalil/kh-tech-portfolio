@@ -3,49 +3,57 @@
 Full-featured portfolio for **KH-TECH** — a UI/UX design, web and mobile
 front-end development studio (Khalil F Sarme, front-end · Esmaeel M Khalil,
 UI/UX · Mohammad A Al-Mahmoud, Flutter) — with a
-web **dashboard** (also an installable **PWA** — the mobile manager) and an
-**Ubuntu desktop app** that manage 100% of the site content.
+web **dashboard** (also an installable **PWA**) and an
+**Ubuntu desktop app** that manage 100% of the site content. A standalone
+Expo/React Native mobile manager (maintained outside this repo, with a
+vendored copy of the shared content model) offers the same editing,
+publishing, Team access and Licenses features on the phone.
 
 Live deployment (this repository, `KH-Tech-Al-Khalil/kh-tech-portfolio`):
 
 - Live site: https://kh-tech-al-khalil.github.io/kh-tech-portfolio/
 - Dashboard (login-gated, team only): https://kh-tech-dashboard.pages.dev
 - Ubuntu AppImage/.deb: see **Releases** on GitHub (`desktop-v*` tags).
-- Phone: install the dashboard PWA from the dashboard URL (below).
+- Phone: install the dashboard PWA from the dashboard URL (below), or
+  use the standalone Expo mobile app.
 
 The managers ship preset to publish to `KH-Tech-Al-Khalil/kh-tech-portfolio`
-(owner/repo/branch editable in each app's Publish settings for forks or
-renames), so first run only needs a fine-grained PAT. The Pages base path
-is still derived from the repository name, so renaming just works.
-
-For a fork named `<repo>` owned by `<owner>`:
-
-(If you name the repo `<owner>.github.io`, the site serves at
-`https://<owner>.github.io/`.) The dashboard is never part of the public
-Pages site — it is hosted separately behind a login gate (below).
+(owner/repo/branch editable in the owner's Publish settings for forks or
+renames; team members are pinned to the canonical settings), so first run
+only needs a fine-grained PAT. The Pages base path is still derived from
+the repository name, so a fork named `<repo>` owned by `<owner>` serves
+at `https://<owner>.github.io/<repo>/` (or at the root for a repo named
+`<owner>.github.io`). The dashboard is never part of the public Pages
+site — it is hosted separately behind a login gate (below).
 
 ## Architecture
 
 ```
 kh-tech-portfolio/
+├── allowlist.json         # dashboard gate allowlist (owner-managed)
+├── docs/                  # dashboard-gate.md, license-manager.md
 ├── packages/
-│   └── shared/            # @kh-tech/shared — single source of truth
-│       └── src/
-│           ├── types.ts       # content model (A to Z) + GitHub settings types
-│           ├── seed.ts        # seed content (real team, sample projects)
-│           ├── validate.ts    # normalizeContent + validateContent + health
-│           └── factories.ts   # empty*() creators, slugify, uid, reorder
+│   ├── shared/            # @kh-tech/shared — single source of truth
+│   │   └── src/
+│   │       ├── types.ts       # content model (A to Z) + taxonomy + GitHub settings
+│   │       ├── seed.ts        # seed content (services/process; team/projects empty)
+│   │       ├── validate.ts    # normalizeContent + validateContent + health
+│   │       └── factories.ts   # empty*() creators, slugify, uid, reorder
+│   └── license-sdk/       # web SDK client products embed (see its README)
 ├── apps/
 │   ├── portfolio/         # Vue 3 + Vite + TS + Tailwind v4 (public site)
-│   │   └── src/data/content.json   # ← THE content file both managers edit
+│   │   └── src/data/content.json   # ← THE content file the managers edit
 │   ├── dashboard/         # Vue 3 + Vite + TS + Tailwind v4 (web/PWA manager)
+│   │   ├── functions/     # Cloudflare Pages Functions: login gate + license API
+│   │   └── wrangler.jsonc # Pages config: gate vars + D1 license binding
 │   └── desktop/           # Electron shell wrapping the dashboard (Ubuntu)
 └── .github/workflows/
     ├── deploy-pages.yml   # builds + deploys the portfolio only (GitHub Pages)
     └── build-desktop.yml  # builds AppImage + .deb, attaches to a Release
 ```
 
-**How content publishing works (no server, no database):**
+**How content publishing works** (the dashboard gate and License
+Manager do use Cloudflare Pages Functions + D1 — see `docs/`):
 
 1. All content lives in one typed file: `apps/portfolio/src/data/content.json`.
 2. The dashboard loads that file from GitHub, lets you edit
@@ -60,8 +68,10 @@ kh-tech-portfolio/
 5. The dashboard autosaves **offline drafts** (browser `localStorage`),
    so you never lose work before publishing.
 6. The publish target (owner / repo / branch / paths) ships preset to
-   `KH-Tech-Al-Khalil/kh-tech-portfolio` and stays **editable in each manager's
-   settings**, stored only on your device.
+   `KH-Tech-Al-Khalil/kh-tech-portfolio` and stays **editable in the
+   owner's settings**, stored only on your device. A verified team
+   member is pinned to the canonical target and forced into
+   pull-request mode — their settings fields are locked.
 
 ## Create the repository & deploy (one-time)
 
@@ -116,10 +126,12 @@ All managers ship preset to owner `KH-Tech-Al-Khalil`, repository
    your token (below), **Test connection**, then **Load from GitHub**.
 2. **Ubuntu desktop app** → **Publish**: same — paste the token, test,
    load. (Owner/repository fields remain editable.)
-3. **Phone**: install the dashboard PWA (next section) and do step 1 in it.
+3. **Phone**: install the dashboard PWA (next section) and do step 1 in
+   it, or use the standalone Expo mobile app (token in the device
+   secure store there).
 
 Settings and the token persist only on the device (browser / desktop
-`localStorage`).
+`localStorage`; secure store in the mobile app).
 
 ### Install the dashboard as a phone app (PWA)
 
@@ -138,8 +150,9 @@ content. Create it once:
 
 1. GitHub → your avatar → **Settings → Developer settings → Personal access
    tokens → Fine-grained tokens → Generate new token**.
-2. **Repository access:** "Only select repositories" → your new repository
-   (e.g. `kh-tech-portfolio`).
+2. **Resource owner:** `KH-Tech-Al-Khalil` (the organization that owns
+   the repo — selecting your personal account will not list it).
+   **Repository access:** "Only select repositories" → `kh-tech-portfolio`.
 3. **Permissions → Repository permissions → Contents: Read and write.**
    Team members publishing via pull request also need
    **Pull requests: Read and write**. (Nothing else is needed.)
@@ -147,22 +160,31 @@ content. Create it once:
    *Publish / GitHub* section.
 
 Security: the token is stored **only** on your device (browser /
-desktop `localStorage`) and is sent **only** to
-`api.github.com`. It is never committed to the repo. Anyone with the token
-could edit that one repo's contents — treat it like a password, and revoke
-it in GitHub settings if a device is lost.
+desktop `localStorage`, secure store in the mobile app) and is sent to
+`api.github.com`, plus to the KH-TECH dashboard server
+(`kh-tech-dashboard.pages.dev`) for the login gate and the owner-only
+Licenses section, which re-validate it with GitHub. It is never
+committed to the repo. Anyone with the token could edit that one repo's
+contents (every file in it, not just `content.json`) — treat it like a
+password, and revoke it in GitHub settings if a device is lost.
 
 ## Team publishing
 
 The dashboard has two publish modes (Publish / GitHub → Publish mode).
 **Direct** is for the owner: commits go straight to `main` and the site
-redeploys. **Pull request** is for team members: each member is invited
-as a collaborator (Write), creates their **own** fine-grained token
-(Contents + Pull requests: Read and write, this repo only, with expiry —
-never share the owner's token), selects Pull-request mode on their own
-device, and **Submit for review** commits to their `content/<login>`
-branch and opens a pull request for the owner to review and merge.
-Removing a collaborator instantly revokes that member only.
+redeploys. **Pull request** is for team members: each member gets Write access
+(organization membership or a collaborator invitation), creates their
+**own** fine-grained token (Contents + Pull requests: Read and write,
+this repo only, with expiry — never share the owner's token), and is
+**automatically** locked to pull-request mode with the canonical
+repository settings once their identity resolves — **Submit for
+review** commits to their `content/<login>` branch and opens a pull
+request for the owner to review and merge. Direct publishing is
+refused without a verified owner identity (fail-closed). Removing a
+member's access revokes that member only: remove them from Team
+access (gate allowlist), from the `ALLOWED_LOGINS` fallback in
+`apps/dashboard/wrangler.jsonc` if listed there, and from the
+organization/collaborators.
 
 Recommended branch protection on `main`: require a pull request before
 merging + 1 approval, block force pushes/deletions, owner (admin)
@@ -189,22 +211,17 @@ From the repo root: `npm run dev:portfolio`, `npm run dev:dashboard`, and
 `npm run verify` (shared tests + both web builds). Locally both web apps serve at `/`; the deploy workflow
 sets `VITE_BASE` from the repository name.
 
-## Archived: Expo mobile app
+## Mobile app (Expo, standalone)
 
-The former Expo/React Native manager (`apps/mobile/`) and its Android APK
-build workflow were removed from `main` on 2026-12-24 — the dashboard PWA
-(above) is lighter, has more features, and updates instantly, so it is the
-mobile manager now. Nothing was deleted: the full source is preserved on
-the **`archive/mobile-app`** branch (snapshot of `main` before removal).
-To restore it for future development:
-
-```bash
-git checkout archive/mobile-app -- apps/mobile .github/workflows/build-android.yml
-cd apps/mobile && npm ci && npx expo start
-```
-
-(The PWA icons that used to be copied from `apps/mobile/assets/` now live
-in `apps/dashboard/assets/`.)
+The original in-repo Expo manager (`apps/mobile/`) was removed from
+`main` on 2026-12-24 in favor of the dashboard PWA, then **revived on
+2026-12-29 as a standalone Expo project maintained outside this repo**
+(EAS cloud builds, Android APK), brought to PWA feature parity: team
+pull-request publishing, Team access, Licenses, Help, image uploads,
+collection search, and an exact theme preview. It vendors a copy of
+`packages/shared/src/` — if the content model changes here, re-copy
+those files into the mobile project. The PWA remains available as the
+zero-install option. (PWA icons live in `apps/dashboard/assets/`.)
 
 ## Dashboard access protection (login gate)
 
@@ -239,20 +256,20 @@ your PAT (owner/repo preset) → test → load. Built by
 `.github/workflows/build-desktop.yml`; see
 [`apps/desktop/README.md`](apps/desktop/README.md).
 
-## Before launch — checklist
+## Content checklist
 
-- [ ] **Replace the placeholder email** `hello@example.com` (Site & Hero in
-      the dashboard) with the real KH-TECH email, and add a phone number.
-- [ ] **Replace the sample projects & testimonials.** The six projects and
-      two testimonials in the seed are clearly marked "(Sample)" with
-      generated SVG artwork so galleries/filters demo properly — they are
-      not real clients. Add real work (with real screenshots in each
-      project's gallery) and delete the samples.
-- [ ] Add team photos (Team section → photo upload) and any missing socials
-      (LinkedIn/Dribbble/Behance for Esmaeel, etc.).
-- [ ] Check the Overview content-health report in the dashboard until it
-      shows no errors and only warnings you accept.
-- [ ] Publish from the dashboard and confirm the live site updated.
+The live content is real (team, projects, contact details). The bundled
+seed is only a starting point for a reset: services/process defaults,
+empty team/projects/testimonials, and a placeholder email
+(`hello@example.com`) that validation flags until replaced. After any
+reset or import:
+
+- [ ] Replace the placeholder email and add a phone number (Site & Hero).
+- [ ] Re-add team members (with photos/socials) and projects (real
+      screenshots in each gallery) — the seed ships none.
+- [ ] Check the content-health report until it shows no errors and only
+      warnings you accept.
+- [ ] Publish from a manager and confirm the live site updated.
 
 ## Content model reference
 
