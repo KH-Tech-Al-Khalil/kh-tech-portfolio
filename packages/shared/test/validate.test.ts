@@ -8,6 +8,7 @@ import {
   cloneContent,
   contentHealth,
   emptyProject,
+  emptyTestimonial,
   normalizeContent,
   normalizeProjectCategory,
   normalizeProjectPlatform,
@@ -196,6 +197,39 @@ describe('project taxonomy', () => {
     const project = emptyProject(0)
     assert.ok(PROJECT_CATEGORIES.some((option) => option.value === project.category))
     assert.ok(PROJECT_PLATFORMS.some((option) => option.value === project.platform))
+  })
+})
+
+describe('audit regressions', () => {
+  test('normalize sorts by order, reindexes, dedupes ids and list entries', () => {
+    const content = normalizeContent({
+      services: [
+        { id: 'svc_a', title: 'Second', order: 5, points: [' One ', 'One', '', 'Two'] },
+        { id: 'svc_a', title: 'First', order: 1 },
+      ],
+    })
+    assert.deepEqual(content.services.map((s) => s.title), ['First', 'Second'])
+    assert.deepEqual(content.services.map((s) => s.order), [0, 1])
+    assert.notEqual(content.services[0].id, content.services[1].id)
+    assert.deepEqual(content.services[1].points, ['One', 'Two'])
+  })
+
+  test('validation rejects unsafe social URLs, bad slugs and duplicate ids', () => {
+    const content = cloneContent(seedContent)
+    content.site.socials = { website: 'javascript:alert(1)' }
+    content.projects = [
+      { ...emptyProject(0), id: 'dup', title: 'A', slug: 'Bad Slug!', cover: '//evil.example/x.png', coverAlt: 'x' },
+      { ...emptyProject(1), id: 'dup', title: 'B', slug: 'ok-slug', cover: '/images/b.png', coverAlt: 'x' },
+    ]
+    const errors = validateContent(content).filter((i) => i.severity === 'error')
+    assert.ok(errors.some((i) => i.path === 'site.socials.website'))
+    assert.ok(errors.some((i) => i.path === 'projects[0].slug'))
+    assert.ok(errors.some((i) => i.path === 'projects[0].cover'))
+    assert.ok(errors.some((i) => i.path === 'projects[1].id'))
+  })
+
+  test('new testimonial does not invent a 5-star rating', () => {
+    assert.equal(emptyTestimonial(0).rating, 0)
   })
 })
 
