@@ -1,15 +1,21 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import type { Project } from '@kh-tech/shared'
 import AppIcon from './AppIcon.vue'
 import { assetUrl, categoryLabel, platformLabel } from '../lib/content'
 defineProps<{ project: Project }>()
+const coverFailed = ref(false)
 </script>
 <template>
   <article class="card card-hover group overflow-hidden">
     <RouterLink :to="`/work/${project.slug}`" class="block no-underline" :aria-label="`View ${project.title}`">
       <div class="overflow-hidden border-b">
-        <img :src="assetUrl(project.cover)" :alt="project.coverAlt" loading="lazy"
-          class="aspect-[3/2] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+        <img v-if="project.cover && !coverFailed" :src="assetUrl(project.cover)" :alt="project.coverAlt" loading="lazy"
+          class="aspect-[3/2] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          @error="coverFailed = true" />
+        <div v-else class="img-placeholder aspect-[3/2] w-full" aria-hidden="true">
+          <AppIcon name="image" :size="36" :stroke-width="1.5" />
+        </div>
       </div>
       <div class="p-6">
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[0.8125rem] font-semibold uppercase tracking-[0.08em]">

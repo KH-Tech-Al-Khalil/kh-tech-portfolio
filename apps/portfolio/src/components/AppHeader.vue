@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import { assetUrl, content } from '../lib/content'
 import { theme, toggleTheme } from '../lib/theme'
 const open = ref(false)
+const logoFailed = ref(false)
 const route = useRoute()
 watch(() => route.fullPath, () => { open.value = false })
 const links = [
@@ -16,7 +17,8 @@ const links = [
   <header class="site-header sticky top-0 z-40">
     <div class="wrap flex h-16 items-center justify-between gap-4">
       <RouterLink to="/" class="flex items-center gap-2.5 no-underline" :aria-label="`${content.site.brandName}-${content.site.brandSuffix} home`">
-        <img v-if="content.site.logo" :src="assetUrl(content.site.logo)" alt="" width="36" height="36"
+        <img v-if="content.site.logo && !logoFailed" :src="assetUrl(content.site.logo)" alt="" width="36" height="36"
+          @error="logoFailed = true"
           class="h-9 w-9 rounded-[9px] border object-cover" />
         <span v-else aria-hidden="true" class="flex h-9 w-9 items-center justify-center rounded-[9px] font-display text-sm font-bold text-white"
           style="background: var(--accent-solid)">{{ content.site.brandName }}</span>

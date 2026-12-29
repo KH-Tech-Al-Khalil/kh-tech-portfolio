@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { SocialLinks } from '@kh-tech/shared'
+import { externalUrl } from '../lib/content'
 const props = defineProps<{ socials: SocialLinks; label?: string }>()
 const labels: Record<string, string> = {
   linkedin: 'LinkedIn', github: 'GitHub', dribbble: 'Dribbble', behance: 'Behance',
   website: 'Website', x: 'X', instagram: 'Instagram',
 }
 const items = computed(() =>
-  Object.entries(props.socials).filter(([, v]) => v).map(([k, v]) => ({ key: k, label: labels[k] ?? k, href: v as string })),
+  Object.entries(props.socials).filter(([, v]) => v).map(([k, v]) => ({ key: k, label: labels[k] ?? k, href: externalUrl(v as string) })),
 )
 </script>
 <template>

@@ -7,6 +7,8 @@ import { assetUrl } from '../lib/content'
 const props = defineProps<{ images: GalleryImage[]; index: number }>()
 const emit = defineEmits<{ close: []; 'update:index': [number] }>()
 const closeBtn = ref<HTMLButtonElement | null>(null)
+const imgFailed = ref(false)
+let previouslyFocused: HTMLElement | null = null
 const current = computed(() => props.images[props.index])
 
 function prev() { emit('update:index', (props.index - 1 + props.images.length) % props.images.length) }
@@ -24,6 +26,7 @@ function onKey(e: KeyboardEvent) {
   }
 }
 onMounted(async () => {
+  previouslyFocused = document.activeElement as HTMLElement | null
   document.addEventListener('keydown', onKey)
   document.body.style.overflow = 'hidden'
   await nextTick(); closeBtn.value?.focus()
@@ -31,8 +34,9 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
   document.body.style.overflow = ''
+  previouslyFocused?.focus()
 })
-watch(() => props.index, () => { /* keep focus in dialog */ })
+watch(() => props.index, () => { imgFailed.value = false })
 </script>
 <template>
   <div data-lightbox role="dialog" aria-modal="true" :aria-label="current?.caption || current?.alt || 'Image viewer'"
@@ -40,20 +44,25 @@ watch(() => props.index, () => { /* keep focus in dialog */ })
     @click.self="emit('close')">
     <figure class="max-h-full w-full max-w-5xl overflow-hidden rounded-[14px] border"
       style="background: #0c1322; border-color: rgb(255 255 255 / 0.12); color: #edf2fb">
-      <img v-if="current" :src="assetUrl(current.src)" :alt="current.alt" class="max-h-[72vh] w-full bg-black object-contain" />
+      <img v-if="current && !imgFailed" :src="assetUrl(current.src)" :alt="current.alt"
+        class="max-h-[72vh] w-full bg-black object-contain" @error="imgFailed = true" />
+      <div v-else class="flex h-[40vh] w-full flex-col items-center justify-center gap-3 bg-black" style="color: #9aa8c2">
+        <AppIcon name="image" :size="36" :stroke-width="1.5" />
+        <p class="text-sm font-medium">This image could not be loaded.</p>
+      </div>
       <figcaption class="flex flex-wrap items-center justify-between gap-3 px-5 py-4" style="border-top: 1px solid rgb(255 255 255 / 0.12)">
         <span class="font-medium">{{ current?.caption || current?.alt }}</span>
         <span class="tabular text-sm" style="color: #9aa8c2" aria-live="polite">{{ index + 1 }} / {{ images.length }}</span>
       </figcaption>
     </figure>
     <button ref="closeBtn" type="button" aria-label="Close image viewer" @click="emit('close')"
-      class="absolute right-4 top-4 flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] border transition-colors duration-200 hover:border-[#35c6e8]"
+      class="absolute right-4 top-4 flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] border transition-colors duration-200 hover:border-[var(--accent-on-dark)]"
       style="background: #0c1322; border-color: rgb(255 255 255 / 0.2); color: #edf2fb"><AppIcon name="x" :size="20" /></button>
     <button v-if="images.length > 1" type="button" aria-label="Previous image" @click="prev"
-      class="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[10px] border transition-colors duration-200 hover:border-[#35c6e8] sm:left-6"
+      class="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[10px] border transition-colors duration-200 hover:border-[var(--accent-on-dark)] sm:left-6"
       style="background: #0c1322; border-color: rgb(255 255 255 / 0.2); color: #edf2fb"><AppIcon name="chevron-left" :size="22" /></button>
     <button v-if="images.length > 1" type="button" aria-label="Next image" @click="next"
-      class="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[10px] border transition-colors duration-200 hover:border-[#35c6e8] sm:right-6"
+      class="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[10px] border transition-colors duration-200 hover:border-[var(--accent-on-dark)] sm:right-6"
       style="background: #0c1322; border-color: rgb(255 255 255 / 0.2); color: #edf2fb"><AppIcon name="chevron-right" :size="22" /></button>
   </div>
 </template>
