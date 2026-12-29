@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
+import LazyImage from './LazyImage.vue'
 import { previewSrc } from '../lib/helpers'
 import { formatBytes, uploadImage } from '../lib/github'
 import { askConfirm, githubConfigured, goSection, isOwner, siteUrl, state, toast } from '../lib/store'
@@ -10,7 +11,6 @@ const props = withDefaults(defineProps<{
 }>(), { subdir: 'misc' })
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
 
-const broken = ref(false)
 const pending = ref<File | null>(null)
 const pendingUrl = ref('')
 const uploading = ref(false)
@@ -22,7 +22,6 @@ function onFile(e: Event) {
   if (pendingUrl.value) URL.revokeObjectURL(pendingUrl.value)
   pending.value = file
   pendingUrl.value = URL.createObjectURL(file)
-  broken.value = false
 }
 function clearPending() {
   if (pendingUrl.value) URL.revokeObjectURL(pendingUrl.value)
@@ -58,13 +57,16 @@ async function doUpload() {
   <div>
     <span class="mb-1 block text-[13px] font-medium text-ink">{{ label }}</span>
     <div class="flex gap-3">
-      <div class="glass-soft flex h-20 w-28 flex-none items-center justify-center overflow-hidden rounded-[10px]">
-        <img v-if="src && !broken" :src="src" :alt="`${label} preview`" class="h-full w-full object-cover" @error="broken = true" @load="broken = false" />
-        <span v-else class="px-2 text-center text-[11px] text-muted">{{ modelValue ? 'Preview unavailable (not published yet?)' : 'No image' }}</span>
+      <div class="glass-soft aspect-[7/5] w-28 flex-none overflow-hidden rounded-[10px]">
+        <LazyImage :src="src" :alt="`${label} preview`">
+          <template #fallback>
+            <span class="px-2 text-center text-[11px] text-muted">{{ modelValue ? 'Preview unavailable (not published yet?)' : 'No image' }}</span>
+          </template>
+        </LazyImage>
       </div>
       <div class="min-w-0 flex-1 space-y-2">
         <input class="field" :value="modelValue" placeholder="/images/… or https://…" :aria-label="`${label} path or URL`"
-          @input="broken = false; emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
+          @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <label class="btn-secondary cursor-pointer px-3 py-1.5">
             <span class="inline-flex items-center gap-1.5"><AppIcon name="image" :size="15" />Choose file…</span>

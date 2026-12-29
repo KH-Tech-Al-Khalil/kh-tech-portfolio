@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AppIcon from './AppIcon.vue'
+import LazyImage from './LazyImage.vue'
 import { emptyGalleryImage, type GalleryImage } from '@kh-tech/shared'
 import { previewSrc } from '../lib/helpers'
 import { formatBytes, uploadImage } from '../lib/github'
@@ -9,7 +10,6 @@ import { askConfirm, githubConfigured, goSection, isOwner, siteUrl, state, toast
 const props = defineProps<{ modelValue: GalleryImage[]; subdir: string }>()
 const emit = defineEmits<{ 'update:modelValue': [GalleryImage[]]; 'set-cover': [GalleryImage] }>()
 const newUrl = ref('')
-const broken = ref<Record<string, boolean>>({})
 const uploading = ref(false)
 const pendingInfo = ref('')
 
@@ -72,13 +72,24 @@ async function onFiles(e: Event) {
     <span class="mb-1 block text-[13px] font-medium text-ink">Gallery ({{ modelValue.length }} image{{ modelValue.length === 1 ? '' : 's' }})</span>
     <div v-if="modelValue.length" class="grid gap-3 sm:grid-cols-2">
       <div v-for="(img, i) in modelValue" :key="img.id" class="glass-soft rounded-[10px] p-3">
-        <div class="mb-2 flex h-32 items-center justify-center overflow-hidden rounded-[9px] border border-line bg-surface">
-          <img v-if="img.src && !broken[img.id]" :src="previewSrc(img.src, siteUrl)" :alt="img.alt || 'Gallery image'" class="h-full w-full object-cover"
-            @error="broken[img.id] = true" @load="broken[img.id] = false" />
-          <span v-else class="px-3 text-center text-xs text-muted">Preview unavailable — image may not be published yet</span>
+        <!-- Fixed-height placeholder reserves the box; LazyImage only
+             fetches the (full-size) file once the thumb nears the
+             viewport, so opening a project never downloads its whole
+             gallery up front. The full image opens on demand. -->
+        <div class="relative mb-2 aspect-[16/10] max-h-36 overflow-hidden rounded-[9px] border border-line bg-surface">
+          <LazyImage :src="previewSrc(img.src, siteUrl)" :alt="img.alt || 'Gallery image'">
+            <template #fallback>
+              <span class="px-3 text-center text-xs text-muted">Preview unavailable — image may not be published yet</span>
+            </template>
+          </LazyImage>
+          <a v-if="previewSrc(img.src, siteUrl)" :href="previewSrc(img.src, siteUrl)" target="_blank" rel="noopener"
+            class="icon-btn absolute right-2 top-2 !h-9 !min-h-9 !w-9 !min-w-9 shadow-sm"
+            :aria-label="`Open full gallery image ${i + 1} in a new tab`" title="Open full image">
+            <AppIcon name="external-link" :size="15" />
+          </a>
         </div>
         <div class="space-y-1.5">
-          <input v-model="img.src" class="field !py-1.5" placeholder="/images/… or https://…" :aria-label="`Gallery image ${i + 1} source`" @input="broken[img.id] = false" />
+          <input v-model="img.src" class="field !py-1.5" placeholder="/images/… or https://…" :aria-label="`Gallery image ${i + 1} source`" />
           <input v-model="img.alt" class="field !py-1.5" placeholder="Alt text (accessibility)" :aria-label="`Gallery image ${i + 1} alt text`" />
           <input v-model="img.caption" class="field !py-1.5" placeholder="Caption (optional)" :aria-label="`Gallery image ${i + 1} caption`" />
         </div>
