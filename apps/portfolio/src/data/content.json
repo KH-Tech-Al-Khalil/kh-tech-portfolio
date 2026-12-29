@@ -71,8 +71,8 @@
     ]
   },
   "theme": {
-    "defaultMode": "light",
-    "accentHue": 25
+    "defaultMode": "system",
+    "accentHue": 190
   },
   "services": [
     {
@@ -259,6 +259,73 @@
   ],
   "projects": [
     {
+      "id": "proj_noor_clinic",
+      "slug": "noor-clinic",
+      "title": "Noor Clinic — Medical Appointments",
+      "client": "Concept demo by KH-TECH",
+      "year": "2026",
+      "category": "uiux-mobile",
+      "platform": "react",
+      "summary": "A mobile-first medical appointment app with its own clinic dashboard, in Arabic RTL: doctor search by specialty, ratings and fees, a full booking flow with real time slots, my appointments and favorites, plus clinic management of appointments, doctors and settings.",
+      "cover": "/images/projects/noor-clinic/01-home-mobile.png",
+      "coverAlt": "Noor Clinic mobile app homepage",
+      "gallery": [
+        {
+          "id": "img_nc1",
+          "src": "/images/projects/noor-clinic/01-home-mobile.png",
+          "alt": "Noor Clinic homepage on mobile",
+          "caption": "Mobile-first homepage — search and specialties"
+        },
+        {
+          "id": "img_nc2",
+          "src": "/images/projects/noor-clinic/02-doctors-mobile.png",
+          "alt": "Noor Clinic doctors list",
+          "caption": "Doctors — filter by specialty, rating and fee"
+        },
+        {
+          "id": "img_nc3",
+          "src": "/images/projects/noor-clinic/03-doctor-booking-mobile.png",
+          "alt": "Noor Clinic doctor page and booking",
+          "caption": "Doctor profile with 7-day booking slots"
+        },
+        {
+          "id": "img_nc4",
+          "src": "/images/projects/noor-clinic/04-dashboard-desktop.png",
+          "alt": "Noor Clinic dashboard",
+          "caption": "Clinic dashboard — appointments, doctors and settings"
+        }
+      ],
+      "liveUrl": "https://noor-clinic-demo-96b.pages.dev",
+      "repoUrl": "",
+      "tags": [
+        "Healthcare",
+        "Mobile App",
+        "Dashboard",
+        "Arabic RTL"
+      ],
+      "services": [
+        "UI/UX Design",
+        "Mobile App Interface",
+        "Dashboard"
+      ],
+      "stack": [
+        "React",
+        "TypeScript",
+        "Vite"
+      ],
+      "deliverables": [
+        "Patient mobile interface",
+        "Booking flow",
+        "Clinic dashboard"
+      ],
+      "challenge": "Patients need to find the right doctor and book in under a minute, while the clinic needs every request organized in one place.",
+      "approach": "Mobile-first Arabic RTL interface with specialty search, transparent fees and ratings, real slot selection, and a matching dashboard where patient bookings arrive instantly for confirmation.",
+      "outcome": "A complete clinic booking experience with a live demo and self-managed doctors, appointments and settings.",
+      "metrics": [],
+      "featured": true,
+      "order": 0
+    },
+    {
       "id": "proj_t40ndgsj6q1",
       "slug": "quick-menu",
       "title": "Quick Menu",
@@ -399,74 +466,7 @@
       "outcome": "A complete showroom experience with live demo and self-managed content.",
       "metrics": [],
       "featured": true,
-      "order": 1
-    },
-    {
-      "id": "proj_noor_clinic",
-      "slug": "noor-clinic",
-      "title": "Noor Clinic — Medical Appointments",
-      "client": "Concept demo by KH-TECH",
-      "year": "2026",
-      "category": "uiux-mobile",
-      "platform": "react",
-      "summary": "A mobile-first medical appointment app with its own clinic dashboard, in Arabic RTL: doctor search by specialty, ratings and fees, a full booking flow with real time slots, my appointments and favorites, plus clinic management of appointments, doctors and settings.",
-      "cover": "/images/projects/noor-clinic/01-home-mobile.png",
-      "coverAlt": "Noor Clinic mobile app homepage",
-      "gallery": [
-        {
-          "id": "img_nc1",
-          "src": "/images/projects/noor-clinic/01-home-mobile.png",
-          "alt": "Noor Clinic homepage on mobile",
-          "caption": "Mobile-first homepage — search and specialties"
-        },
-        {
-          "id": "img_nc2",
-          "src": "/images/projects/noor-clinic/02-doctors-mobile.png",
-          "alt": "Noor Clinic doctors list",
-          "caption": "Doctors — filter by specialty, rating and fee"
-        },
-        {
-          "id": "img_nc3",
-          "src": "/images/projects/noor-clinic/03-doctor-booking-mobile.png",
-          "alt": "Noor Clinic doctor page and booking",
-          "caption": "Doctor profile with 7-day booking slots"
-        },
-        {
-          "id": "img_nc4",
-          "src": "/images/projects/noor-clinic/04-dashboard-desktop.png",
-          "alt": "Noor Clinic dashboard",
-          "caption": "Clinic dashboard — appointments, doctors and settings"
-        }
-      ],
-      "liveUrl": "https://noor-clinic-demo-96b.pages.dev",
-      "repoUrl": "",
-      "tags": [
-        "Healthcare",
-        "Mobile App",
-        "Dashboard",
-        "Arabic RTL"
-      ],
-      "services": [
-        "UI/UX Design",
-        "Mobile App Interface",
-        "Dashboard"
-      ],
-      "stack": [
-        "React",
-        "TypeScript",
-        "Vite"
-      ],
-      "deliverables": [
-        "Patient mobile interface",
-        "Booking flow",
-        "Clinic dashboard"
-      ],
-      "challenge": "Patients need to find the right doctor and book in under a minute, while the clinic needs every request organized in one place.",
-      "approach": "Mobile-first Arabic RTL interface with specialty search, transparent fees and ratings, real slot selection, and a matching dashboard where patient bookings arrive instantly for confirmation.",
-      "outcome": "A complete clinic booking experience with a live demo and self-managed doctors, appointments and settings.",
-      "metrics": [],
-      "featured": true,
-      "order": 0
+      "order": 2
     }
   ],
   "testimonials": []
