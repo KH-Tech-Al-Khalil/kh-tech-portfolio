@@ -95,19 +95,24 @@ unaffected. Section deep links use hashes (`#/projects`, `#/publish`).
 Each team member uses **their own GitHub account and their own token** —
 never share the owner's PAT.
 
-1. Owner invites each member as a collaborator with **Write** access
-   (repo → Settings → Collaborators).
+1. Owner gives each member **Write** access to the repository
+   (organisation membership or a collaborator invitation) **and** adds
+   their personal username in Publish / GitHub → **Team access**
+   (the gate allowlist) — both are required to sign in.
 2. Each member creates a fine-grained PAT from their own account:
    only this repository, **Contents: Read and write** +
    **Pull requests: Read and write**, with an expiry (e.g. 90 days).
 3. On their own device they open https://kh-tech-dashboard.pages.dev,
-   sign in at the login gate with their token, select **Pull request**
-   mode in Publish / GitHub, paste their token, and Test connection
-   (shows "Publishing as @login" and their `content/<login>` branch).
+   sign in at the login gate with their token, paste the same token in
+   Publish / GitHub, and Test connection. A verified team member is
+   automatically forced into **Pull request** mode with locked
+   repository settings (shows "Publishing as @login" and their
+   `content/<login>` branch).
 4. **Submit for review** opens a PR; the owner reviews/merges on
    GitHub. Re-submitting updates the same open PR.
-5. Revoking a member = remove them from Collaborators; their token
-   stops working immediately and nobody else is affected.
+5. Revoking a member = remove them in **Team access** and save
+   (dashboard sign-in stops within about a minute) **and** remove their
+   repository Write access. Nobody else is affected.
 
 Branch protection on `main` (repo → Settings → Branches): require a
 pull request before merging, require **1 approval** and **review from
