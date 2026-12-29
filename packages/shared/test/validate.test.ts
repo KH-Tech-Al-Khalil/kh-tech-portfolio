@@ -13,6 +13,7 @@ import {
   normalizeProjectCategory,
   normalizeProjectPlatform,
   pagesSiteUrl,
+  projectTaxonomyNote,
   seedContent,
   slugify,
   validateContent,
@@ -133,7 +134,7 @@ describe('project taxonomy', () => {
   test('offers every project type and platform with human labels', () => {
     assert.deepEqual(
       PROJECT_CATEGORIES.map((option) => option.value),
-      ['uiux', 'web-frontend', 'mobile-app', 'uiux-web', 'uiux-mobile', 'product'],
+      ['uiux', 'web-frontend', 'mobile-app', 'uiux-web', 'uiux-mobile', 'uiux-mobile-web', 'product'],
     )
     assert.deepEqual(
       PROJECT_PLATFORMS.map((option) => option.value),
@@ -262,5 +263,48 @@ describe('pagesSiteUrl', () => {
       '',
     )
     assert.equal(pagesSiteUrl({ owner: '', repo: 'x' }), '')
+  })
+})
+
+describe('og image validation', () => {
+  const ogIssues = (ogImage: string) => {
+    const content = cloneContent(seedContent)
+    content.seo.ogImage = ogImage
+    return validateContent(content).filter((i) => i.path === 'seo.ogImage')
+  }
+
+  test('relative path does not warn (build absolutizes it)', () => {
+    assert.deepEqual(ogIssues('/images/og-cover.png'), [])
+  })
+
+  test('full https URL does not warn', () => {
+    assert.deepEqual(ogIssues('https://example.com/og.png'), [])
+  })
+
+  test('empty warns, http warns, broken values error', () => {
+    assert.equal(ogIssues('')[0]?.severity, 'warning')
+    assert.equal(ogIssues('http://example.com/og.png')[0]?.severity, 'warning')
+    assert.equal(ogIssues('//example.com/og.png')[0]?.severity, 'error')
+    assert.equal(ogIssues('images/og.png')[0]?.severity, 'error')
+    assert.equal(ogIssues('javascript:alert(1)')[0]?.severity, 'error')
+  })
+})
+
+describe('taxonomy combination notes', () => {
+  test('mobile-first web work does not warn', () => {
+    assert.equal(projectTaxonomyNote('uiux-mobile-web', 'react'), null)
+    assert.equal(projectTaxonomyNote('uiux-mobile-web', 'vue'), null)
+    // Existing live combination (Noor Clinic) is only an info hint.
+    assert.equal(projectTaxonomyNote('uiux-mobile', 'react')?.level, 'info')
+    assert.equal(projectTaxonomyNote('mobile-app', 'vue')?.level, 'info')
+  })
+
+  test('genuinely contradictory combinations still warn', () => {
+    assert.equal(projectTaxonomyNote('uiux', 'flutter')?.level, 'warn')
+    assert.equal(projectTaxonomyNote('uiux-web', 'figma')?.level, 'warn')
+    assert.equal(projectTaxonomyNote('web-frontend', 'flutter')?.level, 'warn')
+    assert.equal(projectTaxonomyNote('uiux-mobile-web', 'flutter')?.level, 'warn')
+    assert.equal(projectTaxonomyNote('uiux-mobile', 'flutter'), null)
+    assert.equal(projectTaxonomyNote('product', 'react'), null)
   })
 })
