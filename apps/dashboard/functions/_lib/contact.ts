@@ -298,7 +298,7 @@ export async function handleContact(
     const errName = err instanceof Error ? err.name : 'unknown'
     const errMsg = err instanceof Error ? err.message.replace(/[^\w .:-]/g, '').slice(0, 120) : ''
     console.error('contact: Resend request failed', errName, errMsg)
-    return json({ ok: false, error: 'send-failed', detail: `provider-network-${errName}` }, 502, origin)
+    return json({ ok: false, error: 'send-failed', detail: `provider-network-${errName}: ${errMsg}` }, 502, origin)
   }
   if (!res.ok) {
     // Log provider status + Resend error name/message server-side for
