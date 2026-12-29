@@ -35,12 +35,15 @@ const filtered = computed(() => {
     if (category.value !== 'all' && p.category !== category.value) return false
     if (platform.value !== 'all' && p.platform !== platform.value) return false
     if (!q) return true
-    return [
-      p.title, p.client, p.summary, p.category, categoryLabel[p.category],
+    const haystack = [
+      p.title, p.client, p.year, p.summary, p.category, categoryLabel[p.category],
       PROJECT_CATEGORY_DESCRIPTIONS[p.category], p.platform,
       platformLabel[p.platform], PROJECT_PLATFORM_DESCRIPTIONS[p.platform],
       ...p.tags, ...p.stack, ...p.services, ...p.deliverables,
-    ].join(' ').toLowerCase().includes(q)
+    ].join(' ').toLowerCase()
+    // Every word must match somewhere ("menu react" finds a React menu app),
+    // not just the exact phrase.
+    return q.split(/\s+/).every((term) => haystack.includes(term))
   })
 })
 function reset() { query.value = ''; category.value = 'all'; platform.value = 'all' }

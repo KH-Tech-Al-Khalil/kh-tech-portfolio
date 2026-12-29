@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import { byOrder } from '@kh-tech/shared'
 import { assetUrl, content, trackLabel } from '../lib/content'
@@ -20,6 +20,8 @@ const featured = computed(() => {
 })
 const starCount = (rating: number) => Math.max(0, Math.min(5, Math.round(rating)))
 const pad = (n: number) => String(n).padStart(2, '0')
+const logoFailed = ref(false)
+function hideBroken(e: Event) { (e.target as HTMLImageElement).style.display = 'none' }
 </script>
 <template>
   <div class="wrap">
@@ -48,20 +50,20 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
         <!-- Studio spec sheet -->
         <aside class="hidden self-end lg:block" aria-label="Studio details">
-          <img v-if="site.logo" :src="assetUrl(site.logo)" alt="" width="72" height="72"
-            class="h-[4.5rem] w-[4.5rem] rounded-[14px] border object-cover" />
+          <img v-if="site.logo && !logoFailed" :src="assetUrl(site.logo)" alt="" width="72" height="72"
+            class="h-[4.5rem] w-[4.5rem] rounded-[14px] border object-cover" @error="logoFailed = true" />
           <dl class="mt-6 space-y-4 border-t pt-5 text-sm">
-            <div>
+            <div v-if="site.tagline">
               <dt class="meta-label">Focus</dt>
               <dd class="mt-1 font-medium">{{ site.tagline }}</dd>
             </div>
-            <div>
+            <div v-if="site.location">
               <dt class="meta-label">Based in</dt>
               <dd class="mt-1 font-medium">{{ site.location }}</dd>
             </div>
-            <div>
+            <div v-if="site.email">
               <dt class="meta-label">Contact</dt>
-              <dd class="mt-1"><a :href="`mailto:${site.email}`" class="text-link break-all">{{ site.email }}</a></dd>
+              <dd v-if="site.email" class="mt-1"><a :href="`mailto:${site.email}`" class="text-link break-all">{{ site.email }}</a></dd>
             </div>
           </dl>
         </aside>
@@ -70,16 +72,16 @@ const pad = (n: number) => String(n).padStart(2, '0')
       <!-- Stats: divided row, tabular numbers -->
       <dl v-if="site.stats.length" class="mt-16 grid grid-cols-2 border-t lg:grid-cols-4">
         <div v-for="(stat, i) in site.stats" :key="stat.label"
-          class="border-b py-6 pr-6 lg:border-b-0"
+          class="flex flex-col border-b py-6 pr-6 lg:border-b-0"
           :class="i > 0 ? 'lg:border-l lg:pl-6' : ''">
-          <dd class="tabular font-display text-3xl font-semibold tracking-tight">{{ stat.value }}</dd>
-          <dt class="muted mt-1.5 text-sm">{{ stat.label }}</dt>
+          <dt class="muted order-2 mt-1.5 text-sm">{{ stat.label }}</dt>
+          <dd class="tabular order-1 font-display text-3xl font-semibold tracking-tight">{{ stat.value }}</dd>
         </div>
       </dl>
     </section>
 
     <!-- Marquee: bordered strip -->
-    <div v-if="site.marquee.length" class="marquee py-3.5" aria-label="Capabilities">
+    <div v-if="site.marquee.length" class="marquee py-3.5" role="region" aria-label="Capabilities">
       <div class="marquee-track">
         <span v-for="(item, i) in [...site.marquee, ...site.marquee]" :key="i" class="marquee-item"
           :aria-hidden="i >= site.marquee.length">
@@ -87,6 +89,15 @@ const pad = (n: number) => String(n).padStart(2, '0')
         </span>
       </div>
     </div>
+
+    <!-- Clients (dashboard-managed; hidden when the list is empty) -->
+    <section v-if="site.clients.length" class="border-b py-10" aria-labelledby="clients-title">
+      <h2 id="clients-title" class="meta-label">Clients</h2>
+      <ul class="mt-4 flex flex-wrap items-center gap-x-10 gap-y-3">
+        <li v-for="client in site.clients" :key="client"
+          class="font-display text-lg font-semibold tracking-tight" style="color: var(--muted)">{{ client }}</li>
+      </ul>
+    </section>
 
     <!-- Services -->
     <section v-if="services.length" class="py-20 sm:py-24" aria-labelledby="services-title">
@@ -163,7 +174,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
           </p>
           <blockquote class="mt-3 text-lg leading-relaxed">“{{ t.quote }}”</blockquote>
           <figcaption class="mt-6 flex items-center gap-3 border-t pt-5">
-            <img v-if="t.avatar" :src="assetUrl(t.avatar)" :alt="`Portrait of ${t.name}`" class="h-11 w-11 rounded-[10px] border object-cover" />
+            <img v-if="t.avatar" :src="assetUrl(t.avatar)" :alt="`Portrait of ${t.name}`" class="h-11 w-11 rounded-[10px] border object-cover" @error="hideBroken" />
             <span>
               <strong class="block font-semibold">{{ t.name }}</strong>
               <span class="muted text-sm">{{ t.role }}<template v-if="t.company">, {{ t.company }}</template></span>
@@ -180,9 +191,9 @@ const pad = (n: number) => String(n).padStart(2, '0')
         <div class="mt-5 grid items-end gap-8 lg:grid-cols-[1fr_auto]">
           <div>
             <h2 id="cta-title" class="h-section max-w-xl">
-              Let's design it, <span style="color: #6b97ff">then build it.</span>
+              Let's design it, <span class="accent-on-dark">then build it.</span>
             </h2>
-            <p class="muted mt-4 max-w-xl text-lg">{{ site.availability }}. Tell us about your project — we reply with honest scope and timeline.</p>
+            <p class="muted mt-4 max-w-xl text-lg"><template v-if="site.availability">{{ site.availability }}. </template>Tell us about your project — we reply with honest scope and timeline.</p>
           </div>
           <div class="flex flex-wrap gap-3">
             <RouterLink to="/contact" class="btn-primary">Start a conversation<AppIcon name="arrow-right" :size="17" /></RouterLink>

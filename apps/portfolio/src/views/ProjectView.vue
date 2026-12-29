@@ -1,24 +1,24 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import { useRoute } from 'vue-router'
 import { byOrder } from '@kh-tech/shared'
-import { assetUrl, categoryLabel, content, platformLabel } from '../lib/content'
+import { assetUrl, categoryLabel, content, externalUrl, platformLabel } from '../lib/content'
 import Lightbox from '../components/Lightbox.vue'
 
 const route = useRoute()
 const sorted = computed(() => byOrder(content.projects))
 const index = computed(() => sorted.value.findIndex((p) => p.slug === route.params.slug))
 const project = computed(() => (index.value >= 0 ? sorted.value[index.value] : undefined))
-const prevProject = computed(() => (sorted.value.length > 1 ? sorted.value[(index.value - 1 + sorted.value.length) % sorted.value.length] : undefined))
-const nextProject = computed(() => (sorted.value.length > 1 ? sorted.value[(index.value + 1) % sorted.value.length] : undefined))
+// No wrap-around: with two projects, wrapping made "Previous" and "Next"
+// both point at the same project.
+const prevProject = computed(() => (index.value > 0 ? sorted.value[index.value - 1] : undefined))
+const nextProject = computed(() =>
+  index.value >= 0 && index.value < sorted.value.length - 1 ? sorted.value[index.value + 1] : undefined)
 
 const lightboxOpen = ref(false)
 const lightboxIndex = ref(0)
 function openLightbox(i: number) { lightboxIndex.value = i; lightboxOpen.value = true }
-watch(project, (p) => {
-  if (p) document.title = `${p.title} — ${content.seo.title}`
-})
 const story = computed(() => project.value ? [
   { title: 'The challenge', body: project.value.challenge },
   { title: 'Our approach', body: project.value.approach },
@@ -31,6 +31,8 @@ const lists = computed(() => project.value ? [
   { title: 'Tags', items: project.value.tags },
 ].filter((l) => l.items.length) : [])
 const pad = (n: number) => String(n).padStart(2, '0')
+const coverFailed = ref(false)
+const failedGallery = ref<Set<string>>(new Set())
 </script>
 <template>
   <div v-if="!project" class="wrap pb-4 pt-16 sm:pt-24">
@@ -53,22 +55,26 @@ const pad = (n: number) => String(n).padStart(2, '0')
       <h1 class="mt-5 text-[clamp(2.2rem,5vw,3.5rem)] font-semibold leading-[1.08]">{{ project.title }}</h1>
       <p class="lead mt-5">{{ project.summary }}</p>
       <div v-if="project.liveUrl || project.repoUrl" class="mt-7 flex flex-wrap gap-3">
-        <a v-if="project.liveUrl" :href="project.liveUrl" target="_blank" rel="noopener noreferrer" class="btn-primary">Visit live site<AppIcon name="external-link" :size="16" /></a>
-        <a v-if="project.repoUrl" :href="project.repoUrl" target="_blank" rel="noopener noreferrer" class="btn-ghost">View repository<AppIcon name="external-link" :size="16" /></a>
+        <a v-if="project.liveUrl" :href="externalUrl(project.liveUrl)" target="_blank" rel="noopener noreferrer" class="btn-primary">Visit live site<AppIcon name="external-link" :size="16" /></a>
+        <a v-if="project.repoUrl" :href="externalUrl(project.repoUrl)" target="_blank" rel="noopener noreferrer" class="btn-ghost">View repository<AppIcon name="external-link" :size="16" /></a>
       </div>
     </header>
 
     <figure class="card mt-12 overflow-hidden">
-      <img :src="assetUrl(project.cover)" :alt="project.coverAlt" class="aspect-[3/2] w-full object-cover sm:aspect-[16/8]" />
+      <img v-if="project.cover && !coverFailed" :src="assetUrl(project.cover)" :alt="project.coverAlt"
+        class="aspect-[3/2] w-full object-cover sm:aspect-[16/8]" @error="coverFailed = true" />
+      <div v-else class="img-placeholder aspect-[3/2] w-full sm:aspect-[16/8]" aria-hidden="true">
+        <AppIcon name="image" :size="44" :stroke-width="1.5" />
+      </div>
     </figure>
 
     <!-- Facts: divided row -->
     <dl class="mt-10 grid grid-cols-2 border-y lg:grid-cols-4">
-      <div class="py-5 pr-6">
+      <div v-if="project.client" class="py-5 pr-6">
         <dt class="meta-label">Client</dt>
         <dd class="mt-1.5 font-semibold">{{ project.client }}</dd>
       </div>
-      <div class="py-5 pr-6 lg:border-l lg:pl-6">
+      <div v-if="project.year" class="py-5 pr-6 lg:border-l lg:pl-6">
         <dt class="meta-label">Year</dt>
         <dd class="tabular mt-1.5 font-semibold">{{ project.year }}</dd>
       </div>
@@ -83,9 +89,9 @@ const pad = (n: number) => String(n).padStart(2, '0')
     </dl>
 
     <dl v-if="project.metrics.length" class="grid grid-cols-2 border-b lg:grid-cols-4">
-      <div v-for="(m, i) in project.metrics" :key="m.label" class="py-6 pr-6" :class="i > 0 ? 'lg:border-l lg:pl-6' : ''">
-        <dd class="tabular accent font-display text-3xl font-semibold tracking-tight">{{ m.value }}</dd>
-        <dt class="muted mt-1.5 text-sm">{{ m.label }}</dt>
+      <div v-for="(m, i) in project.metrics" :key="m.label" class="flex flex-col py-6 pr-6" :class="i > 0 ? 'lg:border-l lg:pl-6' : ''">
+        <dt class="muted order-2 mt-1.5 text-sm">{{ m.label }}</dt>
+        <dd class="tabular accent order-1 font-display text-3xl font-semibold tracking-tight">{{ m.value }}</dd>
       </div>
     </dl>
 
@@ -115,8 +121,12 @@ const pad = (n: number) => String(n).padStart(2, '0')
           <button type="button" class="block w-full cursor-pointer" @click="openLightbox(i)"
             :aria-label="`Open larger view: ${img.caption || img.alt}`">
             <span class="block overflow-hidden">
-              <img :src="assetUrl(img.src)" :alt="img.alt" loading="lazy"
-                class="aspect-[3/2] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+              <img v-if="img.src && !failedGallery.has(img.id)" :src="assetUrl(img.src)" :alt="img.alt" loading="lazy"
+                class="aspect-[3/2] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                @error="failedGallery.add(img.id)" />
+              <span v-else class="img-placeholder aspect-[3/2] w-full" aria-hidden="true">
+                <AppIcon name="image" :size="36" :stroke-width="1.5" />
+              </span>
             </span>
           </button>
           <figcaption v-if="img.caption" class="border-t px-5 py-3.5 text-[0.9375rem] font-medium">{{ img.caption }}</figcaption>
@@ -124,12 +134,12 @@ const pad = (n: number) => String(n).padStart(2, '0')
       </div>
     </section>
 
-    <nav v-if="prevProject && nextProject" class="mt-20 grid gap-5 border-t pt-10 sm:grid-cols-2" aria-label="More projects">
-      <RouterLink :to="`/work/${prevProject.slug}`" class="card card-hover block p-6 no-underline sm:p-7">
+    <nav v-if="prevProject || nextProject" class="mt-20 grid gap-5 border-t pt-10 sm:grid-cols-2" aria-label="More projects">
+      <RouterLink v-if="prevProject" :to="`/work/${prevProject.slug}`" class="card card-hover block p-6 no-underline sm:p-7">
         <span class="meta-label flex items-center gap-1.5"><AppIcon name="arrow-left" :size="14" />Previous project</span>
         <span class="mt-2.5 block font-display text-xl font-semibold">{{ prevProject.title }}</span>
       </RouterLink>
-      <RouterLink :to="`/work/${nextProject.slug}`" class="card card-hover block p-6 text-right no-underline sm:p-7">
+      <RouterLink v-if="nextProject" :to="`/work/${nextProject.slug}`" class="card card-hover block p-6 text-right no-underline sm:p-7 sm:col-start-2">
         <span class="meta-label flex items-center justify-end gap-1.5">Next project<AppIcon name="arrow-right" :size="14" /></span>
         <span class="mt-2.5 block font-display text-xl font-semibold">{{ nextProject.title }}</span>
       </RouterLink>

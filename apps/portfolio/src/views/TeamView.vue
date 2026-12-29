@@ -47,7 +47,7 @@ const both = computed(() => byOrder(content.team).filter((m) => m.track === 'bot
       <div class="mt-5 grid items-end gap-8 lg:grid-cols-[1fr_auto]">
         <div>
           <h2 id="team-cta" class="h-section max-w-xl">{{ content.team.length ? 'Want this team on your product?' : 'Want to work with us?' }}</h2>
-          <p class="muted mt-4 max-w-xl text-lg">{{ content.site.availability }} — {{ content.site.location }}.</p>
+          <p v-if="content.site.availability || content.site.location" class="muted mt-4 max-w-xl text-lg">{{ [content.site.availability, content.site.location].filter(Boolean).join(' — ') }}.</p>
         </div>
         <RouterLink to="/contact" class="btn-primary">Contact us<AppIcon name="arrow-right" :size="17" /></RouterLink>
       </div>
