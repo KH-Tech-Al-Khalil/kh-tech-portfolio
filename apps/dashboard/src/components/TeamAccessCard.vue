@@ -66,6 +66,11 @@ async function addMember() {
   error.value = ''
   try {
     const user = await lookupUser(state.github, wanted)
+    if (user.type && user.type !== 'User') {
+      error.value = `"${user.login}" is a ${user.type.toLowerCase()}, not a personal GitHub account. Add the member's personal username.`
+      toast('error', error.value)
+      return
+    }
     if (logins.value.some((l) => l.toLowerCase() === user.login.toLowerCase())) {
       toast('info', `@${user.login} is already on the list.`)
     } else {
@@ -162,9 +167,11 @@ async function save() {
         <p class="flex items-start gap-2">
           <AppIcon name="info" :size="16" class="mt-0.5 shrink-0" />
           <span>
-            Two things are required for a member to sign in: <strong>this list</strong> and a
-            <strong>Collaborator (Write)</strong> invitation on the repository, which they accept —
-            then they sign in here with their own token.
+            Two things are required for a member to sign in: <strong>this list</strong> and
+            <strong>Write access</strong> to the repository (organisation membership or a
+            collaborator invitation, which they accept) — then they sign in here with their own token.
+            Removing someone from this list stops dashboard sign-in within about a minute after saving;
+            also remove their repository access for full revocation.
             <a :href="collaboratorsUrl" target="_blank" rel="noopener"
               class="inline-flex items-center gap-1 font-medium underline">Manage collaborators<AppIcon name="external-link" :size="13" /></a>
           </span>

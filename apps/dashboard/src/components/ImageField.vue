@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { previewSrc } from '../lib/helpers'
 import { formatBytes, uploadImage } from '../lib/github'
-import { githubConfigured, goSection, siteUrl, state, toast } from '../lib/store'
+import { askConfirm, githubConfigured, goSection, isOwner, siteUrl, state, toast } from '../lib/store'
 
 const props = withDefaults(defineProps<{
   modelValue: string; label: string; subdir?: string; hint?: string; error?: string
@@ -38,9 +38,16 @@ async function doUpload() {
   }
   uploading.value = true
   try {
-    const path = await uploadImage(state.github, pending.value, props.subdir)
+    const path = await uploadImage(state.github, pending.value, props.subdir, (existing) =>
+      askConfirm({
+        title: 'Replace existing image?',
+        message: `${existing} already exists in the repo. Replacing it changes that image everywhere it is referenced. Rename the file first if you want a separate image.`,
+        confirmLabel: 'Replace image', danger: true,
+      }))
     emit('update:modelValue', path)
-    toast('success', `Image uploaded to ${path} (committed to GitHub). Publish content to reference it live.`)
+    toast('success', isOwner.value && state.github.publishMode === 'pull-request'
+      ? `Image uploaded to ${path} on your pull-request branch. Submit and merge that PR before direct-publishing content that references it, or the live site will miss the image.`
+      : `Image uploaded to ${path} (committed to GitHub). It appears on the live site once the content referencing it is published/merged and the site redeploys.`)
     clearPending()
   } catch (err) {
     toast('error', err instanceof Error ? err.message : 'Upload failed.')
@@ -61,7 +68,7 @@ async function doUpload() {
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <label class="btn-secondary cursor-pointer px-3 py-1.5">
             <span class="inline-flex items-center gap-1.5"><AppIcon name="image" :size="15" />Choose file…</span>
-            <input type="file" accept="image/*" class="sr-only" @change="onFile" />
+            <input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif,image/png,image/jpeg,image/webp,image/gif,image/avif" class="sr-only" @change="onFile" />
           </label>
           <template v-if="pending">
             <span class="text-xs text-muted">{{ pending.name }} · {{ formatBytes(pending.size) }}</span>
@@ -72,6 +79,7 @@ async function doUpload() {
           </template>
         </div>
         <p v-if="!githubConfigured" class="text-xs text-muted">Uploads need GitHub setup (Publish / GitHub). Pasting a path or URL works without it.</p>
+        <p class="text-xs text-muted">Uploads: PNG, JPG, WebP, GIF or AVIF, up to 10 MB. SVG files are rejected.</p>
       </div>
     </div>
     <span v-if="error" class="mt-1 block text-xs text-red-500">{{ error }}</span>

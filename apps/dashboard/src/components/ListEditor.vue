@@ -7,9 +7,11 @@ const draft = ref('')
 function add() {
   const v = draft.value.trim()
   if (!v) return
-  // Support comma-separated bulk add.
-  const items = v.split(',').map((s) => s.trim()).filter(Boolean)
-  emit('update:modelValue', [...props.modelValue, ...items])
+  // Support comma-separated bulk add; skip duplicates (they render as
+  // repeated chips and duplicate list keys on the site).
+  const existing = new Set(props.modelValue)
+  const items = v.split(',').map((s) => s.trim()).filter((s) => s && !existing.has(s))
+  if (items.length) emit('update:modelValue', [...props.modelValue, ...items])
   draft.value = ''
 }
 function remove(i: number) { emit('update:modelValue', props.modelValue.filter((_, j) => j !== i)) }

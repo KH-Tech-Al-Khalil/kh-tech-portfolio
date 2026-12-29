@@ -4,6 +4,12 @@ import {
   applyUpdate, canInstall, dismissInstall, isOnline, promptInstall,
   showIosInstallHelp, updateAvailable,
 } from '../lib/pwa'
+import { flushDraft } from '../lib/store'
+
+function reloadForUpdate() {
+  flushDraft() // never lose the last debounced edit to the reload
+  applyUpdate()
+}
 </script>
 
 <template>
@@ -42,7 +48,7 @@ import {
     role="status">
     <AppIcon name="refresh-cw" :size="18" class="shrink-0 text-accent" />
     <p class="min-w-0 flex-1">A new dashboard version is ready. Your draft is saved locally.</p>
-    <button type="button" class="btn-accent min-h-11 shrink-0 rounded-[9px] px-3.5 py-2 font-medium" @click="applyUpdate">
+    <button type="button" class="btn-accent min-h-11 shrink-0 rounded-[9px] px-3.5 py-2 font-medium" @click="reloadForUpdate">
       Reload
     </button>
   </div>

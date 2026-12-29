@@ -4,7 +4,7 @@ import AppIcon from './AppIcon.vue'
 import { emptyGalleryImage, type GalleryImage } from '@kh-tech/shared'
 import { previewSrc } from '../lib/helpers'
 import { formatBytes, uploadImage } from '../lib/github'
-import { askConfirm, githubConfigured, goSection, siteUrl, state, toast } from '../lib/store'
+import { askConfirm, githubConfigured, goSection, isOwner, siteUrl, state, toast } from '../lib/store'
 
 const props = defineProps<{ modelValue: GalleryImage[]; subdir: string }>()
 const emit = defineEmits<{ 'update:modelValue': [GalleryImage[]]; 'set-cover': [GalleryImage] }>()
@@ -16,6 +16,10 @@ const pendingInfo = ref('')
 function addByUrl() {
   const v = newUrl.value.trim()
   if (!v) return
+  if (!v.startsWith('https://') && !v.startsWith('http://') && !(v.startsWith('/') && !v.startsWith('//'))) {
+    toast('error', 'Gallery images must be a /images/… path or a full https:// URL.')
+    return
+  }
   emit('update:modelValue', [...props.modelValue, { ...emptyGalleryImage(v), alt: '' }])
   newUrl.value = ''
 }
@@ -45,11 +49,18 @@ async function onFiles(e: Event) {
   try {
     for (const [idx, file] of files.entries()) {
       pendingInfo.value = `Uploading ${idx + 1}/${files.length}: ${file.name} (${formatBytes(file.size)})…`
-      const path = await uploadImage(state.github, file, props.subdir)
+      const path = await uploadImage(state.github, file, props.subdir, (existing) =>
+        askConfirm({
+          title: 'Replace existing image?',
+          message: `${existing} already exists in the repo. Replacing it changes that image everywhere it is referenced.`,
+          confirmLabel: 'Replace image', danger: true,
+        }))
       added.push({ ...emptyGalleryImage(path), alt: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ') })
     }
     emit('update:modelValue', [...props.modelValue, ...added])
-    toast('success', `${added.length} image(s) uploaded and added to the gallery.`)
+    toast('success', isOwner.value && state.github.publishMode === 'pull-request'
+      ? `${added.length} image(s) uploaded to your pull-request branch. Submit and merge that PR before direct-publishing content that references them.`
+      : `${added.length} image(s) uploaded and added to the gallery. Publish/submit the content for them to appear live.`)
   } catch (err) {
     if (added.length) emit('update:modelValue', [...props.modelValue, ...added])
     toast('error', err instanceof Error ? err.message : 'Upload failed.')
@@ -87,7 +98,7 @@ async function onFiles(e: Event) {
       <button type="button" class="btn-secondary px-4 py-2" @click="addByUrl"><span class="inline-flex items-center gap-1.5"><AppIcon name="plus" :size="15" />Add image</span></button>
       <label class="btn-accent inline-flex min-h-11 cursor-pointer items-center rounded-[9px] px-4 py-2 text-sm font-medium" :class="uploading ? 'pointer-events-none opacity-60' : ''">
         <span class="inline-flex items-center gap-1.5"><AppIcon name="upload" :size="16" />{{ uploading ? 'Uploading…' : 'Upload image file(s)' }}</span>
-        <input type="file" accept="image/*" multiple class="sr-only" @change="onFiles" />
+        <input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif,image/png,image/jpeg,image/webp,image/gif,image/avif" multiple class="sr-only" @change="onFiles" />
       </label>
     </div>
     <p v-if="pendingInfo" class="mt-2 text-xs text-muted">{{ pendingInfo }}</p>

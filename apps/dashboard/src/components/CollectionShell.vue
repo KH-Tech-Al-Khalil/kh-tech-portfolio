@@ -19,7 +19,7 @@ defineEmits<{ 'update:search': [string]; add: [] }>()
         <slot name="filters" />
       </div>
     </div>
-    <div v-if="filteredCount === 0" class="rounded-[14px] border border-dashed border-line-strong bg-surface px-6 py-10 text-center text-sm text-muted"><AppIcon name="search" :size="22" class="mx-auto mb-2.5 text-muted" /><p>{{ emptyText }}</p></div>
+    <div v-if="filteredCount === 0" class="rounded-[14px] border border-dashed border-line-strong bg-surface px-6 py-10 text-center text-sm text-muted"><AppIcon name="search" :size="22" class="mx-auto mb-2.5 text-muted" /><p>{{ count === 0 ? `Nothing here yet — use “${addLabel}” to create the first one.` : emptyText }}</p></div>
     <slot />
   </div>
 </template>
