@@ -26,7 +26,10 @@ export function useCollection<T extends { id: string; order: number }>(
   })
 
   function add() {
-    const item = opts.create(list().length)
+    // Order after the current maximum, not the length: imported content
+    // can have sparse orders where length would collide with an item.
+    const nextOrder = list().reduce((max, item) => Math.max(max, item.order), -1) + 1
+    const item = opts.create(nextOrder)
     list().push(item)
     openId.value = item.id
     search.value = ''
@@ -46,7 +49,23 @@ export function useCollection<T extends { id: string; order: number }>(
     removeItem(list(), index)
     if (openId.value === item.id) openId.value = null
   }
-  function move(index: number, dir: -1 | 1) { moveItem(list(), index, dir) }
+  function move(index: number, dir: -1 | 1) {
+    // While a search filter is active, swap with the next VISIBLE item.
+    // Moving by raw index would swap with a hidden item and look like
+    // the button did nothing (or made the item jump unpredictably).
+    if (search.value.trim()) {
+      const visible = filtered.value
+      const pos = visible.findIndex((entry) => entry.index === index)
+      const target = visible[pos + dir]
+      if (pos === -1 || !target) return
+      const items = list()
+      const [item] = items.splice(index, 1)
+      items.splice(target.index, 0, item)
+      items.forEach((it, i) => { it.order = i })
+      return
+    }
+    moveItem(list(), index, dir)
+  }
   function toggle(id: string) { openId.value = openId.value === id ? null : id }
 
   return { search, openId, filtered, add, duplicate, remove, move, toggle }
