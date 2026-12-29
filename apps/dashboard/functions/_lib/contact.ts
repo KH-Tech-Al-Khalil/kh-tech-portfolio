@@ -291,12 +291,14 @@ export async function handleContact(
         text: textBody,
         html: htmlBody,
       }),
-      signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(RESEND_TIMEOUT_MS) : undefined,
     })
   } catch (err) {
     // Safe diagnostics only: error class, never key or visitor data.
-    console.error('contact: Resend request failed', err instanceof Error ? err.name : 'unknown')
-    return json({ ok: false, error: 'send-failed', detail: 'provider-network' }, 502, origin)
+    const errName = err instanceof Error ? err.name : 'unknown'
+    const errMsg = err instanceof Error ? err.message.replace(/[^\w .:-]/g, '').slice(0, 120) : ''
+    console.error('contact: Resend request failed', errName, errMsg)
+    return json({ ok: false, error: 'send-failed', detail: `provider-network-${errName}` }, 502, origin)
   }
   if (!res.ok) {
     // Log provider status + Resend error name/message server-side for
