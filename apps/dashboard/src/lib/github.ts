@@ -545,11 +545,30 @@ export interface PullRequestInfo { number: number; html_url: string; title: stri
 const repoPath = (s: GitHubSettings) =>
   `/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}`
 
-/** GitHub login of the token owner — each member uses their own PAT. */
-export async function fetchLogin(s: GitHubSettings): Promise<string> {
-  const me = await api<{ login: string }>(s, '/user')
-  if (!me.login) throw new GitHubError('Could not determine your GitHub login from this token. Check the token and retry.')
-  return me.login
+/**
+ * GitHub login of the token owner — each member uses their own PAT.
+ *
+ * Concurrent lookups for the SAME token share one in-flight /user
+ * request (app mount + Publish mount + a load/publish starting in the
+ * same tick used to fire several). This is request coalescing only:
+ * nothing is cached past settle, stored, or reused by a later call —
+ * every sequential identity check (notably the fail-closed check
+ * before each publish/upload/allowlist write) still asks GitHub
+ * fresh, so a revoked/changed token is never masked by a stale login.
+ */
+let loginInFlight: { token: string; promise: Promise<string> } | null = null
+export function fetchLogin(s: GitHubSettings): Promise<string> {
+  const token = s.token
+  if (loginInFlight && loginInFlight.token === token) return loginInFlight.promise
+  const promise = (async () => {
+    const me = await api<{ login: string }>(s, '/user')
+    if (!me.login) throw new GitHubError('Could not determine your GitHub login from this token. Check the token and retry.')
+    return me.login
+  })()
+  loginInFlight = { token, promise }
+  const clear = () => { if (loginInFlight?.promise === promise) loginInFlight = null }
+  promise.then(clear, clear)
+  return promise
 }
 
 /** content/<login>, sanitized to a valid branch name. */

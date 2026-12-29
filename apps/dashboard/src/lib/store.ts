@@ -249,7 +249,26 @@ export async function publishFlow(message: string): Promise<PublishOutcome> {
  * base branch is owner-only.
  */
 let loginSeq = 0
-export async function refreshLogin(): Promise<string> {
+let loginRefreshInFlight: { token: string; promise: Promise<string> } | null = null
+export function refreshLogin(): Promise<string> {
+  // Coalesce concurrent refreshes for the same token (app mount and
+  // Publish-section mount racing used to make the loser throw a bogus
+  // "token changed" error and clear the winner's identity). Sequential
+  // calls are never served from cache: publish still re-verifies fresh.
+  const token = state.github.token
+  if (loginRefreshInFlight && loginRefreshInFlight.token === token) {
+    return loginRefreshInFlight.promise
+  }
+  const promise = refreshLoginFresh()
+  loginRefreshInFlight = { token, promise }
+  const clear = () => {
+    if (loginRefreshInFlight?.promise === promise) loginRefreshInFlight = null
+  }
+  promise.then(clear, clear)
+  return promise
+}
+
+async function refreshLoginFresh(): Promise<string> {
   const seq = ++loginSeq
   const tokenAtStart = state.github.token
   let login: string
