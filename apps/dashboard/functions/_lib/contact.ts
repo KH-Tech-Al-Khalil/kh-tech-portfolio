@@ -187,7 +187,7 @@ export async function handleContact(
   deps: ContactDeps = {},
 ): Promise<Response> {
   const resolved: Required<ContactDeps> = {
-    fetchFn: deps.fetchFn ?? fetch,
+    fetchFn: deps.fetchFn ?? ((...args: Parameters<typeof fetch>) => fetch(...args)),
     cache: deps.cache === undefined ? defaultCache() : deps.cache,
     now: deps.now ?? Date.now,
     waitUntil: deps.waitUntil ?? (() => {}),
