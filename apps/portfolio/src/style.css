@@ -421,6 +421,56 @@
     background: var(--surface-2);
     color: var(--muted);
   }
+
+  /* LazyImage: the wrapper is sized by the caller (aspect-ratio or fixed
+     h/w) so layout never shifts; a hue-tinted shimmer runs behind the
+     image and fades out as the image fades in. Solid surface-2 base,
+     hairline borders/radii come from the caller's classes. */
+  .lazy-img {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .lazy-img > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 350ms ease;
+  }
+  .lazy-img[data-loaded] > img { opacity: 1; }
+  .lazy-img::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent 20%,
+      oklch(0.6 0.13 var(--accent-hue) / 0.17) 50%,
+      transparent 80%
+    );
+    transform: translateX(-100%);
+    animation: lazy-shimmer 1.4s ease-in-out infinite;
+    transition: opacity 350ms ease;
+  }
+  .dark .lazy-img::after {
+    background: linear-gradient(
+      100deg,
+      transparent 20%,
+      oklch(0.75 0.12 var(--accent-hue) / 0.19) 50%,
+      transparent 80%
+    );
+  }
+  .lazy-img[data-loaded]::after,
+  .lazy-img[data-failed]::after {
+    opacity: 0;
+    animation: none;
+  }
+  @keyframes lazy-shimmer { to { transform: translateX(100%); } }
 }
 
 .skip-link {
@@ -507,4 +557,7 @@
   }
   .marquee-track { animation: none; flex-wrap: wrap; width: auto; }
   .status-dot::after { animation: none; }
+  /* Skeleton stays as a static placeholder; image appears without fading. */
+  .lazy-img::after { animation: none; }
+  .lazy-img > img { transition: none; }
 }
