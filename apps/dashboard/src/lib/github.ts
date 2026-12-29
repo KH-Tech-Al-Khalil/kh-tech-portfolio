@@ -194,7 +194,17 @@ export function loadGitHubSettings(): GitHubSettings {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
-      const merged = { ...defaultGitHubSettings(), ...(JSON.parse(raw) as Partial<GitHubSettings>) }
+      const parsed = JSON.parse(raw) as Record<string, unknown>
+      const defaults = defaultGitHubSettings()
+      // Only accept string fields: a corrupted/tampered localStorage
+      // entry must not crash the dashboard (e.g. token.trim on a number).
+      const merged: GitHubSettings = { ...defaults }
+      for (const key of ['owner', 'repo', 'branch', 'contentPath', 'imagesDir', 'token'] as const) {
+        if (typeof parsed[key] === 'string') merged[key] = parsed[key] as string
+      }
+      if (parsed.publishMode === 'pull-request' || parsed.publishMode === 'direct') {
+        merged.publishMode = parsed.publishMode
+      }
       if (merged.publishMode !== 'pull-request') merged.publishMode = 'direct'
       // Repo transferred to the org: migrate stored pre-transfer settings.
       if (merged.owner.trim().toLowerCase() === OWNER_LOGIN.toLowerCase() && merged.repo === DEFAULT_GITHUB_SETTINGS.repo) {
@@ -215,10 +225,15 @@ export class GitHubError extends Error {
   constructor(message: string, status = 0) { super(message); this.status = status }
 }
 
-function friendly(status: number, detail: string): string {
+function friendly(status: number, detail: string, headers?: Headers): string {
+  const rateLimited = status === 429 || (status === 403
+    && (headers?.get('x-ratelimit-remaining') === '0' || headers?.has('retry-after')))
+  if (rateLimited) {
+    return 'GitHub rate limit reached. Wait a few minutes, then retry — your draft is saved locally.'
+  }
   switch (status) {
     case 401: return 'GitHub rejected the token (401). Check the token is valid and not expired, then paste it again.'
-    case 403: return 'GitHub refused access (403). The token may lack the needed permission for this repo (Contents: Read and write; Pull-request mode also needs Pull requests: Read and write), branch protection may be blocking a direct publish, or you hit a rate limit. Check the token permissions and wait a minute before retrying.'
+    case 403: return 'GitHub refused access (403). The token may lack the needed permission for this repo (Contents: Read and write; Pull-request mode also needs Pull requests: Read and write), or branch protection may be blocking a direct publish. Check the token permissions, then retry.'
     case 404: return 'Not found on GitHub (404). Check owner / repo / branch / path — and that the token has access to this repository.'
     case 409: return 'Conflict (409): the file or branch changed on GitHub since you loaded it (it may have been merged or updated). Load from GitHub to refresh, re-apply your changes, then publish again.'
     case 422: return `GitHub could not process the request (422). ${detail ? `${detail} ` : ''}Load from GitHub to refresh, then retry — the branch or pull request may have changed (for example, it was already merged).`
@@ -246,8 +261,9 @@ async function api<T>(s: GitHubSettings, path: string, init: RequestInit = {}): 
   if (!res.ok) {
     let detail = ''
     try { detail = ((await res.json()) as { message?: string }).message ?? '' } catch { /* ignore */ }
-    throw new GitHubError(friendly(res.status, detail), res.status)
+    throw new GitHubError(friendly(res.status, detail.slice(0, 300), res.headers), res.status)
   }
+  if (res.status === 204) return undefined as T
   return (await res.json()) as T
 }
 
@@ -294,6 +310,9 @@ export async function loadContent(s: GitHubSettings): Promise<LoadedContent> {
     eff,
     `/repos/${encodeURIComponent(eff.owner)}/${encodeURIComponent(eff.repo)}/contents/${encPath(eff.contentPath)}?ref=${encodeURIComponent(eff.branch)}`,
   )
+  if (!data.content || data.encoding === 'none') {
+    throw new GitHubError('The content file on GitHub is too large for the Contents API to return inline. It may have grown unexpectedly — check it in the repo.')
+  }
   let parsed: unknown
   try { parsed = JSON.parse(decodeBase64(data.content)) } catch {
     throw new GitHubError('The content file on GitHub is not valid JSON — it may be corrupted. Fix it in the repo, then load again.')
@@ -318,12 +337,30 @@ export async function publishContent(
   if (isNonOwner(login) && targetBranch === eff.branch) {
     throw new GitHubError('Direct publishing to the base branch is owner-only. Submit for review instead — your changes go to your own branch and open a pull request.')
   }
+  // Without a known blob sha (first publish after import/reload/reset)
+  // GitHub requires the current file sha to overwrite; fetch it instead
+  // of failing with a misleading 422. A caller-supplied sha is kept
+  // as-is so stale-baseline conflicts still surface as 409.
+  let effectiveSha = sha ?? null
+  if (!effectiveSha) {
+    try {
+      const existing = await api<{ sha: string }>(
+        eff,
+        `/repos/${encodeURIComponent(eff.owner)}/${encodeURIComponent(eff.repo)}/contents/${encPath(eff.contentPath)}?ref=${encodeURIComponent(targetBranch)}`,
+      )
+      effectiveSha = existing.sha
+    } catch (e) {
+      if (!(e instanceof GitHubError && e.status === 404)) throw e
+    }
+  }
   const body: Record<string, unknown> = {
     message: message.trim() || 'content: update portfolio content via dashboard',
-    content: encodeBase64(JSON.stringify(content, null, 2) + '\n'),
+    // Canonical serialization: exactly what normalizeContent produces,
+    // so the committed file matches what the portfolio will render.
+    content: encodeBase64(JSON.stringify(normalizeContent(content), null, 2) + '\n'),
     branch: targetBranch,
   }
-  if (sha) body.sha = sha
+  if (effectiveSha) body.sha = effectiveSha
   const data = await api<{ content: { sha: string }; commit: { html_url: string } }>(
     eff,
     `/repos/${encodeURIComponent(eff.owner)}/${encodeURIComponent(eff.repo)}/contents/${encPath(eff.contentPath)}`,
@@ -341,10 +378,36 @@ export function sanitizeFilename(name: string): string {
 }
 
 /**
- * Commit an image file to `${imagesDir}/${subdir}/<sanitized-name>` and
- * return its public path ("/images/<subdir>/<name>").
+ * Public URL path for an uploaded image, derived from where it is
+ * committed: everything after the `public/` segment of imagesDir is
+ * served at the site root. An imagesDir outside a public folder would
+ * produce a path the site cannot serve, so it is refused up front.
  */
-export async function uploadImage(s: GitHubSettings, file: File, subdir: string): Promise<string> {
+export function publicPathForUpload(imagesDir: string, subdir: string, name: string): string {
+  const dir = imagesDir.replace(/^\/+|\/+$/g, '')
+  const segments = dir.split('/')
+  const publicIndex = segments.lastIndexOf('public')
+  if (publicIndex === -1) {
+    throw new GitHubError(
+      `Images directory "${imagesDir}" is not inside a public folder, so uploaded images would not be served by the site. ` +
+      'Set it to a path like apps/portfolio/public/images in Publish / GitHub.',
+    )
+  }
+  const served = segments.slice(publicIndex + 1)
+  return `/${[...served, subdir, name].join('/')}`
+}
+
+/**
+ * Commit an image file to `${imagesDir}/${subdir}/<sanitized-name>` and
+ * return its public path ("/images/<subdir>/<name>" for the default
+ * images directory). When the target file already exists and
+ * confirmOverwrite is provided, it is asked before replacing the file
+ * (replacing changes every place that references that path).
+ */
+export async function uploadImage(
+  s: GitHubSettings, file: File, subdir: string,
+  confirmOverwrite?: (publicPath: string) => Promise<boolean>,
+): Promise<string> {
   // Validate the file itself first (type allowlist + magic bytes + size)
   // and the subdirectory, before any network call.
   const bytes = new Uint8Array(await file.arrayBuffer())
@@ -362,6 +425,7 @@ export async function uploadImage(s: GitHubSettings, file: File, subdir: string)
     targetBranch = (await ensureMemberBranch(eff, login)).branch
   }
   const name = sanitizeFilename(file.name)
+  const publicPath = publicPathForUpload(eff.imagesDir, cleanSub, name)
   const repoPath = `${eff.imagesDir.replace(/\/+$/, '')}/${cleanSub}/${name}`
   if (isNonOwner(login)) validateMemberPaths(eff)
   // Existing file? Need its sha to overwrite.
@@ -375,6 +439,9 @@ export async function uploadImage(s: GitHubSettings, file: File, subdir: string)
   } catch (e) {
     if (!(e instanceof GitHubError && e.status === 404)) throw e
   }
+  if (sha && confirmOverwrite && !(await confirmOverwrite(publicPath))) {
+    throw new GitHubError(`Upload cancelled — ${publicPath} already exists and was left unchanged. Rename the file to upload it as a new image.`)
+  }
   const body: Record<string, unknown> = {
     message: `content: upload image ${cleanSub}/${name} via dashboard`,
     content: bytesToBase64(bytes),
@@ -386,7 +453,7 @@ export async function uploadImage(s: GitHubSettings, file: File, subdir: string)
     `/repos/${encodeURIComponent(eff.owner)}/${encodeURIComponent(eff.repo)}/contents/${encPath(repoPath)}`,
     { method: 'PUT', body: JSON.stringify(body) },
   )
-  return `/images/${cleanSub}/${name}`
+  return publicPath
 }
 
 export function formatBytes(n: number): string {
@@ -410,6 +477,12 @@ export const ALLOWLIST_BRANCH = 'main'
 export interface AllowlistFile { logins: string[]; sha: string | null }
 
 export async function loadAllowlist(s: GitHubSettings): Promise<AllowlistFile> {
+  // Owner-only in the client too (branch protection is the backstop):
+  // a member token must never read/write the gate list through here.
+  const login = await fetchLogin(s)
+  if (!isOwnerLogin(login)) {
+    throw new GitHubError('Team access is owner-only.')
+  }
   try {
     const data = await api<{ content: string; sha: string }>(
       s,
@@ -421,15 +494,25 @@ export async function loadAllowlist(s: GitHubSettings): Promise<AllowlistFile> {
       : []
     return { logins, sha: data.sha }
   } catch (e) {
-    if (e instanceof GitHubError && e.status === 404) return { logins: [s.owner], sha: null }
+    // No file yet: the owner (human login, never the org) is the seed list.
+    if (e instanceof GitHubError && e.status === 404) return { logins: [OWNER_LOGIN], sha: null }
     throw e
   }
 }
 
 export async function saveAllowlist(s: GitHubSettings, logins: string[], sha: string | null): Promise<PublishResult> {
+  const login = await fetchLogin(s)
+  if (!isOwnerLogin(login)) {
+    throw new GitHubError('Team access is owner-only.')
+  }
+  // The owner can never be removed from their own list.
+  const cleaned = [...new Map(
+    logins.map((l) => l.trim()).filter(Boolean).map((l) => [l.toLowerCase(), l]),
+  ).values()]
+  if (!cleaned.some(isOwnerLogin)) cleaned.unshift(OWNER_LOGIN)
   const body: Record<string, unknown> = {
     message: 'chore: update dashboard team allowlist via dashboard',
-    content: encodeBase64(JSON.stringify({ logins }, null, 2) + '\n'),
+    content: encodeBase64(JSON.stringify({ logins: cleaned }, null, 2) + '\n'),
     branch: ALLOWLIST_BRANCH,
   }
   if (sha) body.sha = sha
@@ -441,7 +524,7 @@ export async function saveAllowlist(s: GitHubSettings, logins: string[], sha: st
   return { commitUrl: data.commit.html_url, sha: data.content.sha }
 }
 
-export interface GitHubUserInfo { login: string; name: string | null; avatar_url: string }
+export interface GitHubUserInfo { login: string; name: string | null; avatar_url: string; type?: string }
 
 /** Verify a username exists; returns canonical-case login + avatar. */
 export async function lookupUser(s: GitHubSettings, login: string): Promise<GitHubUserInfo> {

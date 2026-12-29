@@ -20,7 +20,12 @@ function initialContent(): { content: PortfolioContent; restoredAt: string | nul
     const raw = localStorage.getItem(DRAFT_KEY)
     if (raw) {
       const env = JSON.parse(raw) as DraftEnvelope
-      if (env && env.content) return { content: normalizeContent(env.content), restoredAt: env.savedAt ?? null }
+      if (env && env.content) {
+        return {
+          content: normalizeContent(env.content),
+          restoredAt: typeof env.savedAt === 'string' ? env.savedAt : null,
+        }
+      }
     }
   } catch { /* fall through to seed */ }
   return { content: cloneContent(seedContent), restoredAt: null }
@@ -36,6 +41,10 @@ export const state = reactive({
   draftRestored: !!init.restoredAt,
   /** JSON snapshot of last loaded/published content, for dirty + diff checks. */
   snapshot: null as string | null,
+  /** What the snapshot represents — "submitted" (PR) is NOT live yet. */
+  snapshotKind: null as 'loaded' | 'published' | 'submitted' | null,
+  /** True when the last draft autosave failed (storage full/blocked). */
+  draftSaveFailed: false,
   blobSha: null as string | null,
   github: loadGitHubSettings() as GitHubSettings,
   /** GitHub login behind the current token (cached after first lookup). */
@@ -52,6 +61,18 @@ export const warnings = computed(() => issues.value.filter((i) => i.severity ===
 export const isDirty = computed(() =>
   state.snapshot !== null && JSON.stringify(state.content) !== state.snapshot,
 )
+/**
+ * Work that Load-from-GitHub would destroy: either unpublished changes
+ * vs the loaded baseline, or — with no baseline yet (seed/draft/import)
+ * — anything that differs from untouched seed content. Without this,
+ * editing the seed or an imported file and pressing Load silently
+ * overwrote the editor.
+ */
+export const hasUnpublishedWork = computed(() => {
+  if (state.snapshot !== null) return isDirty.value
+  return JSON.stringify(state.content)
+    !== JSON.stringify(normalizeContent(cloneContent(seedContent)))
+})
 export const githubConfigured = computed(() =>
   !!(state.github.token.trim() && isGitHubRepoConfigured(state.github)),
 )
@@ -112,42 +133,79 @@ export function settleConfirm(v: boolean): void {
 
 /* ---------- content lifecycle ---------- */
 let saveTimer: ReturnType<typeof setTimeout> | undefined
+let suppressNextAutosave = false
 export function startAutosave(): void {
   watch(
     () => state.content,
     () => {
+      if (suppressNextAutosave) {
+        suppressNextAutosave = false
+        clearTimeout(saveTimer)
+        return
+      }
       clearTimeout(saveTimer)
       saveTimer = setTimeout(() => {
         try {
           const savedAt = new Date().toISOString()
           localStorage.setItem(DRAFT_KEY, JSON.stringify({ content: state.content, savedAt } satisfies DraftEnvelope))
           state.draftSavedAt = savedAt
-        } catch { /* storage full/blocked — draft simply won't persist */ }
+          state.draftSaveFailed = false
+        } catch {
+          // Storage full/blocked: say so instead of claiming "saved".
+          if (!state.draftSaveFailed) {
+            toast('error', 'Draft could not be saved on this device (storage full or blocked). Export content.json as a backup.')
+          }
+          state.draftSaveFailed = true
+        }
       }, 500)
     },
     { deep: true },
   )
   watch(() => state.github, () => saveGitHubSettings(state.github), { deep: true })
+  // The 500ms debounce must not lose the last edit when the phone
+  // backgrounds the PWA: flush as soon as the page is hidden.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && !suppressNextAutosave) flushDraft()
+  })
   // A different token means a possibly different identity: never keep
   // showing/using the previous token's login.
   watch(() => state.github.token, () => { state.githubLogin = '' })
 }
 
+/** Write the draft immediately (before update reload / page hide). */
+export function flushDraft(): void {
+  clearTimeout(saveTimer)
+  try {
+    const savedAt = new Date().toISOString()
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ content: state.content, savedAt } satisfies DraftEnvelope))
+    state.draftSavedAt = savedAt
+    state.draftSaveFailed = false
+  } catch {
+    state.draftSaveFailed = true
+  }
+}
+
 export function replaceContent(content: PortfolioContent, opts: { snapshot?: boolean; sha?: string | null } = {}): void {
   state.content = normalizeContent(cloneContent(content))
-  if (opts.snapshot) state.snapshot = JSON.stringify(state.content)
+  state.draftRestored = false
+  if (opts.snapshot) {
+    state.snapshot = JSON.stringify(state.content)
+    state.snapshotKind = 'loaded'
+  }
   if (opts.sha !== undefined) state.blobSha = opts.sha
 }
 
 export function markPublished(sha: string): void {
   state.blobSha = sha
   state.snapshot = JSON.stringify(state.content)
+  state.snapshotKind = 'published'
 }
 
 /** PR submitted: clean vs submitted content, but NOT live until merged. */
 export function markSubmitted(): void {
   state.blobSha = null
   state.snapshot = JSON.stringify(state.content)
+  state.snapshotKind = 'submitted'
 }
 
 export interface PublishOutcome {
@@ -223,13 +281,14 @@ export async function refreshLogin(): Promise<string> {
 export async function resetToSeed(): Promise<void> {
   if (!(await askConfirm({
     title: 'Reset to seed content?',
-    message: 'This replaces everything in the editor with the original seed content. Your current draft will be overwritten (nothing is published until you press Publish).',
+    message: 'This replaces everything in the editor with the original seed content (empty team/projects/testimonials and a placeholder contact email). Your current draft will be overwritten. Nothing is published until you press Publish, and Load from GitHub brings the live content back.',
     confirmLabel: 'Reset to seed', danger: true,
   }))) return
   replaceContent(cloneContent(seedContent))
   state.snapshot = null
+  state.snapshotKind = null
   state.blobSha = null
-  toast('info', 'Editor reset to seed content.')
+  toast('info', 'Editor reset to seed content. Load from GitHub to get the live content back.')
 }
 
 export async function discardDraft(): Promise<void> {
@@ -241,10 +300,16 @@ export async function discardDraft(): Promise<void> {
   try { localStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ }
   state.draftSavedAt = null
   state.draftRestored = false
+  state.draftSaveFailed = false
+  // Suppress the autosave this replacement would trigger — otherwise
+  // the seed content is re-saved as a "draft" 500ms after discarding.
+  suppressNextAutosave = true
+  clearTimeout(saveTimer)
   replaceContent(cloneContent(seedContent))
   state.snapshot = null
+  state.snapshotKind = null
   state.blobSha = null
-  toast('info', 'Draft discarded.')
+  toast('info', 'Draft discarded. The editor shows seed content; load from GitHub for the live content.')
 }
 
 export function exportJson(): void {
@@ -254,7 +319,8 @@ export function exportJson(): void {
   a.href = url
   a.download = 'content.json'
   a.click()
-  URL.revokeObjectURL(url)
+  // Revoking synchronously can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
   toast('success', 'content.json downloaded.')
 }
 
@@ -268,23 +334,44 @@ export async function copyJson(): Promise<void> {
 }
 
 export async function importJsonFile(file: File): Promise<void> {
+  if (file.size > 2 * 1024 * 1024) {
+    toast('error', 'That file is larger than 2 MB — a content.json should be far smaller. Import cancelled.')
+    return
+  }
   let parsed: unknown
   try { parsed = JSON.parse(await file.text()) } catch {
     toast('error', 'That file is not valid JSON.')
     return
   }
+  const knownKeys = ['version', 'site', 'seo', 'theme', 'services', 'process', 'team', 'projects', 'testimonials']
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+    || !knownKeys.some((key) => key in (parsed as Record<string, unknown>))) {
+    toast('error', 'That JSON does not look like a KH-TECH content.json (no site/projects/team sections). Import cancelled.')
+    return
+  }
+  const record = parsed as Record<string, unknown>
+  const unknownKeys = Object.keys(record).filter((key) => !knownKeys.includes(key))
+  const version = typeof record.version === 'number' ? record.version : null
   const normalized = normalizeContent(parsed)
   const found = validateContent(normalized)
   const errs = found.filter((i) => i.severity === 'error').length
+  const notes: string[] = []
+  if (unknownKeys.length) {
+    notes.push(`Unknown field(s) will be dropped: ${unknownKeys.join(', ')}.`)
+  }
+  if (version !== null && version > normalized.version) {
+    notes.push(`The file is content version ${version}, newer than this dashboard understands (${normalized.version}) — newer fields may be lost.`)
+  }
   if (!(await askConfirm({
     title: 'Replace content with import?',
-    message: `Imported file: ${normalized.projects.length} projects, ${normalized.team.length} team members, ${normalized.services.length} services. Validation: ${errs} error(s), ${found.length - errs} warning(s). This replaces the current editor content (publish to make it live).`,
+    message: `Imported file: ${normalized.projects.length} projects, ${normalized.team.length} team members, ${normalized.services.length} services. Validation: ${errs} error(s), ${found.length - errs} warning(s). ${notes.join(' ')} This replaces the current editor content and its autosaved draft (publish to make it live).`,
     confirmLabel: 'Replace content',
   }))) return
   replaceContent(normalized)
   state.snapshot = null
+  state.snapshotKind = null
   state.blobSha = null
-  toast('success', 'Content imported into the editor.')
+  toast('success', 'Content imported into the editor. It is not live until you publish.')
 }
 
 /* ---------- dashboard theme ---------- */

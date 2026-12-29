@@ -1,4 +1,4 @@
-import { cloneContent, uid } from '@kh-tech/shared'
+import { KNOWN_SERVICE_ICONS, cloneContent, uid } from '@kh-tech/shared'
 
 export type SectionId =
   | 'overview' | 'site' | 'seo' | 'theme' | 'services' | 'process'
@@ -20,9 +20,9 @@ export const SECTIONS: { id: SectionId; label: string; icon: string; ownerOnly?:
 ]
 
 export function sectionForPath(path: string): SectionId {
+  if (path.startsWith('theme')) return 'theme'
   if (path.startsWith('site')) return 'site'
   if (path.startsWith('seo')) return 'seo'
-  if (path.startsWith('theme')) return 'theme'
   if (path.startsWith('services')) return 'services'
   if (path.startsWith('process')) return 'process'
   if (path.startsWith('team')) return 'team'
@@ -36,11 +36,13 @@ export function previewSrc(src: string, siteUrl = ''): string {
   const v = src.trim()
   if (!v) return ''
   if (v.startsWith('http://') || v.startsWith('https://') || v.startsWith('blob:') || v.startsWith('data:')) return v
+  // Protocol-relative and scheme URLs are never local previews.
+  if (v.startsWith('//')) return ''
   // Public paths resolve against the configured repo's Pages URL; until the
   // repo is configured there is nothing to resolve against, so return the
   // path as-is (the preview simply won't load yet).
   if (v.startsWith('/') && siteUrl) return siteUrl.replace(/\/$/, '') + v
-  return v
+  return v.startsWith('/') ? v : ''
 }
 
 export function moveItem<T extends { order: number }>(list: T[], index: number, dir: -1 | 1): void {
@@ -65,4 +67,9 @@ export function removeItem<T extends { order: number }>(list: T[], index: number
 }
 
 export const SOCIAL_KEYS = ['linkedin', 'github', 'dribbble', 'behance', 'website', 'x', 'instagram'] as const
-export const SERVICE_ICONS = ['pen-tool', 'layers', 'code', 'smartphone', 'rocket', 'refresh', 'sparkles', 'palette', 'layout', 'globe', 'zap', 'shield', 'search', 'message', 'heart', 'star']
+// Selectable service icons (canonical list lives in @kh-tech/shared so
+// validation and the picker can never drift). Aliases refresh-cw /
+// message-circle are accepted in stored content but not offered twice.
+export const SERVICE_ICONS = KNOWN_SERVICE_ICONS.filter(
+  (icon) => icon !== 'refresh-cw' && icon !== 'message-circle',
+)
