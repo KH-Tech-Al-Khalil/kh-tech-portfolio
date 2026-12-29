@@ -23,8 +23,8 @@ initialize it once, as early as possible on page load:
 
   const status = await initLicense({
     apiUrl: 'https://kh-tech-dashboard.pages.dev/api/license',
-    licenseKey: 'KH-XXXX-XXXX-XXXX', // the customer's key
-    product: 'my-app',               // product id from the License Manager
+    licenseKey: 'KHT-XXXX-XXXX-XXXX-XXXX', // the customer's key
+    product: 'my-app',               // product id (storage namespace; see below)
     publicKey: 'MCowBQYDK2VwAyEA...', // from GET /api/license/public-key (required)
     contact: 'support@your-domain.com',
     onStatus: (s) => {
@@ -81,7 +81,7 @@ dispatched as a `kh-license-status` window event) looks like:
 |--------------|----------|------------------------------------------------------|-------------|
 | `apiUrl`     | string   | `https://kh-tech-dashboard.pages.dev/api/license`    | License API base URL. Must be HTTPS (plain HTTP is accepted only for `localhost` development); otherwise the SDK locks with `config-error`. A full `.../validate` or `.../activate` URL is also accepted and normalized. |
 | `licenseKey` | string   | none                                                 | The customer's license key. If omitted, the lock overlay asks for one. A key entered in the overlay overrides this value and is remembered in `localStorage`. |
-| `product`    | string   | `kh-tech-app`                                        | Product identifier registered in the License Manager. Also namespaces this SDK's storage keys, so several licensed apps can share one origin. |
+| `product`    | string   | `kh-tech-app`                                        | Product identifier. Namespaces this SDK's storage keys (several licensed apps can share one origin) and is sent to the API for logging. **Licenses are not bound to a product server-side**: any valid key validates in any product embedding the same public key, so use per-client keys and domain binding to keep products apart. |
 | `publicKey`  | string   | **required**                                         | Base64-encoded SPKI (DER) Ed25519 public key used to verify token signatures. Missing, placeholder, or malformed values fail closed with `config-error` — the app never unlocks. See "Embedding the public key" below. |
 | `graceDays`  | number   | ignored                                              | Deprecated. Offline grace comes only from the signed token's `grace_until` claim (server-issued, 7 days, never past expiry). |
 | `contact`    | string   | none                                                 | Support contact shown on the lock screen: an email address (rendered as a `mailto:` link) or an `https://` URL. |
@@ -98,6 +98,11 @@ dispatched as a `kh-license-status` window event) looks like:
   `{ licenseKey, deviceId, domain, product }`, where `domain` is
   `window.location.hostname`. Entering a new key in the lock overlay always
   calls `/activate`.
+- **Stored keys.** The license key entered in the overlay is remembered
+  in `localStorage` (`kh-license:<product>:licenseKey`, plaintext — it is
+  a bearer credential for this product, so treat same-origin script
+  access accordingly), alongside the cached token, the clock guard
+  (`...:maxSeenAt`) and the banner dismissal day.
 - **Token caching.** On success the signed token
   (`base64url(payloadJson).base64url(ed25519Signature)`, payload
   `{ license_id, plan, expires_at, domain, device_id, iat, grace_until }`
@@ -133,11 +138,14 @@ dispatched as a `kh-license-status` window event) looks like:
   evaluation locks with reason `clock-rollback` instead of stretching
   grace. A fresh online validation re-anchors the guard from the signed
   token's `iat`, so correcting the clock and reconnecting recovers.
-- **Definitive answers lock immediately.** A `403` (or other 4xx) with
+- **Definitive answers lock immediately.** A response with
   `{ ok: false, error: 'revoked' | 'expired' | 'domain-mismatch' |
   'activation-limit' | 'invalid-key' }` locks the app at once, even inside
   the grace period, and the cached token is discarded so a later offline
-  visit cannot resurrect it.
+  visit cannot resurrect it. Other 4xx answers (invalid domain/origin,
+  rate limiting, oversized body) are treated as transient/configuration
+  problems and fall back to the verified offline grace instead of
+  discarding the token or misreporting an invalid key.
 - **Lock overlay.** Full-screen dark-glass overlay with KH-TECH branding, a
   reason-specific English explanation, product/domain/plan details, a
   license key field to swap keys, a retry button, and the support contact.
@@ -146,10 +154,17 @@ dispatched as a `kh-license-status` window event) looks like:
 - **Expiry warning.** When an active license (including a trial) expires
   within 7 days, a dismissible banner shows the remaining days. Dismissal is
   remembered per calendar day, so it returns the next day.
-- **Revalidation.** The license is rechecked every 24 hours while the page
-  stays open, and again when the tab becomes visible after 24+ hours.
-  Call `status.revalidate()` (or `KHLicense.revalidate()`) to force a check,
-  for example after a renewal payment.
+- **Revalidation.** The license is checked on every page load, then at
+  least every 24 hours while the page stays open, when the tab becomes
+  visible after 24+ hours, and at the moment the license expires or the
+  offline grace ends (so an open page locks on time). Revocation
+  therefore reaches an online product at its next load, or within
+  24 hours for a page left open. Call `status.revalidate()` (or
+  `KHLicense.revalidate()`) to force a check, for example after a
+  renewal payment. Note the promise returned by `initLicense` resolves
+  after that first server check settles (up to the 10-second fetch
+  timeout when offline), even though a verified cached token unlocks
+  the UI immediately via `onStatus`.
 - **Verified startup.** On load the cached token is signature-verified
   first; only a verified, still-in-grace token unlocks while the server
   check runs in the background. A tampered, expired, or past-grace cached
@@ -209,8 +224,11 @@ This SDK is a deterrent, not a vault:
 - Protect anything valuable (paid data, premium features, downloads)
   server-side: require the license key or token on your API and verify it
   there, where the user cannot reach the code.
-- `localStorage` can be cleared by the user; that simply forces a fresh
-  activation, which the server's activation limit still governs.
+- `localStorage` can be cleared by the user; that forces a fresh
+  activation under a new device id, which counts against the server's
+  activation limit. There is no per-device deactivation: raising the
+  limit or issuing a new key is the remedy when a customer exhausts
+  activations by clearing site data or switching browsers.
 
 ## Exported helpers
 

@@ -88,8 +88,10 @@
     <h2>Try the other states</h2>
     <p>
       Each link reloads the demo with a different simulated API answer. On a
-      lock screen, type <code>DEMO-ACTIVE</code> into the license key field and
-      choose "Activate license" to unlock again, or use "Retry validation".
+      revoked/expired lock screen, type <code>DEMO-ACTIVE</code> into the
+      license key field and choose "Activate license" to unlock again (the
+      offline mock stays offline, so no key unlocks it — that is the point
+      of that state).
       The real mode talks to the live KH-TECH License Manager API. It
       ships with a placeholder public key on purpose, so the SDK fails
       closed with a configuration error: paste the real public key (and a
@@ -166,7 +168,7 @@
           status: 'active',
           plan: 'trial',
           expiresAt: new Date(expiresAt * 1000).toISOString(),
-          graceUntil: new Date((now + 7 * 24 * 60 * 60) * 1000).toISOString(),
+          graceUntil: new Date(expiresAt * 1000).toISOString(),
           token: await signToken({
             license_id: 'demo-license',
             plan: 'trial',
@@ -195,7 +197,7 @@
 
   const status = await initLicense({
     apiUrl: 'https://kh-tech-dashboard.pages.dev/api/license',
-    licenseKey: 'KH-XXXX-XXXX-XXXX', // placeholder: replace with a real key
+    licenseKey: 'KHT-XXXX-XXXX-XXXX-XXXX', // placeholder: replace with a real key
     product: 'demo-app',
     // Mock mode: the throwaway demo keypair's public half (see above).
     // Real mode: still the placeholder, so the SDK fails closed with a

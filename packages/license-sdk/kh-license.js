@@ -9,7 +9,7 @@
  *   import { initLicense } from './kh-license.js';
  *   const status = await initLicense({
  *     apiUrl: 'https://kh-tech-dashboard.pages.dev/api/license',
- *     licenseKey: 'KH-XXXX-XXXX-XXXX',
+ *     licenseKey: 'KHT-XXXX-XXXX-XXXX-XXXX',
  *     product: 'my-app',
  *     publicKey: '<base64 SPKI Ed25519 public key>',
  *     onStatus: (s) => console.log(s),
@@ -45,7 +45,7 @@ export const REASON_TEXT = {
   'domain-mismatch':
     'This license is not valid for this domain. It may be registered to a different website.',
   'activation-limit':
-    'This license has reached its activation limit. Deactivate it on another device, or contact KH-TECH to raise the limit.',
+    'This license has reached its activation limit (each browser profile counts once, and clearing site data counts as a new activation). Contact KH-TECH to raise the limit or issue a new key.',
   'invalid-key': 'The license key is not valid. Check the key and try again.',
   'missing-key': 'No license key has been entered for this application yet.',
   'invalid-token':
@@ -596,8 +596,12 @@ let currentInstance = null;
  *   /activate URL is also accepted). Default: the KH-TECH dashboard API.
  * @param {string} [config.licenseKey] The customer's license key. A key
  *   entered later in the lock overlay overrides this and is remembered.
- * @param {string} config.product Product identifier registered in the
- *   License Manager (for example "clinic-app").
+ * @param {string} config.product Product identifier (for example
+ *   "clinic-app"). It namespaces this SDK's storage keys and is sent to
+ *   the API for logging; note licenses are NOT bound to a product
+ *   server-side, so any valid key validates in any product that embeds
+ *   the same public key (use domain binding / separate keys per client
+ *   to keep products apart).
  * @param {string} config.publicKey Base64 SPKI Ed25519 public key used to
  *   verify token signatures. Required: when missing, a placeholder, or
  *   malformed, the SDK fails closed with reason "config-error" and never
@@ -794,7 +798,7 @@ export function initLicense(config = {}) {
     contact.className = 'kh-license-contact';
     const contactValue =
       typeof config.contact === 'string' ? config.contact.trim() : '';
-    if (contactValue.includes('@')) {
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactValue)) {
       contact.append(
         document.createTextNode('Need help or a new license? Contact KH-TECH at '),
       );
@@ -825,15 +829,43 @@ export function initLicense(config = {}) {
   function showOverlay(reason) {
     if (destroyed) return;
     hideBanner();
+    // A revalidation can rebuild the overlay while the user is typing a
+    // key; carry the typed value (and focus) across the rebuild.
+    const previousInput = overlayEl
+      ? overlayEl.querySelector('.kh-license-input')
+      : null;
+    const typedKey = previousInput ? previousInput.value : '';
+    const hadFocus = previousInput && document.activeElement === previousInput;
     if (overlayEl) overlayEl.remove();
     overlayEl = buildOverlay(reason);
+    if (typedKey) {
+      const nextInput = overlayEl.querySelector('.kh-license-input');
+      if (nextInput) nextInput.value = typedKey;
+    }
+    overlayEl.addEventListener('keydown', (event) => {
+      // Keep keyboard focus inside the modal lock dialog.
+      if (event.key !== 'Tab') return;
+      const focusable = overlayEl.querySelectorAll(
+        'input:not(:disabled), button:not(:disabled), a[href]',
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
     document.body.appendChild(overlayEl);
     if (previousBodyOverflow === null) {
       previousBodyOverflow = document.body.style.overflow;
     }
     document.body.style.overflow = 'hidden';
     const input = overlayEl.querySelector('.kh-license-input');
-    if (input && reason === 'missing-key') input.focus();
+    if (input && (reason === 'missing-key' || hadFocus)) input.focus();
   }
 
   function hideOverlay() {
@@ -869,7 +901,7 @@ export function initLicense(config = {}) {
     const planLabel = status.plan === 'trial' ? 'trial' : 'license';
     text.textContent =
       daysLeft <= 1
-        ? `Your KH-TECH ${planLabel} expires today (${formatDate(expiresMs)}). Renew now to avoid interruption.`
+        ? `Your KH-TECH ${planLabel} expires within a day (${formatDate(expiresMs)}). Renew now to avoid interruption.`
         : `Your KH-TECH ${planLabel} expires in ${daysLeft} days (${formatDate(expiresMs)}). Renew soon to avoid interruption.`;
 
     const closeBtn = document.createElement('button');
@@ -1005,9 +1037,21 @@ export function initLicense(config = {}) {
     return null;
   }
 
+  let rerunQueued = null;
   async function runValidation({ activate } = {}) {
     if (destroyed) return { ...status, revalidate, destroy };
-    if (inFlight) return inFlight;
+    if (inFlight) {
+      // A key entered in the overlay (or an explicit revalidate) while a
+      // check is already running must not be swallowed by that older
+      // check: queue one rerun with the newest request once it settles.
+      if (!rerunQueued) {
+        rerunQueued = inFlight.then(() => {
+          rerunQueued = null;
+          return runValidation({ activate });
+        });
+      }
+      return rerunQueued;
+    }
 
     inFlight = (async () => {
       lastCheckAt = Date.now();
@@ -1100,9 +1144,14 @@ export function initLicense(config = {}) {
 
       const serverError =
         data && typeof data.error === 'string' ? data.error : null;
-      const definitive =
-        (serverError && DEFINITIVE_ERRORS.has(serverError)) ||
-        [400, 401, 403].includes(response.status);
+      // Only the named license states are definitive. Other 4xx answers
+      // (invalid-domain / invalid-origin / field-too-long / rate limit)
+      // are configuration or transient problems: they must not discard
+      // a verified cached token or misreport as an invalid key, so they
+      // fall through to the offline-grace path below.
+      const definitive = Boolean(
+        serverError && DEFINITIVE_ERRORS.has(serverError),
+      );
       if (definitive) {
         // Revoked/expired/etc. takes effect immediately, even inside grace.
         // Only this SDK's cached token is removed; app data is untouched.
@@ -1121,6 +1170,7 @@ export function initLicense(config = {}) {
       return await inFlight;
     } finally {
       inFlight = null;
+      scheduleNextCheck();
     }
   }
 
@@ -1137,9 +1187,29 @@ export function initLicense(config = {}) {
     }
   }
 
+  function scheduleNextCheck() {
+    if (timer) clearTimeout(timer);
+    if (destroyed) return;
+    // Recheck at least daily, and exactly when the license expires or
+    // the offline grace ends, so a page left open locks on time instead
+    // of up to 24 hours late.
+    let delay = REVALIDATE_INTERVAL_MS;
+    const now = Date.now();
+    for (const iso of [status.expiresAt, status.graceUntil]) {
+      if (!iso) continue;
+      const at = Date.parse(iso);
+      if (Number.isFinite(at) && at > now) {
+        delay = Math.min(delay, at - now + 1000);
+      }
+    }
+    timer = setTimeout(() => {
+      revalidate();
+    }, delay);
+  }
+
   function destroy() {
     destroyed = true;
-    if (timer) clearInterval(timer);
+    if (timer) clearTimeout(timer);
     timer = null;
     document.removeEventListener('visibilitychange', onVisibilityChange);
     hideOverlay();
@@ -1156,9 +1226,7 @@ export function initLicense(config = {}) {
 
   /* --------------------------- startup ---------------------------- */
 
-  timer = setInterval(() => {
-    revalidate();
-  }, REVALIDATE_INTERVAL_MS);
+  scheduleNextCheck();
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   // Startup from cache: the cached token is signature-verified BEFORE it
