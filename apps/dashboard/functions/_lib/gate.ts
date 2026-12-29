@@ -145,15 +145,19 @@ export async function fetchRepoAllowlist(env: GateEnv, deps: GateDeps = {}): Pro
 }
 
 /**
- * Effective allowlist = repo allowlist.json ∪ env ALLOWED_LOGINS ∪ owner.
- * Fail-safe: if the repo file can't be fetched, env + owner still apply,
- * so the owner is never locked out by a GitHub/raw outage or a bad edit.
+ * Effective allowlist: when the owner-managed repo allowlist.json can be
+ * read (fresh or last-known stale), it is AUTHORITATIVE (plus the owner,
+ * who can never be locked out). Env ALLOWED_LOGINS is only a fallback
+ * for when the file is absent/unreachable with no stale copy.
+ *
+ * The previous union semantics made Team-access removal a lie for
+ * anyone also listed in the env fallback (e.g. the default member):
+ * removing them from allowlist.json still let them sign in.
  */
 export async function effectiveAllowlist(env: GateEnv, deps: GateDeps = {}): Promise<Set<string>> {
-  const allowlist = parseAllowlist(env)
-  allowlist.add(ownerLogin(env))
   const repoList = await fetchRepoAllowlist(env, deps)
-  if (repoList) for (const login of repoList) allowlist.add(login)
+  const allowlist = repoList ?? parseAllowlist(env)
+  allowlist.add(ownerLogin(env))
   return allowlist
 }
 
@@ -501,7 +505,31 @@ export async function handleMiddleware(
   if (result.ok) return next()
   if (result.status === 502) {
     // GitHub unreachable: fail closed but keep the cookie — the
-    // session may still be valid once GitHub is back.
+    // session may still be valid once GitHub is back. Navigations get
+    // a readable page, not raw JSON.
+    const isNavigation =
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      (request.headers.get('accept') ?? '').includes('text/html')
+    if (isNavigation) {
+      return new Response(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8" />' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1" />' +
+        '<title>KH-TECH Dashboard — temporarily unavailable</title></head>' +
+        '<body style="font-family: system-ui, sans-serif; background: #070b14; color: #e8eefc; display: grid; place-items: center; min-height: 100dvh; margin: 0; padding: 20px">' +
+        '<main style="max-width: 420px"><h1 style="font-size: 20px">GitHub could not be reached</h1>' +
+        '<p style="line-height: 1.55; opacity: .85">Your sign-in could not be verified just now, so the dashboard stays locked. ' +
+        'Your session is kept — wait a moment and reload this page.</p></main></body></html>',
+        {
+          status: 503,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store',
+            ...SECURITY_HEADERS,
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+          },
+        },
+      )
+    }
     return json({ error: 'github-unreachable' }, 503)
   }
   return deny(true)
@@ -539,6 +567,12 @@ export async function handleLogin(request: Request, env: GateEnv, deps: GateDeps
   if (!token) {
     await recordFailedLogin(request, deps)
     return wantsJson(request) ? json({ error: 'missing-token' }, 400) : redirect('/login?error=missing', 303)
+  }
+  if (token.length > 512) {
+    // No real GitHub token is anywhere near this long; refuse before
+    // spending a GitHub call or minting an oversized cookie.
+    await recordFailedLogin(request, deps)
+    return wantsJson(request) ? json({ error: 'invalid-token' }, 401) : redirect('/login?error=invalid', 303)
   }
 
   const result = await validateToken(token, env, deps)

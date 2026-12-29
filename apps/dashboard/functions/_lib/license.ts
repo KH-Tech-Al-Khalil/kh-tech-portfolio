@@ -585,6 +585,26 @@ export async function validateLicense(
     return failure
   }
 
+  // Sign BEFORE consuming an activation: if the server cannot sign
+  // (keypair misconfiguration), the client gets a 503 without burning
+  // one of its activation slots.
+  const expiresSec = row.expires_at ? Math.floor(Date.parse(row.expires_at) / 1000) : null
+  const graceUntilSec = Math.floor(now / 1000) + GRACE_DAYS * 86400
+  const boundDomain = row.bound_domain ? parseDomain(row.bound_domain, { allowWildcard: true }).domain : null
+  const token = await signLicenseToken({
+    license_id: row.id,
+    plan: row.plan,
+    expires_at: expiresSec,
+    // Token claim is the concrete domain the SDK must match. For a
+    // wildcard binding that is the actual subdomain, not the pattern.
+    domain: boundDomain && !boundDomain.startsWith('*.') ? boundDomain : domain,
+    device_id: deviceId,
+    iat: Math.floor(now / 1000),
+    // Offline grace never extends past the license expiry itself.
+    grace_until: expiresSec === null ? graceUntilSec : Math.min(graceUntilSec, expiresSec),
+  }, env, db)
+  if (!token) return { ok: false, httpStatus: 503, error: 'license-server-not-configured' }
+
   // Audit-only pre-check (new device vs heartbeat). Correctness does not
   // depend on it: the single statement below enforces the activation cap
   // and the UNIQUE(license_id, device_id) race atomically.
@@ -635,23 +655,6 @@ export async function validateLicense(
   if (!existing) {
     await audit(db, 'public', `license.${event}`, row.id, `device=${deviceId} domain=${domain ?? '-'}`, now)
   }
-
-  const expiresSec = row.expires_at ? Math.floor(Date.parse(row.expires_at) / 1000) : null
-  const graceUntilSec = Math.floor(now / 1000) + GRACE_DAYS * 86400
-  const boundDomain = row.bound_domain ? parseDomain(row.bound_domain, { allowWildcard: true }).domain : null
-  const token = await signLicenseToken({
-    license_id: row.id,
-    plan: row.plan,
-    expires_at: expiresSec,
-    // Token claim is the concrete domain the SDK must match. For a
-    // wildcard binding that is the actual subdomain, not the pattern.
-    domain: boundDomain && !boundDomain.startsWith('*.') ? boundDomain : domain,
-    device_id: deviceId,
-    iat: Math.floor(now / 1000),
-    // Offline grace never extends past the license expiry itself.
-    grace_until: expiresSec === null ? graceUntilSec : Math.min(graceUntilSec, expiresSec),
-  }, env, db)
-  if (!token) return { ok: false, httpStatus: 503, error: 'license-server-not-configured' }
 
   return {
     ok: true,
@@ -704,9 +707,12 @@ async function readJson(request: Request, cors = false): Promise<JsonBody> {
   if (!text.trim()) return { ok: true, body: {} }
   try {
     const parsed = JSON.parse(text) as unknown
-    return { ok: true, body: parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {} }
+    return { ok: true, body: parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {} }
   } catch {
-    return { ok: true, body: {} }
+    return {
+      ok: false,
+      response: json({ ok: false, error: 'invalid-json', detail: 'Request body is not valid JSON.' }, 400, extra),
+    }
   }
 }
 
@@ -754,7 +760,9 @@ async function publicRateLimited(request: Request, deps: LicenseDeps): Promise<b
   if (!cache) return false
   const now = (deps.now ?? Date.now)()
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown'
-  const key = `https://kh-license.cache/rate/${ip}`
+  const ipDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip))
+  const ipHash = [...new Uint8Array(ipDigest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  const key = `https://kh-license.cache/rate/${ipHash}`
   const nowSec = Math.floor(now / 1000)
   let count = 0
   let start = nowSec
@@ -883,7 +891,11 @@ async function requireOwner(
   const token = readCookie(request, COOKIE_NAME)
   if (!token) return json({ ok: false, error: 'unauthorized' }, 401)
   const result = await validateToken(token, env, deps)
-  if (!result.ok) return json({ ok: false, error: 'unauthorized' }, 401)
+  if (!result.ok) {
+    return result.status === 502
+      ? json({ ok: false, error: 'github-unreachable', detail: 'GitHub could not be reached to verify your session. Try again in a moment.' }, 503)
+      : json({ ok: false, error: 'unauthorized' }, 401)
+  }
   if (result.login.toLowerCase() !== ownerLogin(env)) {
     return json({ ok: false, error: 'owner-only', detail: 'License management is restricted to the owner.' }, 403)
   }
@@ -1020,6 +1032,12 @@ export async function handleAdminLicenses(
         const reason = typeof body.reason === 'string' && body.reason.trim() ? ` reason=${body.reason.trim().slice(0, 200)}` : ''
         await audit(db, auth.login, 'license.revoked', id, `${licenseSnapshot(row)}${reason}`, now)
       } else if (action === 'reactivate') {
+        if (row.expires_at && Date.parse(row.expires_at) <= now) {
+          return json({
+            ok: false, error: 'license-expired',
+            detail: 'This license has expired, so reactivating alone would not make it valid. Renew it instead.',
+          }, 409)
+        }
         await db.prepare('UPDATE licenses SET status = ?, updated_at = ? WHERE id = ?').bind('active', nowIso, id).run()
         await audit(db, auth.login, 'license.reactivated', id, '', now)
       } else if (action === 'renew') {
