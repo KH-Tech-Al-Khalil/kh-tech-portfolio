@@ -7,6 +7,7 @@ import ProjectCard from '../components/ProjectCard.vue'
 import TeamCard from '../components/TeamCard.vue'
 import ServiceIcon from '../components/ServiceIcon.vue'
 import SectionHeading from '../components/SectionHeading.vue'
+import LazyImage from '../components/LazyImage.vue'
 
 const site = content.site
 const services = computed(() => byOrder(content.services))
@@ -21,7 +22,7 @@ const featured = computed(() => {
 const starCount = (rating: number) => Math.max(0, Math.min(5, Math.round(rating)))
 const pad = (n: number) => String(n).padStart(2, '0')
 const logoFailed = ref(false)
-function hideBroken(e: Event) { (e.target as HTMLImageElement).style.display = 'none' }
+const failedAvatars = ref<Set<string>>(new Set())
 </script>
 <template>
   <div class="wrap">
@@ -50,8 +51,11 @@ function hideBroken(e: Event) { (e.target as HTMLImageElement).style.display = '
 
         <!-- Studio spec sheet -->
         <aside class="hidden self-end lg:block" aria-label="Studio details">
-          <img v-if="site.logo && !logoFailed" :src="assetUrl(site.logo)" alt="" width="72" height="72"
-            class="h-[4.5rem] w-[4.5rem] rounded-[14px] border object-cover" @error="logoFailed = true" />
+          <!-- Hero logo: above the fold (desktop aside) and the same URL
+               as the header logo, so eager; not the LCP element. -->
+          <LazyImage v-if="site.logo && !logoFailed" :src="assetUrl(site.logo)" alt=""
+            :width="72" :height="72" loading="eager"
+            class="h-[4.5rem] w-[4.5rem] rounded-[14px] border" @error="logoFailed = true" />
           <dl class="mt-6 space-y-4 border-t pt-5 text-sm">
             <div v-if="site.tagline">
               <dt class="meta-label">Focus</dt>
@@ -174,7 +178,9 @@ function hideBroken(e: Event) { (e.target as HTMLImageElement).style.display = '
           </p>
           <blockquote class="mt-3 text-lg leading-relaxed">“{{ t.quote }}”</blockquote>
           <figcaption class="mt-6 flex items-center gap-3 border-t pt-5">
-            <img v-if="t.avatar" :src="assetUrl(t.avatar)" :alt="`Portrait of ${t.name}`" class="h-11 w-11 rounded-[10px] border object-cover" @error="hideBroken" />
+            <LazyImage v-if="t.avatar && !failedAvatars.has(t.id)" :src="assetUrl(t.avatar)" :alt="`Portrait of ${t.name}`"
+              :width="44" :height="44" class="h-11 w-11 flex-none rounded-[10px] border"
+              @error="failedAvatars.add(t.id)" />
             <span>
               <strong class="block font-semibold">{{ t.name }}</strong>
               <span class="muted text-sm">{{ t.role }}<template v-if="t.company">, {{ t.company }}</template></span>

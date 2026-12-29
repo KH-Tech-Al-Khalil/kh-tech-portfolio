@@ -1,10 +1,21 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, type Component } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import { useRoute } from 'vue-router'
 import { byOrder } from '@kh-tech/shared'
 import { assetUrl, categoryLabel, content, externalUrl, platformLabel } from '../lib/content'
-import Lightbox from '../components/Lightbox.vue'
+import LazyImage from '../components/LazyImage.vue'
+
+// The lightbox is only needed after a gallery click, so it ships as its
+// own chunk (loaded manually rather than via defineAsyncComponent, which
+// would pull extra runtime into the main bundle); hovering/focusing a
+// gallery image warms it up in advance.
+const Lightbox = shallowRef<Component | null>(null)
+let lightboxLoading: Promise<void> | null = null
+function loadLightbox() {
+  lightboxLoading ??= import('../components/Lightbox.vue').then((m) => { Lightbox.value = m.default })
+  return lightboxLoading
+}
 
 const route = useRoute()
 const sorted = computed(() => byOrder(content.projects))
@@ -18,7 +29,7 @@ const nextProject = computed(() =>
 
 const lightboxOpen = ref(false)
 const lightboxIndex = ref(0)
-function openLightbox(i: number) { lightboxIndex.value = i; lightboxOpen.value = true }
+function openLightbox(i: number) { lightboxIndex.value = i; lightboxOpen.value = true; void loadLightbox() }
 const story = computed(() => project.value ? [
   { title: 'The challenge', body: project.value.challenge },
   { title: 'Our approach', body: project.value.approach },
@@ -61,8 +72,12 @@ const failedGallery = ref<Set<string>>(new Set())
     </header>
 
     <figure class="card mt-12 overflow-hidden">
-      <img v-if="project.cover && !coverFailed" :src="assetUrl(project.cover)" :alt="project.coverAlt"
-        class="aspect-[3/2] w-full object-cover sm:aspect-[16/8]" @error="coverFailed = true" />
+      <!-- Likely LCP element on this route: eager + fetchpriority high.
+           No <link rel=preload>: the cover is content/slug-driven, so it
+           is not known when the static HTML is built. -->
+      <LazyImage v-if="project.cover && !coverFailed" :src="assetUrl(project.cover)" :alt="project.coverAlt"
+        :width="1600" :height="800" priority
+        class="aspect-[3/2] w-full sm:aspect-[16/8]" @error="coverFailed = true" />
       <div v-else class="img-placeholder aspect-[3/2] w-full sm:aspect-[16/8]" aria-hidden="true">
         <AppIcon name="image" :size="44" :stroke-width="1.5" />
       </div>
@@ -119,14 +134,14 @@ const failedGallery = ref<Set<string>>(new Set())
       <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <figure v-for="(img, i) in project.gallery" :key="img.id" class="card card-hover group overflow-hidden">
           <button type="button" class="block w-full cursor-pointer" @click="openLightbox(i)"
+            @pointerenter="loadLightbox" @focus="loadLightbox"
             :aria-label="`Open larger view: ${img.caption || img.alt}`">
-            <span class="block overflow-hidden">
-              <img v-if="img.src && !failedGallery.has(img.id)" :src="assetUrl(img.src)" :alt="img.alt" loading="lazy"
-                class="aspect-[3/2] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                @error="failedGallery.add(img.id)" />
-              <span v-else class="img-placeholder aspect-[3/2] w-full" aria-hidden="true">
-                <AppIcon name="image" :size="36" :stroke-width="1.5" />
-              </span>
+            <LazyImage v-if="img.src && !failedGallery.has(img.id)" :src="assetUrl(img.src)" :alt="img.alt"
+              :width="1200" :height="800" class="aspect-[3/2] w-full"
+              img-class="transition-[opacity,transform] duration-300 group-hover:scale-[1.03]"
+              @error="failedGallery.add(img.id)" />
+            <span v-else class="img-placeholder aspect-[3/2] w-full" aria-hidden="true">
+              <AppIcon name="image" :size="36" :stroke-width="1.5" />
             </span>
           </button>
           <figcaption v-if="img.caption" class="border-t px-5 py-3.5 text-[0.9375rem] font-medium">{{ img.caption }}</figcaption>
@@ -145,6 +160,7 @@ const failedGallery = ref<Set<string>>(new Set())
       </RouterLink>
     </nav>
 
-    <Lightbox v-if="lightboxOpen" :images="project.gallery" v-model:index="lightboxIndex" @close="lightboxOpen = false" />
+    <component :is="Lightbox" v-if="lightboxOpen && Lightbox" :images="project.gallery"
+      v-model:index="lightboxIndex" @close="lightboxOpen = false" />
   </article>
 </template>
