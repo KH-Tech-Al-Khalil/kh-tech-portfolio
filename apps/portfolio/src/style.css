@@ -9,10 +9,15 @@
 }
 
 /* ---------------------------------------------------------------------------
-   KH-TECH design tokens — brand blue/cyan drawn from the circuit-K logo.
-   Solid surfaces, hairline borders, restrained radii. --accent-hue (set from
-   content.theme by lib/theme.ts) may only tint subtle details; the brand
-   tokens below are fixed so the identity never drifts into purple/magenta.
+   KH-TECH design tokens. Solid surfaces, hairline borders, restrained radii.
+   The whole accent palette derives from --accent-hue (content.theme.accentHue,
+   set pre-paint by the inline script in index.html and reconciled by
+   lib/theme.ts), so changing the hue in the dashboard re-themes the site.
+   Lightness/chroma are fixed per mode (oklch keeps perceived lightness even
+   across hues); the values were contrast-checked across all 360 hues:
+   light accent ≥5.47:1, solid/white ≥5.56:1, accent-2 ≥4.01:1;
+   dark accent ≥8.22:1, solid/white ≥4.92:1, accent-2 ≥9.20:1.
+   Note: oklch hue angles differ from HSL hue angles for the same number.
 --------------------------------------------------------------------------- */
 :root {
   --accent-hue: 258;
@@ -23,14 +28,16 @@
   --border-strong: #cbd5e4;
   --text: #0b1220;
   --muted: #55617a;
-  --accent: #2456d6;          /* brand blue — text, links, marks */
-  --accent-2: #0e9bb8;        /* cyan — small marks & underlines only */
-  --accent-solid: #2456d6;    /* filled buttons (white text) */
-  --accent-solid-hover: #1b44ac;
-  --accent-soft: rgb(36 86 214 / 0.08);
-  --hue-tint: hsl(var(--accent-hue) 70% 55% / 0.05);
+  --accent: oklch(0.46 0.15 var(--accent-hue));            /* text, links, marks */
+  --accent-2: oklch(0.55 0.13 calc(var(--accent-hue) + 40)); /* small marks & underlines only */
+  --accent-solid: oklch(0.47 0.15 var(--accent-hue));      /* filled buttons (white text) */
+  --accent-solid-hover: oklch(0.41 0.15 var(--accent-hue));
+  --accent-soft: oklch(0.46 0.15 var(--accent-hue) / 0.09);
+  --hue-tint: oklch(0.6 0.13 var(--accent-hue) / 0.06);
+  /* Accent for use on always-dark panels (CTA, lightbox) in either mode. */
+  --accent-on-dark: oklch(0.78 0.11 calc(var(--accent-hue) + 40));
   --grid-line: rgb(11 18 32 / 0.055);
-  --tint: rgb(36 86 214 / 0.07);
+  --tint: oklch(0.46 0.15 var(--accent-hue) / 0.07);
   --header-bg: rgb(247 248 250 / 0.88);
   --shadow: 0 1px 2px rgb(2 6 17 / 0.06), 0 12px 32px -16px rgb(2 6 17 / 0.18);
   --shadow-hover: 0 1px 2px rgb(2 6 17 / 0.06), 0 18px 40px -18px rgb(2 6 17 / 0.24);
@@ -46,14 +53,14 @@
   --border-strong: rgb(255 255 255 / 0.2);
   --text: #edf2fb;
   --muted: #9aa8c2;
-  --accent: #6b97ff;
-  --accent-2: #35c6e8;
-  --accent-solid: #2f62d8;
-  --accent-solid-hover: #2456d6;
-  --accent-soft: rgb(107 151 255 / 0.12);
-  --hue-tint: hsl(var(--accent-hue) 70% 65% / 0.05);
+  --accent: oklch(0.75 0.12 var(--accent-hue));
+  --accent-2: oklch(0.78 0.11 calc(var(--accent-hue) + 40));
+  --accent-solid: oklch(0.5 0.15 var(--accent-hue));
+  --accent-solid-hover: oklch(0.44 0.15 var(--accent-hue));
+  --accent-soft: oklch(0.75 0.12 var(--accent-hue) / 0.12);
+  --hue-tint: oklch(0.7 0.12 var(--accent-hue) / 0.06);
   --grid-line: rgb(237 242 251 / 0.05);
-  --tint: rgb(107 151 255 / 0.09);
+  --tint: oklch(0.75 0.12 var(--accent-hue) / 0.09);
   --header-bg: rgb(7 11 20 / 0.88);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.55);
   --shadow-hover: 0 1px 2px rgb(0 0 0 / 0.4), 0 22px 44px -18px rgb(0 0 0 / 0.65);
@@ -238,7 +245,7 @@
     text-decoration: none;
     transition: border-color 200ms ease, transform 200ms ease;
   }
-  .btn-ghost-dark:hover { border-color: #35c6e8; transform: translateY(-1px); }
+  .btn-ghost-dark:hover { border-color: var(--accent-on-dark); transform: translateY(-1px); }
 
   .btn-sm { padding: 0.5rem 1rem; font-size: 0.9375rem; }
 
@@ -393,6 +400,27 @@
   .dark .cta-panel { background: #0c1322; border-color: var(--border); }
   .cta-panel .muted { color: #9aa8c2; }
   .cta-panel .eyebrow { color: #9aa8c2; }
+  .cta-panel .eyebrow::before { background: var(--accent-on-dark); }
+  .cta-panel .accent-on-dark { color: var(--accent-on-dark); }
+
+  /* Initials avatar tinted by the member's own hue (--member-hue). */
+  .initials-avatar {
+    background: oklch(0.55 0.13 var(--member-hue, 210) / 0.14);
+    color: oklch(0.42 0.14 var(--member-hue, 210));
+  }
+  .dark .initials-avatar {
+    background: oklch(0.7 0.12 var(--member-hue, 210) / 0.16);
+    color: oklch(0.82 0.1 var(--member-hue, 210));
+  }
+
+  /* Placeholder shown when a cover/gallery image is missing or fails. */
+  .img-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
 }
 
 .skip-link {
