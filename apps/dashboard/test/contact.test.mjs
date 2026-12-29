@@ -161,7 +161,7 @@ const valid = (extra = {}) => ({
     const throwing = { ...deps(), fetchFn: async () => { throw new Error('network') } }
     const res2 = await contact.handleContact(post(valid()), env, throwing)
     assert.equal(res2.status, 502)
-    assert.equal((await res2.json()).detail, 'provider-network')
+    assert.equal((await res2.json()).detail, 'provider-network-Error')
   } finally {
     console.error = origError
   }
