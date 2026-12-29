@@ -301,11 +301,11 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
 {
   for (const p of ['/login', '/auth/login', '/auth/logout', '/manifest.webmanifest', '/favicon.ico',
     '/icons/icon-1024.png', '/icons/maskable-1024.png', '/icons/apple-touch-icon.png',
-    '/api/license/activate', '/api/license/validate', '/api/license/public-key']) {
+    '/api/license/activate', '/api/license/validate', '/api/license/public-key', '/api/contact']) {
     assert.equal(gate.isPublicPath(p), true, p)
   }
   for (const p of ['/icons/', '/icons/evil.png', '/icons/icon-1024.png/extra', '/icons/../index.html',
-    '/api/license/', '/api/license/admin', '/api/license/activate/extra', '/api/admin/licenses',
+    '/api/license/', '/api/license/admin', '/api/license/activate/extra', '/api/admin/licenses', '/api/contact/extra', '/api/contactx',
     '/auth/evil', '/login/extra', '/%2e%2e/index.html', '/icons/%69con-1024.png',
     '/icons\\icon-1024.png', '/api/license/%61ctivate', '/manifest.webmanifest%00', '/INDEX.HTML', '/']) {
     assert.equal(gate.isPublicPath(p), false, p)
