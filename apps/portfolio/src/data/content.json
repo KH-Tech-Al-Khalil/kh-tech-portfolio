@@ -71,7 +71,7 @@
     ]
   },
   "theme": {
-    "defaultMode": "system",
+    "defaultMode": "light",
     "accentHue": 258
   },
   "services": [
