@@ -19,7 +19,8 @@ import HelpSection from './sections/HelpSection.vue'
 import { loadContent } from './lib/github'
 import { SECTIONS } from './lib/helpers'
 import {
-  askConfirm, confirmState, dashTheme, errors, githubConfigured, goSection, isDirty, isOwner, publishFlow,
+  askConfirm, confirmState, dashTheme, errors, githubConfigured, goSection,
+  hasUnpublishedWork, isDirty, isOwner, publishFlow,
   refreshLogin, replaceContent, siteUrl, startAutosave, state, toast, toasts, toggleDashTheme,
 } from './lib/store'
 
@@ -45,6 +46,7 @@ watch(() => state.content.theme.accentHue, (hue) => {
 }, { immediate: true })
 
 const savedLabel = computed(() => {
+  if (state.draftSaveFailed) return 'Draft save failed on this device'
   if (!state.draftSavedAt) return 'No draft saved yet'
   const d = new Date(state.draftSavedAt)
   return `Draft saved ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
@@ -100,9 +102,11 @@ function dismissToast(id: number) {
 
 async function quickLoad() {
   if (!githubConfigured.value) { goSection('publish'); toast('info', 'Add your GitHub token first, then load.'); return }
-  if (isDirty.value && !(await askConfirm({
+  if (hasUnpublishedWork.value && !(await askConfirm({
     title: 'Replace editor with GitHub version?',
-    message: 'You have unpublished changes. Loading will replace the editor content.',
+    message: state.snapshot
+      ? 'You have unpublished changes. Loading will replace the editor content and overwrite the autosaved draft.'
+      : 'The editor has not been loaded from GitHub yet, and its current content (draft/import/seed edits) differs from seed. Loading will replace it and overwrite the autosaved draft.',
     confirmLabel: 'Load from GitHub', danger: true,
   }))) return
   state.busy = 'Loading from GitHub…'
@@ -123,6 +127,11 @@ const showLogout = typeof window !== 'undefined'
   && !window.location.hostname.endsWith('github.io')
 
 async function logout() {
+  if (!(await askConfirm({
+    title: 'Log out?',
+    message: 'This clears the sign-in cookie, the stored GitHub token and the autosaved draft on this device. Publish or export first if you have unpublished work.',
+    confirmLabel: 'Log out', danger: true,
+  }))) return
   try {
     await fetch('/auth/logout', { method: 'POST', headers: { Accept: 'application/json' } })
   } catch { /* cookie may already be gone; go to login either way */ }
@@ -145,13 +154,28 @@ async function logout() {
 
 async function quickPublish() {
   if (!githubConfigured.value || errors.value.length) { goSection('publish'); return }
+  // Verify identity BEFORE the confirm so the dialog (direct vs
+  // submit-for-review) matches what will actually happen — a member
+  // whose identity has not resolved yet must never see "Publish".
+  try { await refreshLogin() } catch {
+    state.githubLogin = ''
+    toast('error', 'Could not verify your GitHub identity, so publishing was refused. Check the token and your connection, then retry.')
+    return
+  }
+  const warnings: string[] = []
+  if (!state.snapshot) {
+    warnings.push('You have not loaded the live content from GitHub in this session, so there is no diff baseline — publishing overwrites the live content.json with exactly what is in the editor.')
+  } else if (!isDirty.value && !isPrMode.value) {
+    warnings.push('The editor matches the loaded/published version, so this creates a commit with no content change (it does re-trigger the site redeploy).')
+  }
+  const warningText = warnings.length ? ` ${warnings.join(' ')}` : ''
   if (!(await askConfirm(isPrMode.value ? {
     title: 'Submit for review?',
-    message: `Commits your changes to your branch and opens a pull request into ${state.github.branch} for the owner to review and merge. The live site updates only after the merge.`,
+    message: `Commits your changes to your branch and opens a pull request into ${state.github.branch} for the owner to review and merge. The live site updates only after the merge.${warningText}`,
     confirmLabel: 'Submit for review',
   } : {
     title: 'Publish to GitHub?',
-    message: `Commits content.json to ${state.github.owner}/${state.github.repo} (${state.github.branch}) and triggers the Pages redeploy. Use Publish / GitHub to review the diff and commit message first.`,
+    message: `Commits content.json to ${state.github.owner}/${state.github.repo} (${state.github.branch}) and triggers the Pages redeploy. Use Publish / GitHub to review the diff and commit message first.${warningText}`,
     confirmLabel: 'Publish',
   }))) return
   state.busy = isPrMode.value ? 'Submitting for review…' : 'Publishing…'
@@ -160,7 +184,7 @@ async function quickPublish() {
     if (result.mode === 'pull-request' && result.pr) {
       toast('success', `Submitted for review — pull request #${result.pr.number} awaiting the owner's merge.`)
     } else {
-      toast('success', 'Published! GitHub Pages is redeploying.')
+      toast('success', 'Committed to GitHub. Pages redeploys automatically — if the live site does not update, check the repo Actions tab.')
     }
   } catch (err) { toast('error', err instanceof Error ? err.message : 'Publish failed.') }
   finally { state.busy = '' }
@@ -218,8 +242,8 @@ async function quickPublish() {
         <h1 class="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em] sm:text-base">
           {{ sectionLabel }}
           <span class="ml-2 hidden items-center gap-1.5 text-xs font-normal text-muted sm:inline-flex">
-            <span class="inline-block h-2 w-2 rounded-full" :class="isDirty ? 'bg-amber-400' : 'bg-emerald-400'" />
-            {{ isDirty ? 'Unsaved vs published' : savedLabel }}
+            <span class="inline-block h-2 w-2 rounded-full" :class="isDirty || !state.snapshot ? 'bg-amber-400' : 'bg-emerald-400'" />
+            {{ isDirty ? 'Unpublished changes' : !state.snapshot ? 'Not loaded from GitHub yet' : state.snapshotKind === 'submitted' ? 'Submitted for review (not live yet)' : savedLabel }}
           </span>
         </h1>
         <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener"
@@ -269,7 +293,7 @@ async function quickPublish() {
         </section>
         <HelpSection v-else-if="state.section === 'help'" />
         <footer class="mt-8 pb-4 text-center text-xs text-muted">
-          KH-TECH dashboard · edits autosave locally · publish commits to {{ state.github.owner }}/{{ state.github.repo }}
+          KH-TECH dashboard · edits autosave locally · publishing uses {{ state.github.owner }}/{{ state.github.repo }}
         </footer>
       </main>
     </div>

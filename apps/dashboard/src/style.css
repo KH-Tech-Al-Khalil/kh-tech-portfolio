@@ -125,14 +125,11 @@ header.glass {
 .toast-stack .glass,
 .pwa-update-banner.glass { box-shadow: var(--shadow-pop); }
 
-/* Portfolio-content preview only (Site / Theme sections): shows the
-   gradient the live site will render. Dashboard chrome never uses it. */
-.gradient-text {
-  background: linear-gradient(92deg, hsl(var(--accent-hue) 90% 62%), hsl(calc(var(--accent-hue) + 70) 90% 60%));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+/* Portfolio-content preview only (Site hero preview): the solid accent
+   color the live site derives from --accent-hue (OKLCH formulas, same
+   as the Theme section preview). Dashboard chrome never uses it. */
+.gradient-text { color: oklch(0.46 0.15 var(--accent-hue)); }
+.dark .gradient-text { color: oklch(0.75 0.12 var(--accent-hue)); }
 
 .btn-accent {
   background: var(--accent-solid);
