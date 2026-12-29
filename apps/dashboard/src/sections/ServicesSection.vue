@@ -22,13 +22,13 @@ const c = useCollection(() => state.content.services, {
   <CollectionShell title="Services" subtitle="What KH-TECH offers. Order here is the order on the site."
     v-model:search="c.search.value" add-label="Add service" empty-text="No services match. Add one to get started."
     :count="state.content.services.length" :filtered-count="c.filtered.value.length" @add="c.add">
-    <ItemCard v-for="{ item: s, index: i } in c.filtered.value" :key="s.id"
+    <ItemCard v-for="({ item: s, index: i }, pos) in c.filtered.value" :key="s.id"
       :title="s.title" :subtitle="s.description" :badge="s.track"
-      :open="c.openId.value === s.id" :is-first="i === 0" :is-last="i === state.content.services.length - 1"
+      :open="c.openId.value === s.id" :is-first="pos === 0" :is-last="pos === c.filtered.value.length - 1"
       @toggle="c.toggle(s.id)" @up="c.move(i, -1)" @down="c.move(i, 1)" @duplicate="c.duplicate(i)" @remove="c.remove(i)">
       <div class="grid gap-4 sm:grid-cols-2">
         <TextField v-model="s.title" label="Title" :error="issueFor(`services[${i}].title`)" />
-        <SelectField v-model="s.track" label="Track" :options="[
+        <SelectField v-model="s.track" label="Track" hint="Shown as the service category label on the home page." :options="[
           { value: 'design', label: 'Design' }, { value: 'frontend', label: 'Front-end' }, { value: 'both', label: 'Both' }]" />
         <div class="sm:col-span-2">
           <span class="mb-1.5 block text-[13px] font-medium text-ink">Icon</span>
@@ -40,7 +40,8 @@ const c = useCollection(() => state.content.services, {
               <AppIcon :name="v" :size="20" />
             </button>
           </div>
-          <p class="mt-1.5 text-xs text-muted">Selected: <span class="font-mono">{{ s.icon }}</span> — rendered on the site exactly as shown.</p>
+          <p v-if="SERVICE_ICONS.includes(s.icon as never)" class="mt-1.5 text-xs text-muted">Selected: <span class="font-mono">{{ s.icon }}</span> — rendered on the site exactly as shown.</p>
+          <p v-else class="mt-1.5 text-xs text-amber-600 dark:text-amber-400">Stored icon <span class="font-mono">{{ s.icon }}</span> is not in the icon set — the site falls back to a generic icon. Pick one above to fix it.</p>
         </div>
         <TextAreaField v-model="s.description" label="Description" :rows="3" class="sm:col-span-2" :error="issueFor(`services[${i}].description`)" />
         <ListEditor v-model="s.points" label="Bullet points" class="sm:col-span-2" placeholder="Add a point…" />

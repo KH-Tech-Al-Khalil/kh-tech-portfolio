@@ -7,8 +7,10 @@ import ToggleField from '../components/ToggleField.vue'
 import ListEditor from '../components/ListEditor.vue'
 import PairListEditor from '../components/PairListEditor.vue'
 import SocialsEditor from '../components/SocialsEditor.vue'
+import { computed } from 'vue'
 import { issueFor, state } from '../lib/store'
-const site = state.content.site
+// Computed: Load/import/reset replaces state.content wholesale.
+const site = computed(() => state.content.site)
 </script>
 <template>
   <div class="space-y-4">
@@ -16,11 +18,11 @@ const site = state.content.site
       <div class="grid gap-4 sm:grid-cols-2">
         <TextField v-model="site.brandName" label="Brand name" placeholder="KH" :error="issueFor('site.brandName')" />
         <TextField v-model="site.brandSuffix" label="Brand suffix" placeholder="TECH" />
-        <ImageField v-model="site.logo" label="Logo" hint="Shown in the portfolio header and footer. Clear it to fall back to the gradient initial mark." class="sm:col-span-2" />
-        <TextField v-model="site.tagline" label="Tagline" class="sm:col-span-2" />
+        <ImageField v-model="site.logo" label="Logo" :error="issueFor('site.logo')" hint="Shown in the portfolio header, footer and hero. Clear it to fall back to the solid initial mark." class="sm:col-span-2" />
+        <TextField v-model="site.tagline" label="Tagline" hint="Shown in the footer and the hero side panel." class="sm:col-span-2" />
         <TextField v-model="site.heroEyebrow" label="Hero eyebrow (small line above headline)" class="sm:col-span-2" />
         <TextField v-model="site.heroTitleTop" label="Hero headline — top line" :error="issueFor('site.heroTitleTop')" />
-        <TextField v-model="site.heroTitleAccent" label="Hero headline — gradient accent" />
+        <TextField v-model="site.heroTitleAccent" label="Hero headline — accent-colored words" />
         <TextField v-model="site.heroTitleBottom" label="Hero headline — bottom line" class="sm:col-span-2" />
         <TextAreaField v-model="site.heroLead" label="Hero lead paragraph" :rows="4" class="sm:col-span-2" />
       </div>
@@ -40,7 +42,7 @@ const site = state.content.site
         <TextField v-model="site.phone" label="Phone" type="tel" placeholder="+963 …" />
         <TextField v-model="site.location" label="Location" class="sm:col-span-2" />
         <TextField v-model="site.availability" label="Availability text" placeholder="Available for new projects — Q1 2027" />
-        <ToggleField v-model="site.availabilityOpen" label="Open for work" hint="Shows the green availability dot." />
+        <ToggleField v-model="site.availabilityOpen" label="Open for work" hint="Shows the green dot next to the availability text. The text itself is shown either way." />
         <TextField v-model="site.footerNote" label="Footer note" class="sm:col-span-2" />
       </div>
     </SectionCard>
@@ -48,13 +50,13 @@ const site = state.content.site
     <SectionCard title="Stats, clients & marquee">
       <div class="space-y-5">
         <PairListEditor v-model="site.stats" label="Stats" value-label="e.g. 100%" item-label="e.g. Responsive builds" />
-        <ListEditor v-model="site.clients" label="Clients" placeholder="Add a client name…" hint="Leave empty to hide the client list." />
+        <ListEditor v-model="site.clients" label="Clients" placeholder="Add a client name…" hint="Shown as a client strip on the portfolio home page. Leave empty to hide the client list." />
         <ListEditor v-model="site.marquee" label="Marquee items" placeholder="Add a skill/tool…" hint="Scrolling strip under the hero." />
       </div>
     </SectionCard>
 
-    <SectionCard title="Social links" subtitle="Leave blank to hide a network.">
-      <SocialsEditor :model-value="site.socials" />
+    <SectionCard title="Social links" subtitle="Full https:// URLs only. Leave blank to hide a network.">
+      <SocialsEditor :model-value="site.socials" base-path="site" />
     </SectionCard>
   </div>
 </template>

@@ -20,9 +20,9 @@ const c = useCollection(() => state.content.testimonials, {
   <CollectionShell title="Testimonials" subtitle="Client quotes shown on the site."
     v-model:search="c.search.value" add-label="Add testimonial" empty-text="No testimonials match."
     :count="state.content.testimonials.length" :filtered-count="c.filtered.value.length" @add="c.add">
-    <ItemCard v-for="{ item: t, index: i } in c.filtered.value" :key="t.id"
+    <ItemCard v-for="({ item: t, index: i }, pos) in c.filtered.value" :key="t.id"
       :title="t.name" :subtitle="t.quote" :badge="t.rating ? `${t.rating}/5` : 'no rating'" :badge-icon="t.rating ? 'star' : undefined"
-      :open="c.openId.value === t.id" :is-first="i === 0" :is-last="i === state.content.testimonials.length - 1"
+      :open="c.openId.value === t.id" :is-first="pos === 0" :is-last="pos === c.filtered.value.length - 1"
       @toggle="c.toggle(t.id)" @up="c.move(i, -1)" @down="c.move(i, 1)" @duplicate="c.duplicate(i)" @remove="c.remove(i)">
       <div class="grid gap-4 sm:grid-cols-2">
         <TextAreaField v-model="t.quote" label="Quote" :rows="4" class="sm:col-span-2" :error="issueFor(`testimonials[${i}].quote`)" />
@@ -36,10 +36,10 @@ const c = useCollection(() => state.content.testimonials, {
               class="flex h-11 w-11 items-center justify-center rounded-[9px] leading-none transition-colors hover:bg-surface-2"
               :class="n <= t.rating ? 'text-amber-400' : 'text-muted'" :aria-label="`${n} star${n > 1 ? 's' : ''}`"
               @click="t.rating = t.rating === n ? 0 : n"><AppIcon name="star" :size="22" :filled="n <= t.rating" /></button>
-            <span class="ml-2 text-xs text-muted">{{ t.rating ? `${t.rating}/5` : 'No rating shown' }}</span>
+            <span class="ml-2 text-xs text-muted">{{ t.rating ? `${t.rating}/5 — tap the same star again to clear` : 'No rating shown' }}</span>
           </div>
         </div>
-        <ImageField v-model="t.avatar" label="Avatar" subdir="testimonials" class="sm:col-span-2" hint="Optional. Leave empty for initials." />
+        <ImageField v-model="t.avatar" label="Avatar" subdir="testimonials" class="sm:col-span-2" :error="issueFor(`testimonials[${i}].avatar`)" hint="Optional. Leave empty to show no avatar (initials are not shown for testimonials)." />
       </div>
     </ItemCard>
   </CollectionShell>

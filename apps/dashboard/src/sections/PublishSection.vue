@@ -5,10 +5,11 @@ import type { PortfolioContent } from '@kh-tech/shared'
 import SectionCard from '../components/SectionCard.vue'
 import TeamAccessCard from '../components/TeamAccessCard.vue'
 import TextField from '../components/TextField.vue'
-import { loadContent, memberBranchName, testConnection } from '../lib/github'
+import { effectivePublishMode, loadContent, memberBranchName, testConnection } from '../lib/github'
 import { sectionForPath } from '../lib/helpers'
 import {
-  askConfirm, copyJson, errors, exportJson, githubConfigured, goSection, importJsonFile,
+  askConfirm, copyJson, errors, exportJson, githubConfigured, goSection,
+  hasUnpublishedWork, importJsonFile,
   isDirty, isMember, publishFlow, refreshLogin, replaceContent, siteUrl, state, toast, warnings,
 } from '../lib/store'
 
@@ -41,8 +42,20 @@ const diffSummary = computed<string[]>(() => {
     const removed = a.filter((x) => !bIds.has(x.id)).length
     const changed = b.filter((x) => aIds.has(x.id) &&
       JSON.stringify(x) !== JSON.stringify(a.find((y) => y.id === x.id))).length
+    // Distinguish a pure reorder (only `order` fields differ) from edits.
+    const stripOrder = (items: { id: string }[]) => JSON.stringify(
+      items.map((x) => {
+        const rest: Record<string, unknown> = { ...(x as Record<string, unknown>) }
+        delete rest.order
+        return rest
+      }).sort((m, n) => String(m.id).localeCompare(String(n.id))),
+    )
+    const reordered = !added && !removed && changed > 0
+      && stripOrder(a) === stripOrder(b)
     if (added || removed || changed) {
-      lines.push(`${label}: ${[added && `${added} added`, removed && `${removed} removed`, changed && `${changed} edited`].filter(Boolean).join(', ')}`)
+      lines.push(reordered
+        ? `${label}: reordered`
+        : `${label}: ${[added && `${added} added`, removed && `${removed} removed`, changed && `${changed} edited`].filter(Boolean).join(', ')}`)
     }
   }
   return lines.length ? lines : ['No changes vs the loaded version.']
@@ -58,7 +71,7 @@ async function run(label: string, fn: () => Promise<void>) {
   } finally { state.busy = '' }
 }
 
-const isPrMode = computed(() => state.github.publishMode === 'pull-request')
+const isPrMode = computed(() => effectivePublishMode(state.githubLogin, state.github.publishMode) === 'pull-request')
 const memberBranch = computed(() => state.githubLogin ? memberBranchName(state.githubLogin) : '')
 
 // Resolve the connected login (PR-mode identity + owner-only Team access
@@ -98,9 +111,11 @@ const doTest = () => run('Testing connection…', async () => {
 })
 
 const doLoad = () => run('Loading from GitHub…', async () => {
-  if (isDirty.value && !(await askConfirm({
+  if (hasUnpublishedWork.value && !(await askConfirm({
     title: 'Replace editor with GitHub version?',
-    message: 'You have unpublished changes. Loading from GitHub will replace the editor content (your draft autosave will be overwritten).',
+    message: state.snapshot
+      ? 'You have unpublished changes. Loading from GitHub will replace the editor content (your draft autosave will be overwritten).'
+      : 'The editor has not been loaded from GitHub yet, and its current content (draft/import/seed edits) differs from seed. Loading will replace it and overwrite the autosaved draft.',
     confirmLabel: 'Load from GitHub', danger: true,
   }))) return
   const { content, sha } = await loadContent(state.github)
@@ -119,13 +134,20 @@ const doPublish = () => run(isPrMode.value ? 'Submitting for review…' : 'Publi
     state.githubLogin = ''
     throw new Error('Could not verify your GitHub identity, so publishing was refused. Check the token and your connection, then retry.')
   }
+  const publishWarnings: string[] = []
+  if (!state.snapshot) {
+    publishWarnings.push('No loaded baseline: you have not loaded the live content in this session, so publishing overwrites the live content.json with exactly what is in the editor.')
+  } else if (!isDirty.value && !isPrMode.value) {
+    publishWarnings.push('No content changes vs the loaded/published version — this creates a commit with no content change (it does re-trigger the redeploy).')
+  }
+  const warningText = publishWarnings.length ? ` ${publishWarnings.join(' ')}` : ''
   if (!(await askConfirm(isPrMode.value ? {
     title: 'Submit for review?',
-    message: `This commits your changes to your branch (${memberBranch.value || 'content/<your-login>'}) and opens a pull request into ${state.github.branch}. The owner reviews and merges it — the live site updates only after the merge.`,
+    message: `This commits your changes to your branch (${memberBranch.value || 'content/<your-login>'}) and opens a pull request into ${state.github.branch}. The owner reviews and merges it — the live site updates only after the merge and the following redeploy.${warningText}`,
     confirmLabel: 'Submit for review',
   } : {
     title: 'Publish to GitHub?',
-    message: `This commits content.json to ${state.github.owner}/${state.github.repo} (${state.github.branch}) and triggers the GitHub Pages redeploy. The live site updates in a minute or two.`,
+    message: `This commits content.json to ${state.github.owner}/${state.github.repo} (${state.github.branch}) and triggers the GitHub Pages redeploy. The commit is immediate; the live site updates once the deploy finishes.${warningText}`,
     confirmLabel: 'Publish',
   }))) return
   const result = await publishFlow(commitMessage.value)
@@ -136,8 +158,8 @@ const doPublish = () => run(isPrMode.value ? 'Submitting for review…' : 'Publi
       : `Pull request #${result.pr.number} updated with your latest changes — awaiting review. The live site updates after the owner merges it.`
     toast('success', `Submitted for review (PR #${result.pr.number}).`)
   } else {
-    status.value = 'Published! GitHub Pages is redeploying automatically — the live site updates shortly.'
-    toast('success', 'Published to GitHub. Pages redeploy in progress.')
+    status.value = 'Committed to GitHub. GitHub Pages is redeploying automatically — the live site updates when the deploy finishes. If it does not, check the repo Actions tab for a failed deploy.'
+    toast('success', 'Committed to GitHub. Pages redeploy in progress.')
   }
 })
 
@@ -171,7 +193,7 @@ function onImport(e: Event) {
         <TextField v-model="state.github.contentPath" label="Content path" :readonly="isMember"
           :hint="isMember ? 'Locked for team members.' : 'Leave as-is unless you moved content.json.'" />
         <TextField v-model="state.github.imagesDir" label="Images directory" class="sm:col-span-2" :readonly="isMember"
-          :hint="isMember ? 'Locked for team members. Your uploads are committed to your branch.' : 'Uploaded images are committed here and served as /images/…'" />
+          :hint="isMember ? 'Locked for team members. Your uploads are committed to your branch.' : 'Uploaded images are committed here. The folder must be inside a public/ directory — everything after public/ is the served path (default: /images/…).'" />
         <div class="sm:col-span-2">
           <p class="mb-2 text-sm font-semibold">Publish mode</p>
           <div class="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Publish mode">
@@ -216,7 +238,7 @@ function onImport(e: Event) {
         <button type="button" class="btn-secondary px-4 py-2"
           :disabled="!!state.busy || !githubConfigured" @click="doLoad"><span class="inline-flex items-center gap-1.5"><AppIcon name="download" :size="16" />Load from GitHub</span></button>
         <span v-if="!githubConfigured" class="text-xs text-muted">Add a token above to enable load / publish / uploads (owner/repository are already preset).</span>
-        <span v-else class="chip"><AppIcon name="check" :size="13" />Token configured</span>
+        <span v-else class="chip"><AppIcon name="check" :size="13" />{{ state.githubLogin ? `Token configured — @${state.githubLogin}` : 'Token entered (identity not verified yet)' }}</span>
       </div>
     </SectionCard>
 
@@ -269,7 +291,7 @@ function onImport(e: Event) {
         </label>
         <button type="button" class="btn-secondary px-4 py-2" @click="copyJson"><span class="inline-flex items-center gap-1.5"><AppIcon name="copy" :size="15" />Copy JSON to clipboard</span></button>
       </div>
-      <p class="mt-3 text-sm text-muted">Imports are normalized and validated before replacing the editor content; you'll be asked to confirm.</p>
+      <p class="mt-3 text-sm text-muted">Imports are normalized and validated before replacing the editor content; you'll be asked to confirm. Unknown fields are dropped (you will be told which).</p>
     </SectionCard>
   </div>
 </template>

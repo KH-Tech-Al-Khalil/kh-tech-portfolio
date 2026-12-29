@@ -47,8 +47,16 @@ const visible = computed(() => c.filtered.value.filter(({ item }) =>
   (!featuredOnly.value || item.featured),
 ))
 
-// Auto-slug: keep slug following the title until the user edits it manually.
-const slugTouched = ref<Record<string, boolean>>({})
+/*
+ * Auto-slug ONLY for brand-new projects (empty slug). Existing projects
+ * keep their slug when the title changes — the slug is the public URL
+ * (/work/<slug>), and silently rewriting it would break shared links.
+ * (The previous watcher rewrote every untouched slug on any title edit,
+ * destroying custom slugs.)
+ */
+const slugTouched = ref<Record<string, boolean>>(
+  Object.fromEntries(state.content.projects.filter((p) => p.slug).map((p) => [p.id, true])),
+)
 watch(
   () => state.content.projects.map((p) => p.title),
   () => {
@@ -59,12 +67,21 @@ watch(
 )
 function onSlugInput(p: Project, v: string) {
   slugTouched.value[p.id] = true
-  p.slug = slugify(v) || v
+  // Keep what the user typed (lowercased, spaces to hyphens) so editing
+  // a slug is not fought keystroke-by-keystroke; validation flags any
+  // remaining invalid characters before publishing.
+  p.slug = v.toLowerCase().replace(/\s+/g, '-')
+}
+function addProject() {
+  // A new project must be visible: clear filters that would hide it.
+  categoryFilter.value = 'all'
+  featuredOnly.value = false
+  c.add()
 }
 function slugHint(p: Project): string {
   const dup = state.content.projects.some((o) => o.id !== p.id && o.slug === p.slug && p.slug)
   if (dup) return 'This slug is already used by another project — slugs must be unique.'
-  return `URL: /work/${p.slug || '…'} — auto-generated from the title, editable.`
+  return `URL: /work/${p.slug || '…'} — lowercase letters, numbers and hyphens. Changing it changes the public URL.`
 }
 function duplicateProject(index: number) {
   c.duplicate(index)
@@ -72,9 +89,33 @@ function duplicateProject(index: number) {
   if (copy) {
     slugTouched.value[copy.id] = true
     copy.title = copy.title ? `${copy.title} (copy)` : copy.title
-    copy.slug = `${copy.slug || 'project'}-copy`
+    const base = `${copy.slug || 'project'}-copy`
+    let candidate = base
+    let n = 2
+    while (state.content.projects.some((o) => o.id !== copy.id && o.slug === candidate)) {
+      candidate = `${base}-${n++}`
+    }
+    copy.slug = candidate
     copy.gallery = copy.gallery.map((g) => ({ ...g, id: `${g.id}_copy_${Math.random().toString(36).slice(2, 6)}` }))
   }
+}
+function taxonomyWarning(p: Project): string {
+  const designOnly = p.category === 'uiux'
+  const mobile = p.category === 'mobile-app' || p.category === 'uiux-mobile'
+  const web = p.category === 'web-frontend' || p.category === 'uiux-web'
+  if (designOnly && p.platform !== 'figma' && p.platform !== 'other') {
+    return 'Check this combination: design-only work is usually Figma / UI design — a build platform suggests KH-TECH also built it.'
+  }
+  if (!designOnly && p.platform === 'figma') {
+    return 'Check this combination: Figma / UI design means no production build, but the project type says KH-TECH built it.'
+  }
+  if (mobile && (p.platform === 'vue' || p.platform === 'react')) {
+    return 'Check this combination: Vue/React are web platforms, but the project type is a mobile app (React Native / Flutter).'
+  }
+  if (web && (p.platform === 'react-native' || p.platform === 'flutter')) {
+    return 'Check this combination: React Native/Flutter are mobile platforms, but the project type is web front-end.'
+  }
+  return ''
 }
 function setCover(p: Project, img: GalleryImage) {
   p.cover = img.src
@@ -85,7 +126,7 @@ function setCover(p: Project, img: GalleryImage) {
 <template>
   <CollectionShell title="Projects" subtitle="Case studies with galleries. For each project, choose the project type (what KH-TECH did) and the platform / technology used. Order here is the work-grid order."
     v-model:search="c.search.value" add-label="Add project" empty-text="No projects match these filters."
-    :count="state.content.projects.length" :filtered-count="visible.length" @add="c.add">
+    :count="state.content.projects.length" :filtered-count="visible.length" @add="addProject">
     <template #filters>
       <select v-model="categoryFilter" class="field max-w-56" aria-label="Filter by project type">
         <option value="all">All project types</option>
@@ -96,14 +137,14 @@ function setCover(p: Project, img: GalleryImage) {
       </label>
     </template>
 
-    <ItemCard v-for="{ item: p, index: i } in visible" :key="p.id"
+    <ItemCard v-for="({ item: p, index: i }, pos) in visible" :key="p.id"
       :title="p.title" :subtitle="`${p.client || 'No client'} · ${p.year} · ${PROJECT_PLATFORM_LABELS[p.platform]} · ${p.gallery.length} gallery image(s)`"
       :badge="p.featured ? 'Featured' : PROJECT_CATEGORY_LABELS[p.category]" :badge-icon="p.featured ? 'star' : undefined"
-      :open="c.openId.value === p.id" :is-first="i === 0" :is-last="i === state.content.projects.length - 1"
+      :open="c.openId.value === p.id" :is-first="pos === 0" :is-last="pos === visible.length - 1"
       @toggle="c.toggle(p.id)" @up="c.move(i, -1)" @down="c.move(i, 1)" @duplicate="duplicateProject(i)" @remove="c.remove(i)">
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="glass-soft flex h-36 items-center justify-center overflow-hidden rounded-[10px] sm:col-span-2">
-          <img v-if="p.cover" :src="previewSrc(p.cover, siteUrl)" :alt="p.coverAlt || p.title" class="h-full w-full object-cover"
+          <img v-if="p.cover" :key="p.cover" :src="previewSrc(p.cover, siteUrl)" :alt="p.coverAlt || p.title" class="h-full w-full object-cover"
             @error="($event.target as HTMLImageElement).style.display = 'none'" />
           <span v-else class="flex flex-col items-center gap-1.5 text-sm text-muted"><AppIcon name="image" :size="26" />No cover image yet</span>
         </div>
@@ -117,8 +158,11 @@ function setCover(p: Project, img: GalleryImage) {
           :hint="PROJECT_CATEGORY_DESCRIPTIONS[p.category]" :error="issueFor(`projects[${i}].category`)" />
         <SelectField v-model="p.platform" label="Platform / technology" :options="[...PROJECT_PLATFORMS]"
           :hint="PROJECT_PLATFORM_DESCRIPTIONS[p.platform]" :error="issueFor(`projects[${i}].platform`)" />
+        <p v-if="taxonomyWarning(p)" class="rounded-[9px] border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400 sm:col-span-2" role="status">
+          {{ taxonomyWarning(p) }}
+        </p>
         <TextAreaField v-model="p.summary" label="Summary (card one-liner)" :rows="2" class="sm:col-span-2" :error="issueFor(`projects[${i}].summary`)" />
-        <ToggleField v-model="p.featured" label="Featured" hint="Shown in the home-page highlights." />
+        <ToggleField v-model="p.featured" label="Featured" hint="Shown in the home-page highlights. If none are featured, the first projects are shown instead." />
         <div />
         <ImageField v-model="p.cover" label="Cover image" subdir="projects" class="sm:col-span-2" :error="issueFor(`projects[${i}].cover`)" />
         <TextField v-model="p.coverAlt" label="Cover alt text" class="sm:col-span-2" :error="issueFor(`projects[${i}].coverAlt`)" />

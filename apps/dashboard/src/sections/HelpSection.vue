@@ -9,6 +9,7 @@ import { discardDraft, goSection, resetToSeed, siteUrl, state } from '../lib/sto
       <ol class="list-inside list-decimal space-y-2 text-sm leading-relaxed text-ink/90">
         <li>On GitHub, open <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens</strong>, then <strong>Generate new token</strong>.</li>
         <li>Name it something like <em>KH-TECH dashboard</em> and pick an expiry you're comfortable with (you can regenerate later).</li>
+        <li>Under <strong>Resource owner</strong>, select <strong>{{ state.github.owner }}</strong> (the organisation that owns the repository — not your personal account). If the organisation requires approval, the owner must approve the token request before it works.</li>
         <li>Under <strong>Repository access</strong>, choose <strong>Only select repositories</strong> and pick <strong>{{ state.github.owner }}/{{ state.github.repo }}</strong> (preset in Publish / GitHub — edit there only for a fork/rename).</li>
         <li>Under <strong>Permissions → Repository permissions</strong>, set <strong>Contents</strong> to <strong>Read and write</strong>. Team members publishing via pull request also set <strong>Pull requests</strong> to <strong>Read and write</strong>. Leave everything else as “No access”.</li>
         <li>Generate the token, copy it, and paste it into <button type="button" class="font-medium underline" @click="goSection('publish')">Publish / GitHub</button> in this dashboard.</li>
@@ -19,8 +20,8 @@ import { discardDraft, goSection, resetToSeed, siteUrl, state } from '../lib/sto
     <SectionCard title="How publishing works">
       <ol class="list-inside list-decimal space-y-2 text-sm leading-relaxed text-ink/90">
         <li>Edit anything — every change autosaves as a draft on this device.</li>
-        <li>Image uploads are committed to <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">{{ state.github.imagesDir }}</code> and referenced as <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">/images/…</code> (on your own branch in pull-request mode).</li>
-        <li><strong>Direct publish</strong> (owner) commits <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">{{ state.github.contentPath }}</code> straight to the <strong>{{ state.github.branch }}</strong> branch and GitHub Pages redeploys automatically.</li>
+        <li>Image uploads (PNG/JPG/WebP/GIF/AVIF, up to 10 MB; SVG is rejected) are committed to <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">{{ state.github.imagesDir }}</code> and referenced by their served path (everything after <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">public/</code>, e.g. <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">/images/…</code>) — on your own branch in pull-request mode, so they appear live only after the merge.</li>
+        <li><strong>Direct publish</strong> (owner) commits <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">{{ state.github.contentPath }}</code> straight to the <strong>{{ state.github.branch }}</strong> branch. The commit is immediate; the live site updates when the GitHub Pages deploy finishes — if it does not update, check the repository Actions tab.</li>
         <li><strong>Pull-request mode</strong> (team members) commits to your <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">content/&lt;your-login&gt;</code> branch and opens a pull request. The owner reviews and merges it — <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener" class="font-medium underline">the live site</a><span v-else>the live site</span> updates only after the merge.</li>
         <li>If someone else published in the meantime you'll get a conflict message — load from GitHub first, then re-apply and publish.</li>
       </ol>
@@ -55,12 +56,20 @@ import { discardDraft, goSection, resetToSeed, siteUrl, state } from '../lib/sto
 
     <SectionCard title="Team publishing (each member, own account)" subtitle="Never share the owner's token — every member publishes with their own.">
       <ol class="list-inside list-decimal space-y-2 text-sm leading-relaxed text-ink/90">
-        <li>The owner invites each member as a <strong>collaborator</strong> on the repository with <strong>Write</strong> access (GitHub → Settings → Collaborators) <strong>and</strong> adds their username under Publish / GitHub → <strong>Team access</strong> (owner only) — both are required to sign in to this dashboard.</li>
+        <li>The owner gives each member <strong>Write access</strong> to the repository (organisation membership or a collaborator invitation) <strong>and</strong> adds their personal username under Publish / GitHub → <strong>Team access</strong> (owner only) — both are required to sign in to this dashboard.</li>
         <li>Each member creates their <strong>own</strong> fine-grained token (steps above): this repository only, <strong>Contents + Pull requests: Read and write</strong>, with an expiry date.</li>
-        <li>On their own device they open this dashboard, choose <strong>Pull request</strong> mode in Publish / GitHub, paste their token, and press <strong>Test connection</strong> — it shows “Publishing as @their-login”.</li>
+        <li>On their own device they sign in to this dashboard with their token, then paste the same token in Publish / GitHub and press <strong>Test connection</strong> — a team member is automatically put in <strong>Pull request</strong> mode with locked repository settings, and it shows “Publishing as @their-login”.</li>
         <li><strong>Submit for review</strong> opens a pull request from <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">content/&lt;their-login&gt;</code>; the owner reviews and merges. Submitting again updates the same open pull request.</li>
-        <li>To remove a member, the owner removes them in <strong>Team access</strong> (sign-in stops within about a minute) and deletes them from Collaborators — everyone else is unaffected.</li>
+        <li>To remove a member, the owner removes them in <strong>Team access</strong> and saves (dashboard sign-in stops within about a minute) and removes their repository Write access — everyone else is unaffected.</li>
       </ol>
+    </SectionCard>
+
+    <SectionCard title="Portfolio theme vs dashboard theme">
+      <ul class="list-inside list-disc space-y-2 text-sm leading-relaxed text-ink/90">
+        <li><strong>Theme section</strong> edits the public portfolio: the accent hue (an OKLCH hue — red near 29°, green near 145°, blue near 258°) and the default mode for <strong>first-time visitors</strong>. Publish for it to reach the live site.</li>
+        <li>Visitors can switch light/dark with the portfolio's own toggle; their choice is remembered in their browser and overrides the default mode.</li>
+        <li>The <strong>sun/moon toggle in this dashboard's top bar</strong> only changes the dashboard's own appearance. It never changes the portfolio, and the Theme section never changes the dashboard.</li>
+      </ul>
     </SectionCard>
 
     <SectionCard title="Security">
@@ -68,7 +77,7 @@ import { discardDraft, goSection, resetToSeed, siteUrl, state } from '../lib/sto
         <li>Your own token is stored in two places on this device: in <strong>localStorage</strong> (the Publish / GitHub setting, sent only to <strong>api.github.com</strong> when you load, upload or publish) and in the dashboard's secure sign-in cookie (<strong>HttpOnly</strong>, so page scripts cannot read it; it is sent only to this dashboard, which checks it with GitHub to keep you signed in). It is never shared with other members — logging out clears the cookie, and deleting the token from Publish / GitHub clears the local copy.</li>
         <li>Because the token is scoped to one repo, the worst case is someone editing this site's content — revoke it anytime in GitHub settings. With branch protection on {{ state.github.branch }}, team members can't change the live site without the owner's merge.</li>
         <li>Never share your token with a teammate — each person uses their own account and token, so access can be revoked per person and every change is attributed.</li>
-        <li>Don't use the dashboard on a shared computer/account unless you clear the token afterwards (delete it from the Publish / GitHub field).</li>
+        <li>Don't use the dashboard on a shared computer/account unless you log out afterwards (Log out clears the cookie, the stored token and the local draft on that device).</li>
         <li>Validation errors block publishing; warnings (missing alt text, empty fields…) are shown but don't block.</li>
       </ul>
     </SectionCard>

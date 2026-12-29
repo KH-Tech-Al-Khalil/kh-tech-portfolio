@@ -66,7 +66,7 @@ const filtered = computed(() => {
   return licenses.value.filter((l) => {
     if (statusFilter.value !== 'all' && l.status !== statusFilter.value) return false
     if (!q) return true
-    return [l.clientName, l.projectName, l.keyPrefix, l.boundDomain ?? '']
+    return [l.clientName, l.projectName, l.keyPrefix, l.boundDomain ?? '', l.notes, l.plan, l.status]
       .some((v) => v.toLowerCase().includes(q))
   })
 })
@@ -79,7 +79,8 @@ async function api(path: string, init: RequestInit = {}): Promise<Record<string,
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
   if (!res.ok) {
     const detail = typeof data.detail === 'string' ? data.detail : ''
-    throw new Error(detail || `Request failed (${res.status}).`)
+    const code = typeof data.error === 'string' ? data.error : ''
+    throw new Error(detail || (code ? `Request failed: ${code} (${res.status}).` : `Request failed (${res.status}).`))
   }
   return data
 }
@@ -139,8 +140,12 @@ async function create() {
         notes: form.value.notes.trim(),
       }),
     })
+    const issuedKey = typeof data.key === 'string' ? data.key : ''
+    if (!issuedKey) {
+      throw new Error('The server did not return the license key. Refresh the list — if the license was created, revoke it and issue a new one so you hold the key.')
+    }
     newKeyCopied.value = false
-    newKey.value = String(data.key ?? '')
+    newKey.value = issuedKey
     newKeyFor.value = `${clientName} / ${projectName}`
     form.value = { clientName: '', projectName: '', plan: 'trial', duration: '14', maxActivations: '3', boundDomain: '', notes: '' }
     toast('success', 'License issued. Copy the key now — it is shown only once.')
@@ -186,12 +191,17 @@ async function dismissNewKey() {
 async function renew(license: License) {
   const converting = license.plan === 'trial'
   const reactivates = license.status === 'revoked'
+  const stillValid = !!license.expiresAt && Date.parse(license.expiresAt) > Date.now()
   const ok = await askConfirm({
     title: converting ? 'Convert to a 1-year subscription?' : 'Renew for 1 year?',
-    message: `${license.clientName} / ${license.projectName} will ${converting ? 'convert from trial to a subscription' : 'be renewed'} for 365 days.${reactivates ? ' This license is currently revoked — renewing will also reactivate it, so the product will validate again.' : ''}`,
+    message: `${license.clientName} / ${license.projectName} will ${converting ? 'convert from trial to a subscription' : 'be renewed'}: 365 days are added ${stillValid ? 'to the current expiry date (remaining time is kept)' : 'from today'}.${reactivates ? ' This license is currently revoked — renewing will also reactivate it, so the product will validate again.' : ''}`,
     confirmLabel: reactivates ? 'Renew and reactivate' : converting ? 'Convert license' : 'Renew license',
   })
   if (ok) await act(license, 'renew', { days: 365 })
+}
+function onPlanChange(plan: string) {
+  form.value.plan = plan
+  form.value.duration = plan === 'trial' ? '14' : plan === 'subscription' ? '365' : '0'
 }
 
 async function act(license: License, action: 'revoke' | 'reactivate' | 'renew', body: Record<string, unknown> = {}) {
@@ -315,24 +325,24 @@ const statusChip: Record<License['status'], string> = {
 
       <template v-if="isOwner && hasLoaded">
       <form class="glass-soft grid gap-3 rounded-[10px] p-4 sm:grid-cols-2" @submit.prevent="create">
-        <TextField v-model="form.clientName" label="Client name" placeholder="Acme Studio" required autocapitalize="words" />
-        <TextField v-model="form.projectName" label="Project name" placeholder="Acme website" required autocapitalize="words" />
-        <SelectField v-model="form.plan" label="Plan" :options="[
+        <TextField v-model="form.clientName" label="Client name" placeholder="Acme Studio" required autocapitalize="words" :maxlength="200" />
+        <TextField v-model="form.projectName" label="Project name" placeholder="Acme website" required autocapitalize="words" :maxlength="200" />
+        <SelectField :model-value="form.plan" label="Plan" :options="[
           { value: 'trial', label: 'Trial' },
           { value: 'subscription', label: 'Subscription' },
           { value: 'perpetual', label: 'Perpetual' },
-        ]" @update:model-value="form.duration = form.plan === 'trial' ? '14' : form.plan === 'subscription' ? '365' : '0'" />
+        ]" @update:model-value="onPlanChange" />
         <SelectField v-model="form.duration" label="Duration" :options="durationOptions" />
         <TextField v-model="form.maxActivations" label="Max activations" type="number"
           inputmode="numeric" :min="1" :max="100" step="1" required
           hint="Devices/browsers allowed (1–100). Web products: each browser counts once." />
         <TextField v-model="form.boundDomain" label="Bound domain (optional)" placeholder="client.com"
           autocapitalize="none" :spellcheck="false" inputmode="url" autocomplete="off"
-          hint="If set, the license only validates on this domain." />
-        <TextField v-model="form.notes" label="Notes" placeholder="Paid 50%, balance on delivery" />
+          hint="If set, the license only validates on this domain (www. is ignored; *.example.com matches one subdomain level)." />
+        <TextField v-model="form.notes" label="Notes" placeholder="Paid 50%, balance on delivery" :maxlength="1000" />
         <div class="flex items-end">
           <button type="submit" class="btn-accent inline-flex min-h-11 items-center gap-1.5 rounded-[9px] px-5 py-2.5 text-sm font-medium disabled:opacity-45"
-            :disabled="busy === 'create'">
+            :disabled="busy === 'create' || !configured">
             <AppIcon name="plus" :size="16" />Issue license
           </button>
         </div>
@@ -340,7 +350,7 @@ const statusChip: Record<License['status'], string> = {
 
       <div class="mt-5 flex flex-wrap items-end gap-3">
         <TextField v-model="search" label="Search" type="search" class="min-w-52 flex-1"
-          placeholder="Client, project, domain, key prefix"
+          placeholder="Client, project, domain, key prefix, notes"
           autocapitalize="none" :spellcheck="false" autocomplete="off" />
         <SelectField v-model="statusFilter" label="Status" :options="[
           { value: 'all', label: 'All' },

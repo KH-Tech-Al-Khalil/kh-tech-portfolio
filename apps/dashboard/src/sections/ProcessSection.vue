@@ -5,7 +5,7 @@ import ItemCard from '../components/ItemCard.vue'
 import TextField from '../components/TextField.vue'
 import TextAreaField from '../components/TextAreaField.vue'
 import { useCollection } from '../composables/useCollection'
-import { issueFor, state } from '../lib/store'
+import { askConfirm, issueFor, state } from '../lib/store'
 
 const c = useCollection(() => state.content.process, {
   searchText: (s) => `${s.number} ${s.title} ${s.description}`,
@@ -13,7 +13,15 @@ const c = useCollection(() => state.content.process, {
   idPrefix: 'step',
   create: (order) => emptyProcessStep(order),
 })
-function renumber() {
+async function renumber() {
+  const custom = state.content.process.some(
+    (s, i) => s.number !== String(i + 1).padStart(2, '0'),
+  )
+  if (custom && !(await askConfirm({
+    title: 'Renumber all steps?',
+    message: 'Every step number will be overwritten with 01, 02, 03… in list order, replacing any custom numbers.',
+    confirmLabel: 'Renumber',
+  }))) return
   state.content.process.forEach((s, i) => { s.number = String(i + 1).padStart(2, '0') })
 }
 </script>
@@ -24,9 +32,9 @@ function renumber() {
     <template #filters>
       <button type="button" class="btn-secondary px-3 py-2" @click="renumber">Renumber 01, 02, 03…</button>
     </template>
-    <ItemCard v-for="{ item: s, index: i } in c.filtered.value" :key="s.id"
+    <ItemCard v-for="({ item: s, index: i }, pos) in c.filtered.value" :key="s.id"
       :title="`${s.number} — ${s.title}`" :subtitle="s.description" :badge="s.duration || undefined"
-      :open="c.openId.value === s.id" :is-first="i === 0" :is-last="i === state.content.process.length - 1"
+      :open="c.openId.value === s.id" :is-first="pos === 0" :is-last="pos === c.filtered.value.length - 1"
       @toggle="c.toggle(s.id)" @up="c.move(i, -1)" @down="c.move(i, 1)" @duplicate="c.duplicate(i)" @remove="c.remove(i)">
       <div class="grid gap-4 sm:grid-cols-2">
         <TextField v-model="s.number" label="Number" placeholder="01" />

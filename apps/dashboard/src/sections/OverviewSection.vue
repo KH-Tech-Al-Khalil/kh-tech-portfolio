@@ -42,7 +42,7 @@ function onImport(e: Event) {
           <div class="min-w-0 text-sm">
             <p><span class="font-semibold text-red-500">{{ errors.length }} error{{ errors.length === 1 ? '' : 's' }}</span> — block publishing</p>
             <p class="mt-1"><span class="font-semibold text-amber-500">{{ warnings.length }} warning{{ warnings.length === 1 ? '' : 's' }}</span> — worth fixing</p>
-            <p class="mt-2 text-muted">{{ isDirty ? 'You have unpublished changes vs the loaded version.' : state.snapshot ? 'Editor matches the loaded/published version.' : 'Not loaded from GitHub yet — showing draft/seed.' }}</p>
+            <p class="mt-2 text-muted">{{ isDirty ? 'You have unpublished changes vs the loaded version.' : state.snapshotKind === 'submitted' ? 'Submitted for review — not live until the owner merges the pull request.' : state.snapshot ? 'Editor matches the loaded/published version.' : 'Not loaded from GitHub yet — showing draft/seed, which may differ from the live site.' }}</p>
           </div>
         </div>
         <div class="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" :aria-valuenow="health.score" aria-valuemin="0" aria-valuemax="100" aria-label="Content health score">
@@ -83,11 +83,11 @@ function onImport(e: Event) {
         </li>
       </ul>
     </SectionCard>
-    <SectionCard v-else title="All clear" icon="check" subtitle="No validation issues. Your content is ready to publish." />
+    <SectionCard v-else title="All clear" icon="check" :subtitle="state.snapshot ? 'No validation issues in the editor content.' : 'No validation issues — but load from GitHub first so you are editing the live content, not draft/seed.'" />
 
     <SectionCard title="Draft management" subtitle="Edits autosave on this device. Nothing goes live until you publish.">
       <p class="text-sm text-muted">
-        {{ state.draftSavedAt ? `Draft last saved ${new Date(state.draftSavedAt).toLocaleString()}.` : 'No draft saved yet — start editing and it will autosave.' }}
+        {{ state.draftSaveFailed ? 'Draft autosave FAILED on this device (storage full or blocked) — export content.json as a backup.' : state.draftSavedAt ? `Draft last saved ${new Date(state.draftSavedAt).toLocaleString()}.` : 'No draft saved yet — start editing and it will autosave.' }}
         {{ state.draftRestored ? 'A previous draft was restored on load.' : '' }}
       </p>
       <div class="mt-3 flex flex-wrap gap-2">
