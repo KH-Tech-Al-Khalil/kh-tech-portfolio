@@ -17,7 +17,7 @@ const seo = computed(() => state.content.seo)
       <TextAreaField v-model="seo.description" label="Meta description" :rows="3" counter
         hint="Aim for 120–160 characters." :error="issueFor('seo.description')" />
       <ImageField v-model="seo.ogImage" label="Open Graph image (og:image)" subdir="misc" :error="issueFor('seo.ogImage')"
-        hint="Recommended 1200×630. A full https:// URL is safest — social scrapers may not resolve a relative /images/… path." />
+        hint="Recommended 1200×630. A relative /images/… path is fine — the build publishes it as a full URL for social scrapers." />
       <ListEditor v-model="seo.keywords" label="Keywords" placeholder="Add keyword…" />
       <div class="glass-soft rounded-[10px] p-4">
         <p class="text-xs uppercase tracking-wide text-muted">Search preview</p>

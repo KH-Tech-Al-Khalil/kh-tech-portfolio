@@ -49,7 +49,7 @@ import { discardDraft, goSection, resetToSeed, siteUrl, state } from '../lib/sto
       <p class="mt-4 text-sm leading-relaxed text-ink/90">
         Examples: design-only work is usually <strong>UI/UX Design only + Figma / UI design</strong>;
         a Flutter build is <strong>Mobile App</strong> (or <strong>UI/UX + Mobile App</strong> if KH-TECH also designed it) <strong>+ Flutter</strong>;
-        a Vue website KH-TECH designed and built is <strong>UI/UX + Web Front-End + Vue</strong>.
+        a Vue website KH-TECH designed and built is <strong>UI/UX + Web Front-End + Vue</strong>; a phone-shaped app interface built with React for the browser is <strong>UI/UX + Mobile-First Web App + React</strong>.
         Use <strong>Full Product</strong> only for end-to-end design-plus-build product work.
       </p>
     </SectionCard>

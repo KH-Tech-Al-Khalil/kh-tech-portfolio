@@ -9,6 +9,7 @@ import {
   PROJECT_PLATFORM_DESCRIPTIONS,
   PROJECT_PLATFORM_LABELS,
   emptyProject,
+  projectTaxonomyNote,
   slugify,
   type GalleryImage,
   type Project,
@@ -100,24 +101,6 @@ function duplicateProject(index: number) {
     copy.gallery = copy.gallery.map((g) => ({ ...g, id: `${g.id}_copy_${Math.random().toString(36).slice(2, 6)}` }))
   }
 }
-function taxonomyWarning(p: Project): string {
-  const designOnly = p.category === 'uiux'
-  const mobile = p.category === 'mobile-app' || p.category === 'uiux-mobile'
-  const web = p.category === 'web-frontend' || p.category === 'uiux-web'
-  if (designOnly && p.platform !== 'figma' && p.platform !== 'other') {
-    return 'Check this combination: design-only work is usually Figma / UI design — a build platform suggests KH-TECH also built it.'
-  }
-  if (!designOnly && p.platform === 'figma') {
-    return 'Check this combination: Figma / UI design means no production build, but the project type says KH-TECH built it.'
-  }
-  if (mobile && (p.platform === 'vue' || p.platform === 'react')) {
-    return 'Check this combination: Vue/React are web platforms, but the project type is a mobile app (React Native / Flutter).'
-  }
-  if (web && (p.platform === 'react-native' || p.platform === 'flutter')) {
-    return 'Check this combination: React Native/Flutter are mobile platforms, but the project type is web front-end.'
-  }
-  return ''
-}
 function setCover(p: Project, img: GalleryImage) {
   p.cover = img.src
   if (img.alt) p.coverAlt = img.alt
@@ -161,8 +144,12 @@ function setCover(p: Project, img: GalleryImage) {
           :hint="PROJECT_CATEGORY_DESCRIPTIONS[p.category]" :error="issueFor(`projects[${i}].category`)" />
         <SelectField v-model="p.platform" label="Platform / technology" :options="[...PROJECT_PLATFORMS]"
           :hint="PROJECT_PLATFORM_DESCRIPTIONS[p.platform]" :error="issueFor(`projects[${i}].platform`)" />
-        <p v-if="taxonomyWarning(p)" class="rounded-[9px] border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400 sm:col-span-2" role="status">
-          {{ taxonomyWarning(p) }}
+        <p v-if="projectTaxonomyNote(p.category, p.platform)" role="status"
+          class="rounded-[9px] border px-3 py-2 text-sm sm:col-span-2"
+          :class="projectTaxonomyNote(p.category, p.platform)?.level === 'warn'
+            ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400'
+            : 'border-line bg-surface-2 text-muted'">
+          {{ projectTaxonomyNote(p.category, p.platform)?.message }}
         </p>
         <TextAreaField v-model="p.summary" label="Summary (card one-liner)" :rows="2" class="sm:col-span-2" :error="issueFor(`projects[${i}].summary`)" />
         <ToggleField v-model="p.featured" label="Featured" hint="Shown in the home-page highlights. If none are featured, the first projects are shown instead." />
