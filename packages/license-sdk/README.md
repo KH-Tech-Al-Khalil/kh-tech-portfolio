@@ -146,7 +146,7 @@ dispatched as a `kh-license-status` window event) looks like:
   rate limiting, oversized body) are treated as transient/configuration
   problems and fall back to the verified offline grace instead of
   discarding the token or misreporting an invalid key.
-- **Lock overlay.** Full-screen dark-glass overlay with KH-TECH branding, a
+- **Lock overlay.** Full-screen solid dark overlay with KH-TECH branding, a
   reason-specific English explanation, product/domain/plan details, a
   license key field to swap keys, a retry button, and the support contact.
   Page scrolling is paused while locked. The SDK only ever removes its own
