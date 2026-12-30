@@ -11,7 +11,7 @@ publishing, Team access and Licenses features on the phone.
 
 Live deployment (this repository, `KH-Tech-Al-Khalil/kh-tech-portfolio`):
 
-- Live site: https://kh-tech-al-khalil.github.io/kh-tech-portfolio/
+- Live site: https://kh-tech-portfolio.pages.dev/
 - Dashboard (login-gated, team only): https://kh-tech-dashboard.pages.dev
 - Ubuntu AppImage/.deb: see **Releases** on GitHub (`desktop-v*` tags).
 - Phone: install the dashboard PWA from the dashboard URL (below), or
@@ -48,7 +48,7 @@ kh-tech-portfolio/
 │   │   └── wrangler.jsonc # Pages config: gate/contact vars + D1 license binding
 │   └── desktop/           # Electron shell wrapping the dashboard (Ubuntu)
 └── .github/workflows/
-    ├── deploy-pages.yml   # builds + deploys the portfolio only (GitHub Pages)
+    ├── ci.yml             # PR checks (tests/typechecks/builds)
     └── build-desktop.yml  # builds AppImage + .deb, attaches to a Release
 ```
 
@@ -60,9 +60,10 @@ Manager do use Cloudflare Pages Functions + D1 — see `docs/`):
    everything (site/hero, SEO, theme, services, process, team, projects with
    image galleries, testimonials), and **publish by committing the updated
    `content.json`** back to this repo via the GitHub Contents API.
-3. That commit triggers the GitHub Pages workflow, which rebuilds the
-   portfolio and redeploys it (the dashboard redeploys separately on
-   Cloudflare Pages). Live in ~1–2 minutes.
+3. That commit triggers Cloudflare Pages (git-connected), which rebuilds
+   the portfolio and redeploys it (the dashboard redeploys separately on
+   Cloudflare Pages). Live in ~1 minute. The old GitHub Pages mirror
+   is disabled.
 4. Uploaded images are committed to `apps/portfolio/public/images/...` the
    same way and referenced as `/images/...`.
 5. The dashboard autosaves **offline drafts** (browser `localStorage`),
