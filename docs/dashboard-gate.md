@@ -248,7 +248,7 @@ app's Team access card edits the same canonical `allowlist.json`.)
 - [x] Update README links: dashboard URL →
       `https://kh-tech-dashboard.pages.dev` (login-gated).
 - [x] Confirm the old URL
-      `https://kh-tech-al-khalil.github.io/kh-tech-portfolio/dashboard/`
+      `https://kh-tech-dashboard.pages.dev/`
       returns 404 (verified after cutover).
 - [ ] Optional later: custom domain for the dashboard; layer
       Cloudflare Access if a payment method is ever added. Making the

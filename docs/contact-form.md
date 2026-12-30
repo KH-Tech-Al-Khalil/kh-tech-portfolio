@@ -3,7 +3,7 @@
 **Live since 2026-12-29** (verified with a real test send that day):
 the portfolio contact / start-a-project form sends directly from the
 page instead of opening the visitor's mail app. The portfolio is
-static (GitHub Pages), so its contact form posts to a Cloudflare
+static (Cloudflare Pages), so its contact form posts to a Cloudflare
 Pages Function on the dashboard project, which relays the message
 through [Resend](https://resend.com) to the owner's inbox. Visitors
 never leave the page; the old `mailto:` link remains only as a
@@ -39,7 +39,7 @@ kinds of value live in two different places:
 | `RESEND_API_KEY` | yes (secret) | Resend **sending-only** API key |
 | `CONTACT_TO_EMAIL` | yes (wrangler var) | Inbox that receives enquiries |
 | `CONTACT_FROM_EMAIL` | no | Sender; default `KH-TECH Website <onboarding@resend.dev>` |
-| `CONTACT_ALLOWED_ORIGIN` | no | Allowed browser origins, comma-separated; default `https://kh-tech-al-khalil.github.io,https://kh-tech-portfolio.pages.dev` |
+| `CONTACT_ALLOWED_ORIGIN` | no | Allowed browser origins, comma-separated; default `https://kh-tech-portfolio.pages.dev` |
 | `TURNSTILE_SECRET_KEY` | yes in production (secret) | Cloudflare Turnstile secret for the contact widget; when set, submissions without a valid token get `403 verification-failed` |
 
 Both are set in production (live since 2026-12-29). If either were
