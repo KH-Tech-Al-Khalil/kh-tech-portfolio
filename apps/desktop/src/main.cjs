@@ -26,7 +26,7 @@ const APP_TITLE = 'KH-TECH Dashboard'
 const BACKGROUND = '#070812'
 
 const LINKS = {
-  portfolio: 'https://kh-tech-al-khalil.github.io/kh-tech-portfolio/',
+  portfolio: 'https://kh-tech-portfolio.pages.dev/',
   dashboardWeb: 'https://kh-tech-dashboard.pages.dev',
   repo: 'https://github.com/KH-Tech-Al-Khalil/kh-tech-portfolio',
 }
