@@ -159,7 +159,6 @@
     color: var(--accent);
     letter-spacing: 0.05em;
   }
-  .eyebrow-plain::before { display: none; }
 
   .h-display {
     font-size: clamp(2.6rem, 6vw, 4.5rem);
@@ -171,7 +170,6 @@
     font-weight: 600;
   }
   .lead { font-size: 1.125rem; line-height: 1.65; color: var(--muted); }
-  .small { font-size: 0.875rem; }
 
   /* Solid card — 1px border, modest radius, quiet shadow. No glass. */
   .card {
