@@ -261,9 +261,9 @@ export function isGitHubRepoConfigured(
 }
 
 /**
- * Public GitHub Pages URL derived from the configured owner/repo:
- * a user-site repo (<owner>.github.io) serves at the root, any other
- * repo serves under /<repo>/. Returns '' until configured.
+ * Public site URL for the configured owner/repo. KH-TECH's portfolio
+ * is served by Cloudflare Pages (GitHub Pages mirror disabled); other
+ * repos fall back to their GitHub Pages URL. Returns '' until configured.
  */
 export function pagesSiteUrl(
   s: Pick<GitHubRepoSettings, 'owner' | 'repo'>,
@@ -271,6 +271,9 @@ export function pagesSiteUrl(
   if (!isGitHubRepoConfigured(s)) return ''
   const owner = s.owner.trim()
   const repo = s.repo.trim()
+  if (owner.toLowerCase() === 'kh-tech-al-khalil' && repo.toLowerCase() === 'kh-tech-portfolio') {
+    return 'https://kh-tech-portfolio.pages.dev/'
+  }
   const host = `https://${owner.toLowerCase()}.github.io`
   return repo.toLowerCase() === `${owner.toLowerCase()}.github.io`
     ? `${host}/`
