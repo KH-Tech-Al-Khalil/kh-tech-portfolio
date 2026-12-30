@@ -31,7 +31,7 @@ site — it is hosted separately behind a login gate (below).
 ```
 kh-tech-portfolio/
 ├── allowlist.json         # dashboard gate allowlist (owner-managed)
-├── docs/                  # dashboard-gate.md, license-manager.md
+├── docs/                  # dashboard-gate.md, license-manager.md, contact-form.md
 ├── packages/
 │   ├── shared/            # @kh-tech/shared — single source of truth
 │   │   └── src/
@@ -44,8 +44,8 @@ kh-tech-portfolio/
 │   ├── portfolio/         # Vue 3 + Vite + TS + Tailwind v4 (public site)
 │   │   └── src/data/content.json   # ← THE content file the managers edit
 │   ├── dashboard/         # Vue 3 + Vite + TS + Tailwind v4 (web/PWA manager)
-│   │   ├── functions/     # Cloudflare Pages Functions: login gate + license API
-│   │   └── wrangler.jsonc # Pages config: gate vars + D1 license binding
+│   │   ├── functions/     # Cloudflare Pages Functions: login gate + license API + contact relay
+│   │   └── wrangler.jsonc # Pages config: gate/contact vars + D1 license binding
 │   └── desktop/           # Electron shell wrapping the dashboard (Ubuntu)
 └── .github/workflows/
     ├── deploy-pages.yml   # builds + deploys the portfolio only (GitHub Pages)
@@ -182,9 +182,10 @@ review** commits to their `content/<login>` branch and opens a pull
 request for the owner to review and merge. Direct publishing is
 refused without a verified owner identity (fail-closed). Removing a
 member's access revokes that member only: remove them from Team
-access (gate allowlist), from the `ALLOWED_LOGINS` fallback in
-`apps/dashboard/wrangler.jsonc` if listed there, and from the
-organization/collaborators.
+access (the repo `allowlist.json` is authoritative for the gate; the
+`ALLOWED_LOGINS` env fallback is trimmed to owner-only, so no wrangler
+edit is needed) and remove their organization/collaborator Write
+access.
 
 Recommended branch protection on `main`: require a pull request before
 merging + 1 approval, block force pushes/deletions, owner (admin)
@@ -233,6 +234,49 @@ dashboard (Publish / GitHub → Team access, stored as `allowlist.json`).
 It is removed from the public GitHub Pages deploy. Member steps,
 allowlist management and cutover checklist:
 [`docs/dashboard-gate.md`](docs/dashboard-gate.md).
+
+## Contact form (direct send via Resend)
+
+The portfolio contact / start-a-project form sends directly from the
+page — visitors are not bounced into their mail app. The static
+portfolio posts to the one public endpoint on the dashboard's
+Cloudflare Pages project, `POST https://kh-tech-dashboard.pages.dev/api/contact`,
+and a Pages Function relays the message through
+[Resend](https://resend.com) to the owner's inbox with `reply_to` set
+to the visitor (a `mailto:` link remains only as a failure fallback).
+Live since 2026-12-29. The Resend API key is a Pages secret set in
+the Cloudflare dashboard UI; the recipient inbox (`CONTACT_TO_EMAIL`)
+is a plain var in `apps/dashboard/wrangler.jsonc`. Origin checks,
+honeypot/timing spam controls and rate limits guard the endpoint.
+Full setup and security notes: [`docs/contact-form.md`](docs/contact-form.md).
+
+## Lazy loading & skeleton loaders
+
+Portfolio, dashboard and the mobile app all load lazily with skeleton
+placeholders, so first paint is fast and layout does not jump:
+portfolio images render through a `LazyImage` component (near-viewport
+loading, accent-tinted skeletons, no image layout shift), the
+dashboard code-splits its sections behind section skeletons (which
+also keeps the PWA precache small), and the mobile app uses cached
+`expo-image` rendering, virtualized lists and skeleton states.
+Gallery thumbnails are still the full-size files — they are simply
+only fetched when near the viewport.
+
+## Showcase projects (built demos only, source private)
+
+KH-TECH showcase products are published as **built files only**; their
+source code stays private and is never committed to this public
+repository:
+
+- **Elite Motors** — luxury car showroom site + dashboard (Ivory &
+  Gold), real car photos. Live demo: https://elite-motors-demo.pages.dev
+- **Noor Clinic** — Arabic RTL medical appointment app interface
+  (UI/UX + Mobile-First Web App / React). Live demo:
+  https://noor-clinic-demo-96b.pages.dev/
+
+Both appear as projects in the portfolio with screenshots; only the
+compiled demo output is deployed (Cloudflare Pages), with no source
+or sourcemaps exposed.
 
 ## Ubuntu desktop app (AppImage + .deb)
 
@@ -290,7 +334,9 @@ and shared by the portfolio, dashboard and desktop app:
 - **Project type (`category`) — what KH-TECH did:** `uiux` (UI/UX Design
   only), `web-frontend` (Web Front-End), `mobile-app` (Mobile App),
   `uiux-web` (UI/UX + Web Front-End), `uiux-mobile` (UI/UX + Mobile App),
-  `product` (Full Product, design + build end to end).
+  `uiux-mobile-web` (UI/UX + Mobile-First Web App — a phone-shaped
+  interface that runs in the browser, e.g. Vue/React, not a native
+  store app), `product` (Full Product, design + build end to end).
 - **Platform / technology (`platform`):** `vue`, `react`,
   `react-native`, `flutter`, `figma` (Figma / UI design), `other`.
 
