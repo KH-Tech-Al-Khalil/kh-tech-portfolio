@@ -86,7 +86,7 @@ usage** (section state only), persists to `localStorage` (which Electron
 keeps per-user), and image previews already resolve site-relative paths
 (`/images/…`) against the configured repo's live Pages URL
 (`previewSrc` in `apps/dashboard/src/lib/helpers.ts`) — so seed/uploaded
-images preview from `https://kh-tech-al-khalil.github.io/kh-tech-portfolio/…`
+images preview from `https://kh-tech-portfolio.pages.dev/…`
 in the desktop app exactly as on the web. Security posture:
 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`,
 navigation/window-open guards (http(s)/mailto → system browser),
