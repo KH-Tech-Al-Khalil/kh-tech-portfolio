@@ -8,17 +8,11 @@ name: Deploy portfolio to GitHub Pages
 # it lives on Cloudflare Pages behind a login gate
 # (https://kh-tech-dashboard.pages.dev, see docs/dashboard-gate.md).
 
+# Manual only: the portfolio auto-deploys on Cloudflare Pages
+# (https://kh-tech-portfolio.pages.dev) on every push, which avoids the
+# GitHub Actions queue. Run this workflow by hand only to refresh the
+# GitHub Pages mirror.
 on:
-  push:
-    branches: [main]
-    # Only portfolio-affecting changes redeploy the site. Dashboard,
-    # desktop, docs and allowlist.json pushes must not trigger a Pages
-    # deploy (content.json lives under apps/portfolio, so dashboard
-    # publishes still deploy).
-    paths:
-      - 'apps/portfolio/**'
-      - 'packages/shared/**'
-      - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
 permissions:

@@ -1,14 +1,14 @@
 name: CI
 
-# Read-only verification for pull requests and pushes to main: shared +
+# Read-only verification for pull requests (and manual runs): shared +
 # dashboard tests, typechecks, and portfolio + dashboard builds.
-# Deploys stay in deploy-pages.yml (portfolio) and Cloudflare Pages
-# (dashboard); this workflow never publishes anything.
+# No push trigger: direct pushes to main deploy via Cloudflare Pages,
+# and skipping CI on every push keeps the GitHub Actions queue short.
+# This workflow never publishes anything.
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
