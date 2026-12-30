@@ -233,7 +233,7 @@ async function revoke(license: License) {
 async function remove(license: License) {
   const ok = await askConfirm({
     title: 'Delete this license?',
-    message: `Permanently delete the ${license.plan} license for ${license.clientName} / ${license.projectName}? Prefer Revoke — deletion cannot be undone and the key stops working immediately.`,
+    message: `Permanently delete the ${license.plan} license for ${license.clientName} / ${license.projectName}? The product will lock at its next validation (within 24 hours online, after the 7-day offline grace at the latest) — not necessarily immediately. Client data is never deleted. Prefer Revoke: deletion cannot be undone and the license can never be reactivated.`,
     confirmLabel: 'Delete license',
     danger: true,
   })
