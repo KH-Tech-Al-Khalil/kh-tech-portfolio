@@ -173,12 +173,18 @@ const showLogout = typeof window !== 'undefined'
 async function logout() {
   if (!(await askConfirm({
     title: 'Log out?',
-    message: 'This clears the sign-in cookie, the stored GitHub token and the autosaved draft on this device. Publish or export first if you have unpublished work.',
+    message: 'This clears the sign-in cookie, the stored GitHub token, the autosaved draft and the cached app shell on this device. Publish or export first if you have unpublished work.',
     confirmLabel: 'Log out', danger: true,
   }))) return
+  // Honesty: a failed server logout may leave the session cookie
+  // valid on this device, so remember it and warn below instead of
+  // silently pretending sign-out succeeded. Local clearing happens
+  // either way.
+  let serverLogoutFailed = false
   try {
-    await fetch('/auth/logout', { method: 'POST', headers: { Accept: 'application/json' } })
-  } catch { /* cookie may already be gone; go to login either way */ }
+    const res = await fetch('/auth/logout', { method: 'POST', headers: { Accept: 'application/json' } })
+    if (!res.ok) serverLogoutFailed = true
+  } catch { serverLogoutFailed = true }
   // Shared-device safety: the stored GitHub token (kh-tech-github),
   // the autosaved draft and the cached app shell must not survive
   // logout for the next person. Theme preference is kept.
@@ -193,6 +199,22 @@ async function logout() {
       await Promise.all(keys.map((key) => caches.delete(key)))
     }
   } catch { /* cache cleanup is best-effort */ }
+  try {
+    // Unregister the service worker too, so no cached shell can be
+    // served to the next person on a shared device; it re-registers
+    // on the next sign-in.
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations()
+      await Promise.all(registrations.map((r) => r.unregister()))
+    }
+  } catch { /* service-worker cleanup is best-effort */ }
+  if (serverLogoutFailed) {
+    await askConfirm({
+      title: 'Server sign-out could not be confirmed',
+      message: 'Your token, draft and cached shell were cleared on this device, but the server did not confirm sign-out, so the session cookie may still be valid here. On a shared device, close all dashboard tabs (or the whole browser) after continuing.',
+      confirmLabel: 'Continue to login', danger: true,
+    })
+  }
   window.location.href = '/login'
 }
 
