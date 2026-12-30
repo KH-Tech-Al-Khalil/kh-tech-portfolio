@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import { brand, content, hasSocials } from '../lib/content'
+import { theme } from '../lib/theme'
 import SectionHeading from '../components/SectionHeading.vue'
 import SocialLinks from '../components/SocialLinks.vue'
 
@@ -24,6 +25,92 @@ const sendError = ref('')
 const CONTACT_ENDPOINT =
   import.meta.env.VITE_CONTACT_ENDPOINT || 'https://kh-tech-dashboard.pages.dev/api/contact'
 
+/**
+ * Cloudflare Turnstile (Managed widget for this hostname). The site
+ * key is public by design; the matching secret lives only in the
+ * dashboard Pages env, where the Function verifies every token
+ * before relaying. Script loads lazily when this view mounts so
+ * other pages never pay for it.
+ */
+const TURNSTILE_SITE_KEY =
+  import.meta.env.VITE_TURNSTILE_SITE_KEY || '0x4AAAAAAHJ_OWkhrRhWZBsp'
+const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+
+interface TurnstileApi {
+  render: (el: HTMLElement, opts: Record<string, unknown>) => string
+  reset: (widgetId?: string) => void
+  remove: (widgetId: string) => void
+}
+declare global {
+  interface Window { turnstile?: TurnstileApi }
+}
+
+type TurnstileState = 'loading' | 'ready' | 'error'
+const turnstileState = ref<TurnstileState>('loading')
+const turnstileToken = ref('')
+const turnstileEl = ref<HTMLElement | null>(null)
+let widgetId: string | null = null
+let scriptPromise: Promise<void> | null = null
+
+function loadTurnstileScript(): Promise<void> {
+  if (window.turnstile) return Promise.resolve()
+  scriptPromise ??= new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = TURNSTILE_SCRIPT
+    script.async = true
+    script.defer = true
+    script.onload = () => (window.turnstile ? resolve() : reject(new Error('turnstile-missing')))
+    script.onerror = () => reject(new Error('turnstile-blocked'))
+    document.head.appendChild(script)
+  }).catch((err) => {
+    scriptPromise = null // allow a manual retry after a blocked load
+    throw err
+  })
+  return scriptPromise
+}
+
+async function renderTurnstile() {
+  turnstileState.value = 'loading'
+  turnstileToken.value = ''
+  try {
+    await loadTurnstileScript()
+  } catch {
+    // Blocked by an ad-blocker / privacy extension / network filter:
+    // be honest, keep the mailto fallback visible, never send bare.
+    turnstileState.value = 'error'
+    return
+  }
+  if (!turnstileEl.value || !window.turnstile) return
+  if (widgetId) window.turnstile.remove(widgetId)
+  widgetId = window.turnstile.render(turnstileEl.value, {
+    sitekey: TURNSTILE_SITE_KEY,
+    theme: theme.value,
+    callback: (token: string) => {
+      turnstileToken.value = token
+      turnstileState.value = 'ready'
+    },
+    'expired-callback': () => { turnstileToken.value = '' },
+    'error-callback': () => {
+      turnstileToken.value = ''
+      turnstileState.value = 'error'
+    },
+  })
+}
+
+/** Tokens are single-use: after any submit attempt, get a fresh one. */
+function resetTurnstile() {
+  turnstileToken.value = ''
+  if (widgetId && window.turnstile) window.turnstile.reset(widgetId)
+}
+
+onMounted(renderTurnstile)
+// Widget theme is fixed at render time; re-render on site theme flip.
+watch(theme, () => { if (widgetId) void renderTurnstile() })
+onBeforeUnmount(() => {
+  if (widgetId && window.turnstile) window.turnstile.remove(widgetId)
+  widgetId = null
+})
+
 const mailtoHref = computed(() => {
   const subject = encodeURIComponent(`Project enquiry from ${name.value.trim() || 'your website'}`)
   const body = encodeURIComponent(`Hi ${brand},\n\n${message.value.trim()}\n\n— ${name.value.trim()} (${email.value.trim()})`)
@@ -39,7 +126,7 @@ function validate(): boolean {
   return Object.keys(e).length === 0
 }
 async function submit() {
-  if (sendState.value === 'sending') return
+  if (sendState.value === 'sending' || !turnstileToken.value) return
   if (!validate()) {
     // Move focus to the first invalid field so keyboard/screen-reader
     // users land on the problem instead of hunting for it.
@@ -59,6 +146,7 @@ async function submit() {
         message: message.value.trim(),
         website: website.value,
         startedAt,
+        turnstileToken: turnstileToken.value,
       }),
       signal: AbortSignal.timeout(20_000),
     })
@@ -67,7 +155,9 @@ async function submit() {
       throw new Error(
         res.status === 429
           ? 'Too many messages just now — please wait a little and try again.'
-          : 'Your message could not be sent just now.',
+          : data?.error === 'verification-failed'
+            ? 'Verification did not pass — please complete the check again and resend.'
+            : 'Your message could not be sent just now.',
       )
     }
     sendState.value = 'sent'
@@ -75,9 +165,12 @@ async function submit() {
   } catch (err) {
     // Keep everything typed; the fallback below offers the mailto link.
     sendState.value = 'failed'
-    sendError.value = err instanceof Error && err.message.startsWith('Too many')
+    sendError.value = err instanceof Error &&
+      (err.message.startsWith('Too many') || err.message.startsWith('Verification'))
       ? err.message
       : 'Your message could not be sent just now.'
+  } finally {
+    resetTurnstile()
   }
 }
 function clearError(field: string) {
@@ -175,8 +268,21 @@ function clearError(field: string) {
         <div class="absolute -left-[9999px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
           <label>Website<input v-model="website" type="text" tabindex="-1" autocomplete="off" /></label>
         </div>
-        <button type="submit" class="btn-primary mt-7 w-full disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-          :disabled="sendState === 'sending'" :aria-busy="sendState === 'sending'">
+        <!-- Turnstile: fixed-height slot so the widget never shifts layout. -->
+        <div class="mt-7 min-h-[65px]" aria-live="polite">
+          <div v-show="turnstileState !== 'error'" ref="turnstileEl"
+            :class="turnstileState === 'loading' ? 'lazy-img h-[65px] max-w-[300px] rounded-lg' : ''" />
+          <div v-if="turnstileState === 'error'" class="flex min-h-[65px] flex-wrap items-center gap-x-3 gap-y-2">
+            <p class="flex items-start gap-2 text-sm font-medium text-red-600 dark:text-red-400" role="alert">
+              <AppIcon name="triangle-alert" :size="17" class="mt-0.5 shrink-0" />
+              <span>Verification could not load (it may be blocked by your browser or an extension).
+                You can retry, or <a :href="mailtoHref" class="underline underline-offset-4">send from your email app</a> instead.</span>
+            </p>
+            <button type="button" class="btn-ghost btn-sm" @click="renderTurnstile">Retry verification</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary mt-5 w-full disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          :disabled="sendState === 'sending' || !turnstileToken" :aria-busy="sendState === 'sending'">
           <template v-if="sendState === 'sending'">
             Sending…<AppIcon name="loader-circle" :size="17" class="motion-safe:animate-spin" />
           </template>
