@@ -2,6 +2,11 @@
 
 Public portfolio site (Vue 3.5 + Vite 6 + TypeScript + Tailwind CSS v4 + vue-router 4).
 
+**Live:** https://kh-tech-al-khalil.github.io/kh-tech-portfolio/
+(GitHub Pages, deployed by `.github/workflows/deploy-pages.yml` on
+every push to `main` — including content publishes from the
+dashboard.)
+
 ## Develop
 
 ```bash
@@ -10,7 +15,7 @@ npm run dev          # local dev server
 npm run build        # typecheck (vue-tsc) + production build → dist/
 npm run preview      # serve dist/ locally
 npm run typecheck
-npm run gen:artwork  # regenerate SVG artwork in public/images/ from content.json
+npm run gen:artwork  # fallback SVG artwork from content.json (see below — not for live projects)
 ```
 
 ## Content
@@ -25,10 +30,42 @@ repository name (`/<repo>/`) or at the root of a user-site repo.
 Project cards, the Work filters and project pages show the shared
 taxonomy labels from `@kh-tech/shared`: project type (what KH-TECH did —
 UI/UX Design only, Web Front-End, Mobile App, UI/UX + Web Front-End,
-UI/UX + Mobile App, Full Product) and platform / technology (Vue, React,
+UI/UX + Mobile App, UI/UX + Mobile-First Web App, Full Product) and platform / technology (Vue, React,
 React Native, Flutter, Figma / UI design, Other). Work filters only offer
 types/platforms present in published projects, and search matches both
 labels and descriptions.
+
+`npm run gen:artwork` (`scripts/gen-artwork.mjs`) is a **seed /
+fallback** helper, not part of the normal content flow: it reads the
+projects in `src/data/content.json` (not the shared seed) and
+deterministically generates abstract SVG mockups
+(`public/images/projects/<slug>-cover.svg`, `-1/-2/-3.svg`, plus
+`og-cover.svg`) for projects that have no real screenshots yet. Real
+projects use real screenshots/photos uploaded through the dashboard —
+do not run it against live content expecting it to preserve curated
+imagery: it overwrites those generated filenames, and its output is
+placeholder artwork, never a substitute for real project media.
+
+## Contact form (direct send)
+
+The contact / start-a-project form sends directly from the page
+(live since 2026-12-29): `src/views/ContactView.vue` posts JSON to
+`VITE_CONTACT_ENDPOINT` (build-time override) or the default
+`https://kh-tech-dashboard.pages.dev/api/contact`, a Cloudflare Pages
+Function on the dashboard project that relays through Resend to the
+owner's inbox (`reply_to` = visitor). Sending/sent/failed states are
+shown inline, typed text survives a failure, and a `mailto:` fallback
+is offered only if sending fails. Setup, secrets and spam controls:
+[`docs/contact-form.md`](../../docs/contact-form.md).
+
+## Lazy loading & skeletons
+
+Images render through `LazyImage` (`src/components/LazyImage.vue`):
+they load only near the viewport, show an accent-tinted skeleton
+placeholder while loading, and reserve their aspect box so there is
+no image layout shift. Gallery thumbnails are the full-size files,
+fetched only when scrolled near. Keep new imagery on `LazyImage`
+rather than raw `<img>` so the behaviour stays uniform.
 
 ## Deploy base path
 
