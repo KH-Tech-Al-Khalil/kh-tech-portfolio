@@ -39,7 +39,7 @@ kinds of value live in two different places:
 | `RESEND_API_KEY` | yes (secret) | Resend **sending-only** API key |
 | `CONTACT_TO_EMAIL` | yes (wrangler var) | Inbox that receives enquiries |
 | `CONTACT_FROM_EMAIL` | no | Sender; default `KH-TECH Website <onboarding@resend.dev>` |
-| `CONTACT_ALLOWED_ORIGIN` | no | Single allowed browser origin; default `https://kh-tech-al-khalil.github.io` |
+| `CONTACT_ALLOWED_ORIGIN` | no | Allowed browser origins, comma-separated; default `https://kh-tech-al-khalil.github.io,https://kh-tech-portfolio.pages.dev` |
 | `TURNSTILE_SECRET_KEY` | yes in production (secret) | Cloudflare Turnstile secret for the contact widget; when set, submissions without a valid token get `403 verification-failed` |
 
 Both are set in production (live since 2026-12-29). If either were
@@ -62,8 +62,11 @@ Upgrade path: verify a custom domain in Resend (DNS records), then set
 
 - The gate middleware exposes exactly one new public path,
   `/api/contact`; every dashboard route stays login-gated.
-- CORS/origin: only the portfolio origin may post; other or missing
-  origins get `403`.
+- CORS/origin: only allowlisted portfolio origins may post (GitHub
+  Pages and Cloudflare Pages by default, or the comma-separated
+  `CONTACT_ALLOWED_ORIGIN` list); the request `Origin` is echoed in
+  `Access-Control-Allow-Origin` only when allowlisted, and other or
+  missing origins get `403` with no CORS header.
 - Validation: name 1–100 chars, email format, message 10–5000 chars,
   JSON only, 16 KB body cap.
 - Spam: Cloudflare Turnstile (Managed widget on the portfolio
