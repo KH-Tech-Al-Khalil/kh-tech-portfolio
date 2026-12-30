@@ -298,11 +298,12 @@ export async function handleContact(
     const errName = err instanceof Error ? err.name : 'unknown'
     const errMsg = err instanceof Error ? err.message.replace(/[^\w .:-]/g, '').slice(0, 120) : ''
     console.error('contact: Resend request failed', errName, errMsg)
-    return json({ ok: false, error: 'send-failed', detail: `provider-network-${errName}: ${errMsg}` }, 502, origin)
+    // Generic 502 only: provider/network detail stays in the server log.
+    return json({ ok: false, error: 'send-failed' }, 502, origin)
   }
   if (!res.ok) {
     // Log provider status + Resend error name/message server-side for
-    // diagnosis (emails redacted); visitors only get the status code.
+    // diagnosis (emails redacted); visitors get only a generic 502.
     let name = ''
     let message = ''
     try {
@@ -313,7 +314,7 @@ export async function handleContact(
       }
     } catch { /* non-JSON provider body: status alone still helps */ }
     console.error('contact: Resend rejected send', res.status, name, message)
-    return json({ ok: false, error: 'send-failed', detail: `provider-${res.status}` }, 502, origin)
+    return json({ ok: false, error: 'send-failed' }, 502, origin)
   }
   return json({ ok: true }, 200, origin)
 }

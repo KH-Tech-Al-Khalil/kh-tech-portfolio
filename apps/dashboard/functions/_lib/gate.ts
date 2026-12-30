@@ -15,10 +15,13 @@
 
 export interface GateEnv {
   /**
-   * Comma-separated GitHub logins allowed in — fallback only. The owner
-   * manages the real list from the dashboard (Team access), which commits
-   * allowlist.json to the repo root; the gate fetches it (see below).
-   * Default: khalilSarme,esmaeelkhalil64-sudo.
+   * Comma-separated GitHub logins allowed in — owner-only fallback.
+   * The owner manages the real team list from the dashboard (Team
+   * access), which commits allowlist.json to the repo root; the gate
+   * fetches it (see below). Members belong only in allowlist.json:
+   * listing one here would resurrect their access whenever that file
+   * is absent/unreachable, even after the owner removes them.
+   * Default: khalilSarme (owner only).
    */
   ALLOWED_LOGINS?: string
   /**
@@ -66,7 +69,8 @@ const ALLOWLIST_STALE_TTL = 24 * 60 * 60 // serve last-known list on fetch error
 const GITHUB_FETCH_TIMEOUT_MS = 5000
 const RATE_LIMIT_MAX = 10
 const RATE_LIMIT_WINDOW = 600 // seconds
-const DEFAULT_ALLOWED = 'khalilSarme,esmaeelkhalil64-sudo'
+// Owner-only: a removed member must never be resurrected by a default.
+const DEFAULT_ALLOWED = 'khalilSarme'
 const DEFAULT_OWNER_LOGIN = 'khalilSarme'
 const DEFAULT_REPO = 'KH-Tech-Al-Khalil/kh-tech-portfolio'
 
