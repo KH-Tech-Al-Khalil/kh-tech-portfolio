@@ -468,6 +468,63 @@
       "metrics": [],
       "featured": true,
       "order": 2
+    },
+    {
+      "id": "proj_esmaeel_portfolio",
+      "slug": "esmaeel-portfolio",
+      "title": "Esmaeel Portfolio — Personal Portfolio & Dashboard",
+      "client": "KH-TECH team project",
+      "year": "2026",
+      "category": "uiux-web",
+      "platform": "react",
+      "summary": "An Arabic RTL personal portfolio with its own admin dashboard and Cloudflare backend, built by the KH-TECH team: Esmaeel designed and built the interface, with a secured API, authentication and deployment completing the product. Projects, profile and skills are managed live from the dashboard.",
+      "cover": "/images/projects/esmaeel-portfolio/home-desktop.png",
+      "coverAlt": "Esmaeel Portfolio homepage on desktop",
+      "gallery": [
+        {
+          "id": "img_ep1",
+          "src": "/images/projects/esmaeel-portfolio/home-desktop.png",
+          "alt": "Esmaeel Portfolio homepage on desktop",
+          "caption": "Arabic RTL homepage — profile, stats and featured work"
+        },
+        {
+          "id": "img_ep2",
+          "src": "/images/projects/esmaeel-portfolio/home-mobile.png",
+          "alt": "Esmaeel Portfolio homepage on mobile",
+          "caption": "Mobile view — fully responsive RTL layout"
+        }
+      ],
+      "liveUrl": "https://esmaeel-portfolio.pages.dev",
+      "repoUrl": "",
+      "tags": [
+        "Portfolio",
+        "Dashboard",
+        "Arabic RTL",
+        "Cloudflare"
+      ],
+      "services": [
+        "UI/UX Design",
+        "Web Front-End",
+        "Dashboard",
+        "Backend & Deployment"
+      ],
+      "stack": [
+        "React",
+        "Vite",
+        "Cloudflare Pages",
+        "Cloudflare D1"
+      ],
+      "deliverables": [
+        "Personal portfolio",
+        "Admin dashboard",
+        "Secured backend API"
+      ],
+      "challenge": "A designer portfolio that its owner can update himself — projects, profile and skills — without touching code, while keeping the admin side private and secure.",
+      "approach": "Arabic RTL React interface with a matching dashboard, backed by a Cloudflare API with authenticated admin routes and database storage, so every edit appears on the live portfolio within seconds.",
+      "outcome": "A complete self-managed portfolio product, live with its own dashboard and secured backend.",
+      "metrics": [],
+      "featured": true,
+      "order": 3
     }
   ],
   "testimonials": []
