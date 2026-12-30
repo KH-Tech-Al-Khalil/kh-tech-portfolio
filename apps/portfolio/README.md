@@ -2,10 +2,10 @@
 
 Public portfolio site (Vue 3.5 + Vite 6 + TypeScript + Tailwind CSS v4 + vue-router 4).
 
-**Live:** https://kh-tech-al-khalil.github.io/kh-tech-portfolio/
-(GitHub Pages, deployed by `.github/workflows/deploy-pages.yml` on
-every push to `main` — including content publishes from the
-dashboard.)
+**Live:** https://kh-tech-portfolio.pages.dev/
+(Cloudflare Pages, git-connected: auto-deploys on every push to
+`main` — including content publishes from the dashboard.
+The old GitHub Pages mirror is disabled.)
 
 ## Develop
 
