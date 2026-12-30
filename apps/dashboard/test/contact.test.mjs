@@ -11,7 +11,7 @@ await build({
 })
 const contact = await import(outfile)
 
-const ORIGIN = 'https://kh-tech-al-khalil.github.io'
+const ORIGIN = 'https://kh-tech-portfolio.pages.dev'
 const URL_ = 'https://kh-tech-dashboard.pages.dev/api/contact'
 const env = { RESEND_API_KEY: 're_test_key', CONTACT_TO_EMAIL: 'owner@example.com' }
 const NOW = 1_800_000_000_000
