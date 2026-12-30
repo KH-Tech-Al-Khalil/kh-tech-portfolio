@@ -33,7 +33,14 @@ function fakeCache() {
 
 let resendCalls = []
 let resendStatus = 200
+let turnstileSuccess = true
 const mockFetch = async (url, init = {}) => {
+  if (String(url).includes('challenges.cloudflare.com/turnstile')) {
+    resendCalls.push({ url: String(url), init, turnstile: true })
+    return new Response(JSON.stringify({ success: turnstileSuccess }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    })
+  }
   resendCalls.push({ url: String(url), init })
   return new Response(JSON.stringify(resendStatus === 200 ? { id: 'email_1' } : { message: 'provider detail' }), {
     status: resendStatus, headers: { 'Content-Type': 'application/json' },
@@ -197,6 +204,41 @@ const valid = (extra = {}) => ({
   assert.equal(res.status, 200)
   assert.equal(JSON.parse(resendCalls[0].init.body).from, 'KH-TECH Website <hello@kh-tech.example>')
   console.log('ok 8 CONTACT_FROM_EMAIL override')
+}
+
+// 9) Turnstile: required + verified when secret set; skipped when unset
+{
+  const tsEnv = { ...env, TURNSTILE_SECRET_KEY: 'ts_test_secret' }
+  // pass: siteverify first (secret+token+remoteip), then Resend
+  resendCalls = []; turnstileSuccess = true
+  let res = await contact.handleContact(post(valid({ turnstileToken: 'tok-123' })), tsEnv, deps())
+  assert.equal(res.status, 200)
+  assert.equal(resendCalls.length, 2)
+  assert.ok(resendCalls[0].turnstile)
+  const form = new URLSearchParams(resendCalls[0].init.body)
+  assert.equal(form.get('secret'), 'ts_test_secret')
+  assert.equal(form.get('response'), 'tok-123')
+  assert.equal(form.get('remoteip'), '1.2.3.4')
+  assert.equal(resendCalls[1].url, 'https://api.resend.com/emails')
+  // fail: verification rejected -> 403 generic, Resend never called
+  resendCalls = []; turnstileSuccess = false
+  res = await contact.handleContact(post(valid({ turnstileToken: 'bad-tok' })), tsEnv, deps())
+  assert.equal(res.status, 403)
+  assert.deepEqual(await res.json(), { ok: false, error: 'verification-failed' })
+  assert.equal(resendCalls.filter((c) => !c.turnstile).length, 0)
+  // missing token -> 403, no siteverify, no Resend
+  resendCalls = []; turnstileSuccess = true
+  res = await contact.handleContact(post(valid()), tsEnv, deps())
+  assert.equal(res.status, 403)
+  assert.equal((await res.json()).error, 'verification-failed')
+  assert.equal(resendCalls.length, 0)
+  // secret unset (local/preview): verification skipped, send works
+  resendCalls = []
+  res = await contact.handleContact(post(valid()), env, deps())
+  assert.equal(res.status, 200)
+  assert.equal(resendCalls.length, 1)
+  assert.equal(resendCalls[0].url, 'https://api.resend.com/emails')
+  console.log('ok 9 turnstile pass/fail/missing/unset')
 }
 
 console.log('contact tests passed')
