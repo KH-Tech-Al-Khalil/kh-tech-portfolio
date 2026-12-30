@@ -1,9 +1,12 @@
 # Portfolio contact form (direct send via Resend)
 
-The portfolio is static (GitHub Pages), so its contact form posts to a
-Cloudflare Pages Function on the dashboard project, which relays the
-message through [Resend](https://resend.com) to the owner's inbox.
-Visitors never leave the page; the old `mailto:` link remains only as a
+**Live since 2026-12-29** (verified with a real test send that day):
+the portfolio contact / start-a-project form sends directly from the
+page instead of opening the visitor's mail app. The portfolio is
+static (GitHub Pages), so its contact form posts to a Cloudflare
+Pages Function on the dashboard project, which relays the message
+through [Resend](https://resend.com) to the owner's inbox. Visitors
+never leave the page; the old `mailto:` link remains only as a
 fallback if sending fails.
 
 ```
@@ -14,25 +17,34 @@ Portfolio form ──POST JSON──▶ https://kh-tech-dashboard.pages.dev/api/
 
 ## Required Pages environment variables
 
-Set on the `kh-tech-dashboard` Pages project (production). Because
-`apps/dashboard/wrangler.jsonc` manages the project config, add the
-secret with Wrangler rather than the dashboard UI:
+Set on the `kh-tech-dashboard` Pages project (production). The two
+kinds of value live in two different places:
 
-```sh
-cd apps/dashboard
-npx wrangler pages secret put RESEND_API_KEY --project-name kh-tech-dashboard
-```
+- **`RESEND_API_KEY` is a Pages secret set in the Cloudflare
+  dashboard UI** (Pages project → Settings → Variables and Secrets →
+  add as a **secret**/encrypted value for production). That works
+  even though `apps/dashboard/wrangler.jsonc` manages the rest of the
+  project config — secrets are not stored in that file and are not
+  overwritten by it. (The Wrangler equivalent,
+  `npx wrangler pages secret put RESEND_API_KEY --project-name kh-tech-dashboard`,
+  also works if you prefer the CLI.)
+- **`CONTACT_TO_EMAIL` is a plain var in
+  `apps/dashboard/wrangler.jsonc`** (`vars` block), so it is versioned
+  with the repo; change it there and redeploy rather than editing it
+  in the dashboard UI, where the wrangler-managed config would
+  overwrite it.
 
 | Variable | Required | Value |
 | --- | --- | --- |
 | `RESEND_API_KEY` | yes (secret) | Resend **sending-only** API key |
-| `CONTACT_TO_EMAIL` | yes | Inbox that receives enquiries |
+| `CONTACT_TO_EMAIL` | yes (wrangler var) | Inbox that receives enquiries |
 | `CONTACT_FROM_EMAIL` | no | Sender; default `KH-TECH Website <onboarding@resend.dev>` |
 | `CONTACT_ALLOWED_ORIGIN` | no | Single allowed browser origin; default `https://kh-tech-al-khalil.github.io` |
 
-Until `RESEND_API_KEY` and `CONTACT_TO_EMAIL` are set, the endpoint
-answers `503 contact-not-configured` and the form shows its mailto
-fallback — nothing breaks, it just is not live yet.
+Both are set in production (live since 2026-12-29). If either were
+removed, the endpoint would answer `503 contact-not-configured` and
+the form would show its mailto fallback — nothing breaks, direct
+sending just stops until they are restored.
 
 ## Resend test-sender limitation
 

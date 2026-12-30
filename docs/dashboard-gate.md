@@ -20,8 +20,12 @@ Pages Functions in `apps/dashboard/functions/`:
   `/manifest.webmanifest`, `/favicon.ico`, the three exact PWA icon
   files (`/icons/icon-1024.png`, `/icons/maskable-1024.png`,
   `/icons/apple-touch-icon.png` — never the whole `/icons/` prefix),
-  and the three license endpoints (`/api/license/activate`,
-  `/api/license/validate`, `/api/license/public-key`). Any path
+  the three license endpoints (`/api/license/activate`,
+  `/api/license/validate`, `/api/license/public-key`), and the
+  portfolio contact-form relay (`/api/contact` — exact path only; the
+  handler itself enforces the portfolio origin, validation,
+  honeypot/timing spam controls and rate limits, and exposes no
+  dashboard data or actions; see `docs/contact-form.md`). Any path
   containing `%` or a backslash is never public, so encoded traversal
   tricks cannot slip through. `public/_routes.json`
   (`include: ["/*"]`) makes sure the middleware also runs for static
@@ -34,11 +38,15 @@ Pages Functions in `apps/dashboard/functions/`:
   2. The login must be on the allowlist: `allowlist.json` at the repo
      root (owner-managed from the dashboard, see below), fetched from
      `raw.githubusercontent.com/<repo>/main/allowlist.json` and cached
-     ~60 seconds — unioned with the `ALLOWED_LOGINS` env var and the
-     owner login (`OWNER_LOGIN`, default `khalilSarme` — the human
-     owner, not the `KH-Tech-Al-Khalil` organization) as a fail-safe
-     fallback. Anyone in `ALLOWED_LOGINS` keeps gate access even if
-     removed from `allowlist.json`; full revocation must update both.
+     ~60 seconds. **When the repo file can be read (fresh or
+     last-known stale), it is authoritative** — plus the owner login
+     (`OWNER_LOGIN`, default `khalilSarme` — the human owner, not the
+     `KH-Tech-Al-Khalil` organization), who can never be locked out.
+     The `ALLOWED_LOGINS` env var is only a fallback for when the file
+     is absent/unreachable with no stale copy, and it has been trimmed
+     to **owner-only**, so it grants nobody else access. Removing a
+     member in Team access therefore really revokes their gate access
+     (within about a minute); there is no second list to update.
   3. `GET /repos/KH-Tech-Al-Khalil/kh-tech-portfolio` must report
      `permissions.push: true` (owner and Write collaborators pass;
      a token not scoped to the repo gets 404 → denied).
@@ -68,13 +76,15 @@ Pages Functions in `apps/dashboard/functions/`:
   and HSTS. Static responses get the same via `public/_headers`
   (which also marks hashed `/assets/*` as `private, immutable` so
   shared caches never store gated assets).
-- `POST /auth/logout` (sidebar **Log out** button) clears the cookie
-  and drops the cached validation for that device.
-
-Note: the gate cookie is separate from the dashboard's own settings.
-The publishing token saved in Publish / GitHub (localStorage) is not
-touched by login/logout — logging out does not erase drafts or
-settings on the device.
+- `POST /auth/logout` (sidebar **Log out** button) clears the gate
+  cookie and drops the cached validation for that device. The
+  dashboard client then also clears the stored GitHub token
+  (`kh-tech-github`), the autosaved draft (`kh-tech-draft`),
+  `sessionStorage`, and all Cache Storage caches (the cached app
+  shell included), so nothing usable survives logout on a shared
+  device; only the theme preference is kept. The button asks for
+  confirmation first — publish or export before logging out if there
+  is unpublished work, because the draft is erased.
 
 PWA/service worker: `/login` and `/auth/*` are network-only and never
 cached, and a redirect to `/login` can never overwrite the cached app
@@ -135,12 +145,16 @@ GitHub directly:
 { "logins": ["khalilSarme", "esmaeelkhalil64-sudo", "mobile-dev-login"] }
 ```
 
-Fail-safe: the effective list is `allowlist.json` ∪ `ALLOWED_LOGINS`
-env var ∪ owner login. As shipped, `ALLOWED_LOGINS` in
-`apps/dashboard/wrangler.jsonc` lists the owner and Esmaeel, so
-removing Esmaeel in Team access alone would **not** revoke his gate
-access — the wrangler fallback must be edited too (and redeployed). If the file is missing (404), env + owner still
-apply — Khalil can never lock himself out. If fetching it fails
+Fail-safe: when `allowlist.json` can be read (fresh, or last-known
+stale during a raw-GitHub outage) it is the authoritative list, plus
+the owner login. `ALLOWED_LOGINS` in `apps/dashboard/wrangler.jsonc`
+is only the fallback for when the file is missing (404) or
+unreachable with no stale copy, and it is trimmed to **owner-only** —
+so removing a member in Team access alone **does** revoke their gate
+access, and no wrangler edit is part of revocation. If the file is
+missing, fallback + owner still apply — Khalil can never lock
+himself out, and no member keeps access through the fallback.
+If fetching it fails
 (network error, 5xx, malformed JSON), the **last-known list** is
 served from cache for up to 24 hours instead of suddenly dropping
 every member; a successful fetch always replaces it, so removals
@@ -156,10 +170,13 @@ which is branch-protected with required CODEOWNERS review, so a
 member's only route is a PR that Khalil reviews and merges. The Team
 access card itself is hidden for non-owners.
 
-For full revocation also remove the member's organization/collaborator
-access; their token then fails the push-access check. (The standalone
-mobile app's Team access card edits the same canonical
-`allowlist.json`; it cannot edit the wrangler fallback either.)
+For full revocation: (1) remove the member in Team access and save
+(gate access ends within about a minute; the `ALLOWED_LOGINS`
+fallback is owner-only, so nothing else needs editing there), and
+(2) remove their organization/collaborator Write access, so their
+token also fails the push-access check and can no longer publish or
+open content PRs. Nobody else is affected. (The standalone mobile
+app's Team access card edits the same canonical `allowlist.json`.)
 
 ## Cloudflare Pages project settings (already created)
 
@@ -167,7 +184,10 @@ mobile app's Team access card edits the same canonical
 - Root directory `apps/dashboard`, build command `npm run build`,
   output `dist`, build environment variable `VITE_BASE=/`
 - Functions deploy automatically from `apps/dashboard/functions/`
-  with the same Git integration — no extra setup, no secrets.
+  with the same Git integration — no extra setup for the gate itself.
+  (The contact-form relay on the same project uses one Pages secret,
+  `RESEND_API_KEY`, set in the Cloudflare dashboard UI — see
+  `docs/contact-form.md`.)
 - Preview deployments are **disabled** in the Cloudflare project
   settings (preview branch = none, production from `main` only), and
   `wrangler.jsonc` deliberately has no `preview_database_id`, so a
@@ -235,6 +255,7 @@ mobile app's Team access card edits the same canonical
       GitHub repo private is **not** a drop-in change: the gate fetches
       `allowlist.json` unauthenticated from
       `raw.githubusercontent.com`, which fails for a private repo
-      (members would fall back to `ALLOWED_LOGINS` + owner after the
-      last-known cache expires), and GitHub Pages on a private repo
-      needs a paid plan — both would need rework first.
+      (with the `ALLOWED_LOGINS` fallback trimmed to owner-only,
+      members would lose gate access once the last-known cache
+      expires), and GitHub Pages on a private repo needs a paid plan
+      — both would need rework first.
