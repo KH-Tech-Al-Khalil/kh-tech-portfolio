@@ -1,0 +1,65 @@
+name: CI
+
+# Read-only verification for pull requests and pushes to main: shared +
+# dashboard tests, typechecks, and portfolio + dashboard builds.
+# Deploys stay in deploy-pages.yml (portfolio) and Cloudflare Pages
+# (dashboard); this workflow never publishes anything.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            packages/shared/package-lock.json
+            apps/portfolio/package-lock.json
+            apps/dashboard/package-lock.json
+
+      - name: Install dependencies (shared, portfolio, dashboard)
+        run: |
+          npm --prefix packages/shared ci
+          npm --prefix apps/portfolio ci
+          npm --prefix apps/dashboard ci
+
+      - name: Test shared package
+        run: npm --prefix packages/shared test
+
+      - name: Test dashboard (gate, licenses, contact, team publishing)
+        run: npm --prefix apps/dashboard test
+
+      - name: Typecheck shared package
+        run: npm --prefix packages/shared run typecheck
+
+      - name: Typecheck portfolio
+        run: npm --prefix apps/portfolio run typecheck
+
+      # Dashboard tsconfig also covers functions/** (the login gate,
+      # license and contact Pages Functions).
+      - name: Typecheck dashboard and Pages Functions
+        run: npm --prefix apps/dashboard run typecheck
+
+      - name: Build portfolio
+        run: npm --prefix apps/portfolio run build
+
+      - name: Build dashboard
+        run: npm --prefix apps/dashboard run build

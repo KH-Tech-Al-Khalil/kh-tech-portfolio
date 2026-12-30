@@ -11,6 +11,14 @@ name: Deploy portfolio to GitHub Pages
 on:
   push:
     branches: [main]
+    # Only portfolio-affecting changes redeploy the site. Dashboard,
+    # desktop, docs and allowlist.json pushes must not trigger a Pages
+    # deploy (content.json lives under apps/portfolio, so dashboard
+    # publishes still deploy).
+    paths:
+      - 'apps/portfolio/**'
+      - 'packages/shared/**'
+      - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
 permissions:

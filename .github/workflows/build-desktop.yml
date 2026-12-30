@@ -1,28 +1,26 @@
 name: Build desktop app (Ubuntu)
 
 # Builds the Electron desktop shell (apps/desktop) around the existing
-# dashboard UI and publishes KH-TECH-Dashboard-v1.0.0.AppImage / .deb to
-# the `desktop-v1.0.0` GitHub release. The dashboard is built with
+# dashboard UI and publishes KH-TECH-Dashboard-v<version>.AppImage / .deb
+# to the `desktop-v<version>` GitHub release. The dashboard is built with
 # VITE_BASE=./ so it runs from file:// inside Electron; the web/Pages
 # build (deploy-pages.yml) is unaffected.
 #
 # Releasing a new version: bump "version" in apps/desktop/package.json
-# AND the desktop-v<version> tag + asset names in the release step below
-# (artifactName in apps/desktop/electron-builder.yml follows the version
-# automatically). Re-running on main without a bump refreshes the assets
-# attached to the existing desktop-v1.0.0 release.
+# (artifactName in apps/desktop/electron-builder.yml follows it
+# automatically), then either push a matching `desktop-v<version>` tag
+# or run this workflow manually. The release tag/name and asset names
+# are derived from the tag (or, for a manual run, from package.json) —
+# a tag that disagrees with package.json fails the run. Ordinary pushes
+# to main never build or overwrite a release.
 
 on:
   push:
-    branches: [main]
-    paths:
-      - 'apps/desktop/**'
-      - 'apps/dashboard/**'
-      - 'packages/shared/**'
-      - '.github/workflows/build-desktop.yml'
+    tags:
+      - 'desktop-v*'
   workflow_dispatch:
 
-# Needed to create/update the desktop-v1.0.0 release and upload assets.
+# Needed to create/update the desktop-v<version> release and upload assets.
 permissions:
   contents: write
 
@@ -46,6 +44,30 @@ jobs:
           cache-dependency-path: |
             apps/dashboard/package-lock.json
             apps/desktop/package-lock.json
+
+      - name: Derive release tag and version
+        id: release
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          pkg_version="$(node -p "require('./apps/desktop/package.json').version")"
+          if [ "$REF_TYPE" = "tag" ]; then
+            version="${REF_NAME#desktop-v}"
+            if [ "$version" != "$pkg_version" ]; then
+              echo "::error::Tag $REF_NAME does not match apps/desktop/package.json version $pkg_version. Bump package.json or retag."
+              exit 1
+            fi
+          else
+            version="$pkg_version"
+          fi
+          case "$version" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::Version '$version' is not x.y.z"; exit 1 ;;
+          esac
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=desktop-v${version}" >> "$GITHUB_OUTPUT"
+          echo "Releasing desktop-v${version}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install dashboard dependencies
         working-directory: apps/dashboard
@@ -83,17 +105,17 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish to the desktop-v1.0.0 release
+      - name: Publish to the desktop release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: desktop-v1.0.0
-          name: KH-TECH Dashboard v1.0.0 (Ubuntu)
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: KH-TECH Dashboard v${{ steps.release.outputs.version }} (Ubuntu)
           fail_on_unmatched_files: true
           files: |
-            apps/desktop/dist/KH-TECH-Dashboard-v1.0.0.AppImage
-            apps/desktop/dist/KH-TECH-Dashboard-v1.0.0.deb
+            apps/desktop/dist/KH-TECH-Dashboard-v${{ steps.release.outputs.version }}.AppImage
+            apps/desktop/dist/KH-TECH-Dashboard-v${{ steps.release.outputs.version }}.deb
           body: |
-            ## KH-TECH Dashboard v1.0.0 — Ubuntu desktop app
+            ## KH-TECH Dashboard v${{ steps.release.outputs.version }} — Ubuntu desktop app
 
             The full KH-TECH content manager as a desktop app: edit every
             portfolio field, project galleries, offline drafts, image
@@ -105,14 +127,14 @@ jobs:
             **AppImage** (portable, no install):
 
             ```bash
-            chmod +x KH-TECH-Dashboard-v1.0.0.AppImage
-            ./KH-TECH-Dashboard-v1.0.0.AppImage
+            chmod +x KH-TECH-Dashboard-v${{ steps.release.outputs.version }}.AppImage
+            ./KH-TECH-Dashboard-v${{ steps.release.outputs.version }}.AppImage
             ```
 
             **.deb** (installs into the app menu; Ubuntu/Debian x86_64):
 
             ```bash
-            sudo apt install ./KH-TECH-Dashboard-v1.0.0.deb
+            sudo apt install ./KH-TECH-Dashboard-v${{ steps.release.outputs.version }}.deb
             ```
 
             Then launch **KH-TECH Dashboard** from the Activities/app menu.
@@ -120,7 +142,7 @@ jobs:
             ### First run
 
             Owner/repository are already preset to
-            `khalilSarme/kh-tech-portfolio`. Open **Publish / GitHub**,
+            `KH-Tech-Al-Khalil/kh-tech-portfolio`. Open **Publish / GitHub**,
             paste a fine-grained personal access token scoped to that one
             repository with **Contents: Read and write** (step-by-step in
             the in-app Settings / Help section), press **Test connection**,
@@ -134,5 +156,5 @@ jobs:
               expected for this download.
             - No auto-update yet: download the newer release here when one
               is published. Your drafts/token carry over.
-            - The web dashboard is private (login-gated); ask the repository
-              owner for the URL if you need it.
+            - Web version (login-gated, team only):
+              https://kh-tech-dashboard.pages.dev
