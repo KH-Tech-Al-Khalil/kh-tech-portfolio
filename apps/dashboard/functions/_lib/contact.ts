@@ -26,6 +26,12 @@ export interface ContactEnv {
   CONTACT_FROM_EMAIL?: string
   /** Single allowed browser origin. Default the live portfolio origin. */
   CONTACT_ALLOWED_ORIGIN?: string
+  /**
+   * Cloudflare Turnstile secret (Pages secret, never in git). When set,
+   * every submission must carry a valid turnstileToken; when unset
+   * (local/preview) verification is skipped with a warning log.
+   */
+  TURNSTILE_SECRET_KEY?: string
 }
 
 export interface ContactDeps {
@@ -40,6 +46,8 @@ const DEFAULT_ALLOWED_ORIGIN = 'https://kh-tech-al-khalil.github.io'
 const DEFAULT_FROM = 'KH-TECH Website <onboarding@resend.dev>'
 const MAX_BODY_BYTES = 16 * 1024
 const RESEND_TIMEOUT_MS = 10_000
+const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+const TURNSTILE_TIMEOUT_MS = 10_000
 /** Per-IP: 5 messages/hour. Global sanity cap: 100/day (Resend free tier). */
 const IP_RATE_MAX = 5
 const IP_RATE_WINDOW = 3600 // seconds
@@ -178,6 +186,40 @@ async function rateLimited(request: Request, deps: Required<ContactDeps>): Promi
 }
 
 /* ------------------------------------------------------------------ */
+/* Turnstile verification                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Verify a Turnstile token with Cloudflare. Returns true only on an
+ * explicit success:true; missing token, rejection, network error or
+ * timeout all fail closed. The secret and token are never logged.
+ */
+async function verifyTurnstile(
+  secret: string,
+  token: string,
+  remoteIp: string | null,
+  fetchFn: typeof fetch,
+): Promise<boolean> {
+  if (!token) return false
+  const form = new URLSearchParams({ secret, response: token })
+  if (remoteIp) form.set('remoteip', remoteIp)
+  try {
+    const res = await fetchFn(TURNSTILE_VERIFY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(TURNSTILE_TIMEOUT_MS) : undefined,
+    })
+    if (!res.ok) return false
+    const data = (await res.json()) as { success?: unknown }
+    return data.success === true
+  } catch (err) {
+    console.error('contact: Turnstile verify failed', err instanceof Error ? err.name : 'unknown')
+    return false
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Handler                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -251,6 +293,17 @@ export async function handleContact(
       origin,
       { 'Retry-After': '3600' },
     )
+  }
+
+  const turnstileSecret = (env.TURNSTILE_SECRET_KEY ?? '').replace(/\s+/g, '')
+  if (turnstileSecret) {
+    const token = typeof body.turnstileToken === 'string' ? body.turnstileToken.trim() : ''
+    const remoteIp = request.headers.get('cf-connecting-ip')?.trim() || null
+    if (!(await verifyTurnstile(turnstileSecret, token, remoteIp, resolved.fetchFn))) {
+      return json({ ok: false, error: 'verification-failed' }, 403, origin)
+    }
+  } else {
+    console.warn('contact: TURNSTILE_SECRET_KEY unset, skipping Turnstile verification')
   }
 
   const fromRaw = (env.CONTACT_FROM_EMAIL ?? '').trim()
