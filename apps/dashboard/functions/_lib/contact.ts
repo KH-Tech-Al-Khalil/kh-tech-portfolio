@@ -24,7 +24,10 @@ export interface ContactEnv {
   CONTACT_TO_EMAIL?: string
   /** Sender, e.g. "KH-TECH <hello@example.com>". Default onboarding@resend.dev. */
   CONTACT_FROM_EMAIL?: string
-  /** Single allowed browser origin. Default the live portfolio origin. */
+  /**
+   * Allowed browser origins, comma-separated. Default: the GitHub Pages
+   * portfolio origin and the Cloudflare Pages portfolio origin.
+   */
   CONTACT_ALLOWED_ORIGIN?: string
   /**
    * Cloudflare Turnstile secret (Pages secret, never in git). When set,
@@ -42,7 +45,10 @@ export interface ContactDeps {
   waitUntil?: (promise: Promise<unknown>) => void
 }
 
-const DEFAULT_ALLOWED_ORIGIN = 'https://kh-tech-al-khalil.github.io'
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://kh-tech-al-khalil.github.io',
+  'https://kh-tech-portfolio.pages.dev',
+]
 const DEFAULT_FROM = 'KH-TECH Website <onboarding@resend.dev>'
 const MAX_BODY_BYTES = 16 * 1024
 const RESEND_TIMEOUT_MS = 10_000
@@ -56,14 +62,19 @@ const GLOBAL_RATE_WINDOW = 24 * 3600
 /** Submissions faster than this after form render are treated as bots. */
 const MIN_FILL_MS = 1500
 
-function allowedOrigin(env: ContactEnv): string {
-  const raw = (env.CONTACT_ALLOWED_ORIGIN ?? '').trim().replace(/\/$/, '')
-  return raw || DEFAULT_ALLOWED_ORIGIN
+function allowedOrigins(env: ContactEnv): string[] {
+  const parsed = (env.CONTACT_ALLOWED_ORIGIN ?? '')
+    .split(',')
+    .map((value) => value.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+  return parsed.length > 0 ? [...new Set(parsed)] : DEFAULT_ALLOWED_ORIGINS
 }
 
-function corsHeaders(origin: string): Record<string, string> {
+function corsHeaders(origin: string | null): Record<string, string> {
   return {
-    'Access-Control-Allow-Origin': origin,
+    // Echo the request Origin only when it is allowlisted; otherwise
+    // send no Access-Control-Allow-Origin at all.
+    ...(origin ? { 'Access-Control-Allow-Origin': origin } : {}),
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Max-Age': '86400',
@@ -71,7 +82,7 @@ function corsHeaders(origin: string): Record<string, string> {
   }
 }
 
-function json(body: unknown, status: number, origin: string, extra: Record<string, string> = {}): Response {
+function json(body: unknown, status: number, origin: string | null, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -234,13 +245,13 @@ export async function handleContact(
     now: deps.now ?? Date.now,
     waitUntil: deps.waitUntil ?? (() => {}),
   }
-  const origin = allowedOrigin(env)
-  const requestOrigin = request.headers.get('origin')
+  const requestOrigin = request.headers.get('origin')?.trim().replace(/\/+$/, '') || null
+  const origin = requestOrigin && allowedOrigins(env).includes(requestOrigin) ? requestOrigin : null
 
   // Browsers always send Origin on a cross-origin POST; anything else
   // (other sites, curl without the header) is not the portfolio form.
-  if (requestOrigin !== origin) {
-    return json({ ok: false, error: 'forbidden-origin' }, 403, origin)
+  if (!origin) {
+    return json({ ok: false, error: 'forbidden-origin' }, 403, null)
   }
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store', ...corsHeaders(origin) } })
