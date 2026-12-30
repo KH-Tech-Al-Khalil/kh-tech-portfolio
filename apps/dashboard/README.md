@@ -28,8 +28,11 @@ Cloudflare Pages site; also the default for local dev).
 - GitHub settings (owner / repo / branch / paths — preset to
   `KH-Tech-Al-Khalil/kh-tech-portfolio`, editable for forks/renames; first run
   only needs a PAT) + token live in
-  `localStorage` (`kh-tech-github`) and are sent only to
-  `api.github.com`. Create a fine-grained PAT scoped to that one
+  `localStorage` (`kh-tech-github`) and are sent to `api.github.com`
+  and to the KH-TECH dashboard server
+  (`kh-tech-dashboard.pages.dev`) — the login gate and the owner-only
+  Licenses section re-validate the token with GitHub server-side.
+  It is never committed to the repo. Create a fine-grained PAT scoped to that one
   repository with **Contents: Read and write** — see the in-app
   Settings / Help section for step-by-step instructions.
 - **Load from GitHub** fetches and normalizes `content.json` from the
@@ -54,11 +57,14 @@ Cloudflare Pages site; also the default for local dev).
   helper text come from `@kh-tech/shared`, so the portfolio shows exactly
   the same wording): *Project type — what we did* (`UI/UX Design only`,
   `Web Front-End`, `Mobile App`, `UI/UX + Web Front-End`,
-  `UI/UX + Mobile App`, `Full Product`) and *Platform / technology*
+  `UI/UX + Mobile App`, `UI/UX + Mobile-First Web App`, `Full Product`)
+  and *Platform / technology*
   (`Vue`, `React`, `React Native`, `Flutter`, `Figma / UI design`,
   `Other`). For example, design-only work is usually
   `UI/UX Design only + Figma / UI design`; a Flutter app KH-TECH also
-  designed is `UI/UX + Mobile App + Flutter`. Legacy content values
+  designed is `UI/UX + Mobile App + Flutter`; a phone-shaped app
+  interface built with React for the browser is
+  `UI/UX + Mobile-First Web App + React`. Legacy content values
   migrate on load (`frontend` → `web-frontend`, platform `uiux` →
   `figma`). See the in-app Help section for the full guide.
 
@@ -84,9 +90,11 @@ recommended way to manage the portfolio from a phone:
 Implementation notes: `public/manifest.webmanifest` uses relative
 `start_url`/`scope` so it works under any base path; `pwa-plugin.ts`
 generates `sw.js` (precache list + version from the build) and copies
-the icons in `apps/dashboard/assets/` into `dist/icons/` (relocated
-there when the Expo mobile app was archived to the
-`archive/mobile-app` branch — the PWA is the mobile manager now). The service worker registers only on http(s)
+the icons in `apps/dashboard/assets/` into `dist/icons/`. The Expo
+mobile app was archived in favor of this PWA on 2026-12-24, then
+**revived on 2026-12-29 as a standalone project outside this repo**
+(EAS builds, PWA feature parity) — the PWA remains the zero-install
+mobile manager alongside it. The service worker registers only on http(s)
 production builds, so the Electron desktop build (`file://`) is
 unaffected. Section deep links use hashes (`#/projects`, `#/publish`).
 
@@ -110,9 +118,17 @@ never share the owner's PAT.
    `content/<login>` branch).
 4. **Submit for review** opens a PR; the owner reviews/merges on
    GitHub. Re-submitting updates the same open PR.
-5. Revoking a member = remove them in **Team access** and save
-   (dashboard sign-in stops within about a minute) **and** remove their
-   repository Write access. Nobody else is affected.
+5. Revoking a member, completely: (a) remove them in **Team access**
+   and save — the repo `allowlist.json` is authoritative and the
+   `ALLOWED_LOGINS` env fallback is trimmed to owner-only, so
+   dashboard sign-in stops within about a minute with no wrangler
+   edit; (b) remove their organization/collaborator **Write** access,
+   so their token fails the gate's push-access check and can no
+   longer publish or open content PRs; (c) if they have an open
+   content PR or `content/<login>` branch you do not want, close /
+   delete it on GitHub. Nobody else is affected. (A token itself can
+   only be revoked by its owner in their GitHub settings — steps
+   (a)+(b) make it useless for KH-TECH either way.)
 
 Branch protection on `main` (repo → Settings → Branches): require a
 pull request before merging, require **1 approval** and **review from
@@ -129,7 +145,39 @@ The dashboard builds as its own site at root base
 Pages Functions in `functions/` gate every route behind a team login:
 members sign in with their own GitHub PAT, validated server-side
 against the owner-managed allowlist (`allowlist.json`, edited in
-Publish / GitHub → Team access; `ALLOWED_LOGINS` is a fallback) and
+Publish / GitHub → Team access — authoritative when readable;
+`ALLOWED_LOGINS` is an owner-only fallback for when it is not) and
 repo push access. Full
 setup, member steps and cutover checklist:
 [`docs/dashboard-gate.md`](../../docs/dashboard-gate.md).
+
+## Licenses (owner only)
+
+The **Licenses** section is the KH-TECH License Manager admin:
+issue keys (`KHT-XXXX-XXXX-XXXX-XXXX`, shown once — trial,
+subscription or perpetual, with activation limits and optional
+domain binding), search/filter, revoke/reactivate/renew-convert/
+delete, activation tracking and the SDK public key. It talks to the
+license admin API in `functions/` (Cloudflare Pages Functions + D1),
+authenticated by the gate cookie with the owner check enforced
+server-side; members never see it. Client products embed
+`packages/license-sdk`. Full guide:
+[`docs/license-manager.md`](../../docs/license-manager.md).
+
+## Contact-form relay
+
+The same Pages project hosts the portfolio contact form's relay:
+`POST /api/contact` is the gate's one public form endpoint (exact
+path only), forwarding enquiries through Resend to the owner's inbox
+with origin checks, honeypot/timing spam controls and rate limits.
+Live since 2026-12-29. `RESEND_API_KEY` is a Pages secret set in the
+Cloudflare dashboard UI; `CONTACT_TO_EMAIL` is a plain var in
+`wrangler.jsonc`. See [`docs/contact-form.md`](../../docs/contact-form.md).
+
+## Lazy loading & skeletons
+
+Dashboard sections are code-split and load on demand behind section
+skeleton placeholders (`SectionSkeleton`), images lazy-load near the
+viewport with skeleton placeholders (`LazyImage`), and the service
+worker precaches only the app shell — so the PWA installs and opens
+fast, and heavy sections cost nothing until opened.

@@ -8,12 +8,14 @@
   "compatibility_date": "2026-12-24",
   "vars": {
     "VITE_BASE": "/",
-    // Login gate (functions/_lib/gate.ts): fallback allowlist only.
-    // The owner manages the real list in the dashboard (Publish / GitHub
-    // -> Team access), which commits allowlist.json to the repo root;
-    // the gate reads it within ~1 minute. This env var + the owner are
-    // unioned in as a fail-safe so the owner is never locked out.
-    "ALLOWED_LOGINS": "khalilSarme,esmaeelkhalil64-sudo",
+    // Login gate (functions/_lib/gate.ts): owner-only fallback.
+    // The owner manages the real team list in the dashboard (Publish /
+    // GitHub -> Team access), which commits allowlist.json to the repo
+    // root; the gate reads it within ~1 minute. Members belong ONLY in
+    // allowlist.json, never here: this fallback applies when that file
+    // is absent/unreachable, and listing a member here would resurrect
+    // their access after the owner removes them from allowlist.json.
+    "ALLOWED_LOGINS": "khalilSarme",
     "OWNER_LOGIN": "khalilSarme",
     "GITHUB_REPO": "KH-Tech-Al-Khalil/kh-tech-portfolio",
     // Contact form (functions/_lib/contact.ts): recipient inbox.

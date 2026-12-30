@@ -7,8 +7,7 @@ import type { Plugin } from 'vite'
  * Minimal hand-rolled PWA support for the dashboard (no dependency):
  *
  *  - Copies the dashboard's own icons (apps/dashboard/assets/*.png,
- *    1024×1024 — relocated there when the Expo mobile app was archived
- *    to the archive/mobile-app branch) into dist/icons/ at build time.
+ *    1024×1024) into dist/icons/ at build time.
  *    A 1024px icon covers
  *    Chrome's installability thresholds (≥144px required, 512px
  *    recommended) and is downscaled by the browser as needed.
