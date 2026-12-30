@@ -97,7 +97,29 @@ const valid = (extra = {}) => ({
   assert.equal(res.status, 204)
   assert.equal(res.headers.get('access-control-allow-origin'), ORIGIN)
   assert.equal(resendCalls.length, 0)
-  console.log('ok 2 CORS origin enforced + preflight')
+  // foreign origin gets no ACAO header at all
+  res = await contact.handleContact(post(valid(), { Origin: 'https://evil.example' }), env, deps())
+  assert.equal(res.status, 403)
+  assert.equal(res.headers.get('access-control-allow-origin'), null)
+  // second default origin (Cloudflare Pages portfolio) is echoed
+  const PAGES_ORIGIN = 'https://kh-tech-portfolio.pages.dev'
+  res = await contact.handleContact(post(valid(), { Origin: PAGES_ORIGIN }), env, deps())
+  assert.equal(res.status, 200)
+  assert.equal(res.headers.get('access-control-allow-origin'), PAGES_ORIGIN)
+  res = await contact.handleContact(new Request(URL_, {
+    method: 'OPTIONS', headers: { Origin: PAGES_ORIGIN, 'Access-Control-Request-Method': 'POST' },
+  }), env, deps())
+  assert.equal(res.status, 204)
+  assert.equal(res.headers.get('access-control-allow-origin'), PAGES_ORIGIN)
+  // comma-separated CONTACT_ALLOWED_ORIGIN replaces the defaults
+  const listEnv = { ...env, CONTACT_ALLOWED_ORIGIN: 'https://one.example, https://two.example/' }
+  res = await contact.handleContact(post(valid(), { Origin: 'https://two.example' }), listEnv, deps())
+  assert.equal(res.status, 200)
+  assert.equal(res.headers.get('access-control-allow-origin'), 'https://two.example')
+  res = await contact.handleContact(post(valid(), { Origin: ORIGIN }), listEnv, deps())
+  assert.equal(res.status, 403)
+  assert.equal(res.headers.get('access-control-allow-origin'), null)
+  console.log('ok 2 CORS origin enforced + preflight + multi-origin')
 }
 
 // 3) validation + guards: fields, content-type, size, method, bad JSON
