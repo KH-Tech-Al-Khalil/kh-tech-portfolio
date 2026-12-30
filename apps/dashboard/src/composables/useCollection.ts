@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, ref } from 'vue'
 import { duplicateItem, moveItem, removeItem } from '../lib/helpers'
 import { askConfirm, toast } from '../lib/store'
 
@@ -71,5 +71,3 @@ export function useCollection<T extends { id: string; order: number }>(
   return { search, openId, filtered, add, duplicate, remove, move, toggle }
 }
 
-export type Collection<T extends { id: string; order: number }> = ReturnType<typeof useCollection<T>>
-export type { Ref }
