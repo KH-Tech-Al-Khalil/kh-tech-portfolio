@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ICONS, resolveIcon } from '../lib/icons'
+import { ICONS, resolveIcon } from '@kh-tech/shared'
 
 const props = withDefaults(
   defineProps<{ name: string; size?: number; filled?: boolean; strokeWidth?: number }>(),
