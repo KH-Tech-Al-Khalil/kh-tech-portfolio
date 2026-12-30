@@ -72,7 +72,7 @@
   },
   "theme": {
     "defaultMode": "system",
-    "accentHue": 258
+    "accentHue": 190
   },
   "services": [
     {
@@ -213,7 +213,7 @@
       "hue": 210,
       "socials": {
         "github": "https://github.com/khalilSarme",
-        "website": "https://khalilsarme.github.io/kh-tech-portfolio/"
+        "website": "https://kh-tech-al-khalil.github.io/kh-tech-portfolio/"
       },
       "order": 0
     },
@@ -222,7 +222,7 @@
       "name": "Esmaeel M Khalil",
       "role": "UI/UX Designer",
       "track": "design",
-      "bio": "IT - Network & Computer Systems Engineer ( 5 yrs ) ,  UI/UX Designer  ( 3 yrs ) , Graphic Designer ( 3 yrs )",
+      "bio": "IT - Network & Computer Systems Engineer ( 5 yrs ) ,  UI/UX Designer  ( 3 yrs ) , Graphic Designer ( 3 yrs ) , Motion Graphic  ( 1 yrs )",
       "location": "Homs, Syria",
       "initials": "EM",
       "photo": "/images/team/esmaeelprofile.jpeg",
@@ -235,7 +235,7 @@
       "socials": {
         "linkedin": "https://www.linkedin.com/in/esmaeel-khalil-a895a0450?utm_source=share_via&utm_content=profile&utm_medium=member_android",
         "github": "https://github.com/esmaeelkhalil64-sudo",
-        "website": "https://khalilsarme.github.io/kh-tech-portfolio/"
+        "website": "https://kh-tech-al-khalil.github.io/kh-tech-portfolio/"
       },
       "order": 1
     },
@@ -258,6 +258,73 @@
     }
   ],
   "projects": [
+    {
+      "id": "proj_noor_clinic",
+      "slug": "noor-clinic",
+      "title": "Noor Clinic — Medical Appointments",
+      "client": "Concept demo by KH-TECH",
+      "year": "2026",
+      "category": "uiux-mobile",
+      "platform": "react",
+      "summary": "A mobile-first medical appointment app with its own clinic dashboard, in Arabic RTL: doctor search by specialty, ratings and fees, a full booking flow with real time slots, my appointments and favorites, plus clinic management of appointments, doctors and settings.",
+      "cover": "/images/projects/noor-clinic/01-home-mobile.png",
+      "coverAlt": "Noor Clinic mobile app homepage",
+      "gallery": [
+        {
+          "id": "img_nc1",
+          "src": "/images/projects/noor-clinic/01-home-mobile.png",
+          "alt": "Noor Clinic homepage on mobile",
+          "caption": "Mobile-first homepage — search and specialties"
+        },
+        {
+          "id": "img_nc2",
+          "src": "/images/projects/noor-clinic/02-doctors-mobile.png",
+          "alt": "Noor Clinic doctors list",
+          "caption": "Doctors — filter by specialty, rating and fee"
+        },
+        {
+          "id": "img_nc3",
+          "src": "/images/projects/noor-clinic/03-doctor-booking-mobile.png",
+          "alt": "Noor Clinic doctor page and booking",
+          "caption": "Doctor profile with 7-day booking slots"
+        },
+        {
+          "id": "img_nc4",
+          "src": "/images/projects/noor-clinic/04-dashboard-desktop.png",
+          "alt": "Noor Clinic dashboard",
+          "caption": "Clinic dashboard — appointments, doctors and settings"
+        }
+      ],
+      "liveUrl": "https://noor-clinic-demo-96b.pages.dev",
+      "repoUrl": "",
+      "tags": [
+        "Healthcare",
+        "Mobile App",
+        "Dashboard",
+        "Arabic RTL"
+      ],
+      "services": [
+        "UI/UX Design",
+        "Mobile App Interface",
+        "Dashboard"
+      ],
+      "stack": [
+        "React",
+        "TypeScript",
+        "Vite"
+      ],
+      "deliverables": [
+        "Patient mobile interface",
+        "Booking flow",
+        "Clinic dashboard"
+      ],
+      "challenge": "Patients need to find the right doctor and book in under a minute, while the clinic needs every request organized in one place.",
+      "approach": "Mobile-first Arabic RTL interface with specialty search, transparent fees and ratings, real slot selection, and a matching dashboard where patient bookings arrive instantly for confirmation.",
+      "outcome": "A complete clinic booking experience with a live demo and self-managed doctors, appointments and settings.",
+      "metrics": [],
+      "featured": true,
+      "order": 0
+    },
     {
       "id": "proj_t40ndgsj6q1",
       "slug": "quick-menu",
@@ -332,7 +399,74 @@
       "outcome": "An Easy to use Restaurant and Coffee Dashboard with a Smart Menu.",
       "metrics": [],
       "featured": true,
-      "order": 0
+      "order": 1
+    },
+    {
+      "id": "proj_elite_motors",
+      "slug": "elite-motors",
+      "title": "Elite Motors — Luxury Car Showroom",
+      "client": "Concept demo by KH-TECH",
+      "year": "2026",
+      "category": "uiux-web",
+      "platform": "vue",
+      "summary": "A luxury car showroom website with its own dashboard, in an Ivory & Gold theme: inventory with search and filters, car details with booking and test-drive requests, and full management of cars and bookings.",
+      "cover": "/images/projects/elite-motors/01-home-desktop.png",
+      "coverAlt": "Elite Motors luxury car showroom homepage",
+      "gallery": [
+        {
+          "id": "img_em1",
+          "src": "/images/projects/elite-motors/01-home-desktop.png",
+          "alt": "Elite Motors homepage",
+          "caption": "Homepage — Ivory & Gold luxury theme"
+        },
+        {
+          "id": "img_em2",
+          "src": "/images/projects/elite-motors/03-inventory.png",
+          "alt": "Elite Motors inventory",
+          "caption": "Inventory with search, filters and sorting"
+        },
+        {
+          "id": "img_em3",
+          "src": "/images/projects/elite-motors/04-car-detail.png",
+          "alt": "Elite Motors car detail",
+          "caption": "Car detail with booking and test-drive request"
+        },
+        {
+          "id": "img_em4",
+          "src": "/images/projects/elite-motors/05-dashboard.png",
+          "alt": "Elite Motors dashboard",
+          "caption": "Showroom dashboard — cars and bookings management"
+        }
+      ],
+      "liveUrl": "https://elite-motors-demo.pages.dev",
+      "repoUrl": "",
+      "tags": [
+        "Luxury",
+        "Car Showroom",
+        "Dashboard",
+        "Arabic RTL"
+      ],
+      "services": [
+        "UI/UX Design",
+        "Web Front-End",
+        "Dashboard"
+      ],
+      "stack": [
+        "Vue 3",
+        "TypeScript",
+        "Tailwind CSS"
+      ],
+      "deliverables": [
+        "Showroom website",
+        "Management dashboard",
+        "Booking requests"
+      ],
+      "challenge": "Luxury car buyers expect calm, trust and refinement — not a cluttered classifieds look.",
+      "approach": "Ivory & Gold editorial design, Arabic RTL, inventory filters, booking/test-drive flow, and a matching dashboard to manage cars and requests.",
+      "outcome": "A complete showroom experience with live demo and self-managed content.",
+      "metrics": [],
+      "featured": true,
+      "order": 2
     }
   ],
   "testimonials": []
