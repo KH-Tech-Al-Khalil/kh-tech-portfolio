@@ -46,7 +46,6 @@ export interface ContactDeps {
 }
 
 const DEFAULT_ALLOWED_ORIGINS = [
-  'https://kh-tech-al-khalil.github.io',
   'https://kh-tech-portfolio.pages.dev',
 ]
 const DEFAULT_FROM = 'KH-TECH Website <onboarding@resend.dev>'
