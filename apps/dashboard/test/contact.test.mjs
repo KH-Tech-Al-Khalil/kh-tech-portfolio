@@ -138,7 +138,7 @@ const valid = (extra = {}) => ({
   console.log('ok 5 unconfigured -> 503')
 }
 
-// 6) provider failure -> 502 with status detail only; safe server log
+// 6) provider failure -> generic 502 (no provider detail); safe server log
 {
   const logs = []
   const origError = console.error
@@ -149,7 +149,8 @@ const valid = (extra = {}) => ({
     assert.equal(res.status, 502)
     const body = await res.json()
     assert.equal(body.error, 'send-failed')
-    assert.equal(body.detail, 'provider-401')
+    assert.equal(body.detail, undefined, 'no provider detail leaked to visitors')
+    assert.ok(!JSON.stringify(body).includes('401'))
     assert.ok(!JSON.stringify(body).includes('provider detail'))
     assert.ok(!JSON.stringify(body).includes('re_test_key'))
     // Server log carries status + provider message, never key/visitor data
@@ -161,11 +162,14 @@ const valid = (extra = {}) => ({
     const throwing = { ...deps(), fetchFn: async () => { throw new Error('network') } }
     const res2 = await contact.handleContact(post(valid()), env, throwing)
     assert.equal(res2.status, 502)
-    assert.equal((await res2.json()).detail, 'provider-network-Error: network')
+    const body2 = await res2.json()
+    assert.equal(body2.error, 'send-failed')
+    assert.equal(body2.detail, undefined, 'no network detail leaked to visitors')
+    assert.ok(!JSON.stringify(body2).includes('network'))
   } finally {
     console.error = origError
   }
-  console.log('ok 6 provider failure -> 502 + status detail, safe log')
+  console.log('ok 6 provider failure -> generic 502, safe log')
 }
 
 // 7) rate limit: 5/hour/IP, 6th is 429; other IP unaffected

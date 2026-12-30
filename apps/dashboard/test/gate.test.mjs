@@ -481,4 +481,21 @@ const loginJson = (token, ip = '1.2.3.4') => new Request(ORIGIN + '/auth/login',
   console.log('ok 22 navigation 503 page + oversized token refused')
 }
 
+// 23) empty/missing ALLOWED_LOGINS defaults to owner-only: a member
+// removed from allowlist.json is never resurrected by the fallback
+{
+  repoAllowlist = null // allowlist.json absent (404) -> env/default fallback
+  assert.deepEqual([...gate.parseAllowlist({})], ['khalilsarme'])
+  assert.deepEqual([...gate.parseAllowlist({ ALLOWED_LOGINS: '' })], ['khalilsarme'])
+  assert.deepEqual([...gate.parseAllowlist({ ALLOWED_LOGINS: '  ' })], ['khalilsarme'])
+  for (const envEmpty of [{ GITHUB_REPO: env.GITHUB_REPO }, { ALLOWED_LOGINS: '', GITHUB_REPO: env.GITHUB_REPO }]) {
+    const denied = await gate.handleLogin(loginJson('pat-esmaeel', '8.8.8.8'), envEmpty, deps(fakeCache()))
+    assert.equal(denied.status, 403, 'member not resurrected by empty-env default')
+    assert.equal((await denied.json()).error, 'not-allowlisted')
+    const owner = await gate.handleLogin(loginJson('pat-khalil', '8.8.8.8'), envEmpty, deps(fakeCache()))
+    assert.equal(owner.status, 200, 'owner still gets in with empty env')
+  }
+  console.log('ok 23 empty ALLOWED_LOGINS -> owner-only, no resurrection')
+}
+
 console.log('\nAll gate tests passed.')
