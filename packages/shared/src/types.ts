@@ -1,11 +1,8 @@
 /*
  * KH-TECH shared content model — single source of truth for:
  *   • apps/portfolio  (public site)
- *   • apps/dashboard  (web content manager + installable PWA, /dashboard/)
+ *   • apps/dashboard  (login-gated web content manager + installable PWA)
  *   • apps/desktop    (Electron shell wrapping the dashboard)
- *
- * (The former Expo mobile manager is archived on the
- * archive/mobile-app branch; the dashboard PWA is the mobile manager.)
  *
  * The data itself lives in apps/portfolio/src/data/content.json and is
  * edited through the dashboard, which commits it back
