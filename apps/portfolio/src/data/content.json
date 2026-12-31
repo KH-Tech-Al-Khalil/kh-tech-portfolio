@@ -387,77 +387,64 @@
       "order": 1
     },
     {
-      "id": "proj_t40ndgsj6q1",
+      "id": "proj_quick_menu",
       "slug": "quick-menu",
-      "title": "Quick Menu",
-      "client": "Ali Al-hatem",
+      "title": "Quick Menu — Smart Restaurant Menu & Dashboard",
+      "client": "Concept demo by KH-TECH",
       "year": "2026",
-      "category": "product",
+      "category": "uiux-mobile-web",
       "platform": "react",
-      "summary": "Most restaurants and cafés still rely on PDF images or paper menus that wear out whenever prices change.\nThis fast, convenient and digital menu lets you browse and order with complete ease and comfort.",
-      "cover": "/images/projects/screenshot-2026-12-21-034646-112432.png",
-      "coverAlt": "Quick Menu",
+      "summary": "A smart digital menu for restaurants and cafés in Arabic RTL: browse dishes with real photos, search and filter by category, customize size and extras, order for table, pickup or delivery with promo codes, and track the order — while the restaurant manages menu, prices, availability and incoming orders from its own dashboard.",
+      "cover": "/images/projects/quick-menu/home-mobile.png",
+      "coverAlt": "Quick Menu mobile menu homepage",
       "gallery": [
         {
-          "id": "img_a38nr02854v",
-          "src": "/images/projects/screenshot-2026-12-22-015720.jpg",
-          "alt": "Screenshot 2026 12 22 015720",
-          "caption": ""
+          "id": "img_qm1",
+          "src": "/images/projects/quick-menu/home-mobile.png",
+          "alt": "Quick Menu homepage on mobile",
+          "caption": "Mobile menu — categories, search and popular dishes"
         },
         {
-          "id": "img_a70248cvic1",
-          "src": "/images/projects/screenshot-2026-12-22-015844.jpg",
-          "alt": "Screenshot 2026 12 22 015844",
-          "caption": ""
+          "id": "img_qm2",
+          "src": "/images/projects/quick-menu/menu-mobile.png",
+          "alt": "Quick Menu full menu",
+          "caption": "Full menu with real dish photos, prices and badges"
         },
         {
-          "id": "img_afhkmdx45oz",
-          "src": "/images/projects/screenshot-2026-12-22-015913.jpg",
-          "alt": "Screenshot 2026 12 22 015913",
-          "caption": ""
-        },
-        {
-          "id": "img_amkghpkawsy",
-          "src": "/images/projects/screenshot-2026-12-22-015943.jpg",
-          "alt": "Screenshot 2026 12 22 015943",
-          "caption": ""
-        },
-        {
-          "id": "img_axgo9b05dxd",
-          "src": "/images/projects/screenshot-2026-12-22-020014.jpg",
-          "alt": "Screenshot 2026 12 22 020014",
-          "caption": ""
-        },
-        {
-          "id": "img_b5a9ek426v6",
-          "src": "/images/projects/screenshot-2026-12-22-020123.jpg",
-          "alt": "Screenshot 2026 12 22 020123",
-          "caption": ""
+          "id": "img_qm3",
+          "src": "/images/projects/quick-menu/dashboard-desktop.png",
+          "alt": "Quick Menu restaurant dashboard",
+          "caption": "Restaurant dashboard — orders, menu management and settings"
         }
       ],
-      "liveUrl": "",
+      "liveUrl": "https://quick-menu-demo.pages.dev",
       "repoUrl": "",
       "tags": [
-        "Menu",
-        "Quick Menu",
-        "Smart Menu"
+        "Smart Menu",
+        "Restaurant",
+        "Ordering",
+        "Dashboard",
+        "Arabic RTL"
       ],
       "services": [
-        "Delivery",
-        "e Payment"
+        "UI/UX Design",
+        "Mobile-First Web App",
+        "Dashboard"
       ],
       "stack": [
         "React",
-        "Vite 8",
-        "Figma"
+        "TypeScript",
+        "Vite"
       ],
       "deliverables": [
-        "Design System",
-        "Prototyping"
+        "Customer digital menu",
+        "Cart and ordering flow",
+        "Order tracking",
+        "Restaurant dashboard"
       ],
-      "challenge": "No any challenge faced.",
-      "approach": "Simple Menu with a quick response.",
-      "outcome": "An Easy to use Restaurant and Coffee Dashboard with a Smart Menu.",
+      "challenge": "Paper and PDF menus go out of date with every price change, and phone orders waste staff time and invite mistakes.",
+      "approach": "A mobile-first Arabic menu with real dish photos, instant search, size and extras customization, promo codes and three order types — connected to a dashboard where the restaurant controls items, availability, prices and order status in real time.",
+      "outcome": "A complete ordering experience with a live demo: customers order in under a minute and the restaurant manages everything without touching code.",
       "metrics": [],
       "featured": true,
       "order": 2
