@@ -1,0 +1,24 @@
+# Weekly dependency update PRs (reviewed/merged by the owner like any
+# other PR; branch protection + CODEOWNERS apply).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /packages/shared
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /apps/portfolio
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /apps/dashboard
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /apps/desktop
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
