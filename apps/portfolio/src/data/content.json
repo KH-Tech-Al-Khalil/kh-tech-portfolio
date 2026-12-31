@@ -394,7 +394,7 @@
       "year": "2026",
       "category": "uiux-mobile-web",
       "platform": "react",
-      "summary": "A smart digital menu for restaurants and cafés in Arabic RTL: browse dishes with real photos, search and filter by category, customize size and extras, order for table, pickup or delivery with promo codes, and track the order — while the restaurant manages menu, prices, availability and incoming orders from its own dashboard.",
+      "summary": "A smart digital menu for restaurants and cafés in Arabic RTL: scan the table QR code to open the menu on your table, browse dishes with real photos, customize and order, pay by cash, Sham Cash, Syriatel Cash, MTN Cash or bank transfer, call the waiter and track your order — while the restaurant manages menu, prices, payment methods, table QR cards and incoming orders from its own dashboard.",
       "cover": "/images/projects/quick-menu/home-mobile.png",
       "coverAlt": "Quick Menu mobile menu homepage",
       "gallery": [
@@ -421,8 +421,9 @@
       "repoUrl": "",
       "tags": [
         "Smart Menu",
-        "Restaurant",
+        "Table QR",
         "Ordering",
+        "Payments",
         "Dashboard",
         "Arabic RTL"
       ],
@@ -438,7 +439,8 @@
       ],
       "deliverables": [
         "Customer digital menu",
-        "Cart and ordering flow",
+        "Table QR cards",
+        "Cart, ordering and payment methods",
         "Order tracking",
         "Restaurant dashboard"
       ],
