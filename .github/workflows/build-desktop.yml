@@ -106,7 +106,7 @@ jobs:
           retention-days: 90
 
       - name: Publish to the desktop release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.release.outputs.tag }}
           name: KH-TECH Dashboard v${{ steps.release.outputs.version }} (Ubuntu)
