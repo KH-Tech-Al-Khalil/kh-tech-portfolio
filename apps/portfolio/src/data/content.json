@@ -260,6 +260,66 @@
   ],
   "projects": [
     {
+      "id": "proj_kh_tech_platform",
+      "slug": "kh-tech-platform",
+      "title": "KH-TECH Platform — Portfolio, Dashboard & Mobile App",
+      "client": "KH-TECH (our own product)",
+      "year": "2026",
+      "category": "product",
+      "platform": "vue",
+      "summary": "Our own end-to-end platform: a public portfolio whose every word, project, image and theme is managed from a private dashboard and a companion mobile app — no code edits, no developer needed for daily updates. Team members publish safely through review, and a built-in license manager protects client products.",
+      "cover": "/images/projects/kh-tech-platform/home-desktop.png",
+      "coverAlt": "KH-TECH portfolio homepage",
+      "gallery": [
+        {
+          "id": "img_kht1",
+          "src": "/images/projects/kh-tech-platform/home-desktop.png",
+          "alt": "KH-TECH portfolio homepage on desktop",
+          "caption": "Portfolio homepage — theme, copy and projects managed from the dashboard"
+        },
+        {
+          "id": "img_kht2",
+          "src": "/images/projects/kh-tech-platform/home-mobile.png",
+          "alt": "KH-TECH portfolio homepage on mobile",
+          "caption": "Mobile view — fully responsive, installable companion app for management"
+        }
+      ],
+      "liveUrl": "",
+      "repoUrl": "",
+      "tags": [
+        "Portfolio",
+        "Dashboard",
+        "Mobile App",
+        "Team Publishing",
+        "Licensing"
+      ],
+      "services": [
+        "UI/UX Design",
+        "Web Front-End",
+        "Mobile App Interface",
+        "Dashboard"
+      ],
+      "stack": [
+        "Vue",
+        "TypeScript",
+        "React Native",
+        "Cloudflare Pages"
+      ],
+      "deliverables": [
+        "Public portfolio",
+        "Private content dashboard (PWA)",
+        "Mobile manager app",
+        "Team review publishing",
+        "Client license manager"
+      ],
+      "challenge": "A studio portfolio goes stale fast when every update needs a developer, a code change and a deployment — and team edits risk breaking the live site.",
+      "approach": "We built the portfolio and its own management system as one product: structured content edited in a private dashboard or mobile app, owner-approved team publishing, instant deployment, and a license manager for protecting client work.",
+      "outcome": "KH-TECH updates its entire public presence in minutes from a phone, with review and safety built in — the same system we can build for clients who want full control of their content.",
+      "metrics": [],
+      "featured": true,
+      "order": 0
+    },
+    {
       "id": "proj_noor_clinic",
       "slug": "noor-clinic",
       "title": "Noor Clinic — Medical Appointments",
@@ -324,7 +384,7 @@
       "outcome": "A complete clinic booking experience with a live demo and self-managed doctors, appointments and settings.",
       "metrics": [],
       "featured": true,
-      "order": 0
+      "order": 1
     },
     {
       "id": "proj_t40ndgsj6q1",
@@ -400,7 +460,7 @@
       "outcome": "An Easy to use Restaurant and Coffee Dashboard with a Smart Menu.",
       "metrics": [],
       "featured": true,
-      "order": 1
+      "order": 2
     },
     {
       "id": "proj_elite_motors",
@@ -467,7 +527,7 @@
       "outcome": "A complete showroom experience with live demo and self-managed content.",
       "metrics": [],
       "featured": true,
-      "order": 2
+      "order": 3
     },
     {
       "id": "proj_esmaeel_portfolio",
@@ -524,7 +584,7 @@
       "outcome": "A complete self-managed portfolio product, live with its own dashboard and secured backend.",
       "metrics": [],
       "featured": true,
-      "order": 3
+      "order": 4
     }
   ],
   "testimonials": []
