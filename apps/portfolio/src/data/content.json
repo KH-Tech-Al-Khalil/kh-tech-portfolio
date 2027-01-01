@@ -389,12 +389,12 @@
     {
       "id": "proj_quick_menu",
       "slug": "quick-menu",
-      "title": "Quick Menu — Smart Restaurant Menu & Dashboard",
-      "client": "Concept demo by KH-TECH",
+      "title": "Quick Menu — Smart Menu & Ordering for Food & Beverage",
+      "client": "KH-TECH product",
       "year": "2026",
       "category": "uiux-mobile-web",
       "platform": "react",
-      "summary": "A smart digital menu for restaurants and cafés in Arabic RTL: scan the table QR code to open the menu on your table, browse dishes with real photos, customize and order, pay by cash, Sham Cash, Syriatel Cash, MTN Cash or bank transfer, call the waiter and track your order — while the restaurant manages menu, prices, payment methods, table QR cards and incoming orders from its own dashboard.",
+      "summary": "A multi-establishment digital menu and table-ordering system for food-and-beverage businesses — restaurants, cafés, coffee and Nescafé shops, juice shops, bakeries and dessert shops — in Arabic RTL. Choosing the establishment type at sign-up prepares matching menu categories; guests scan the table QR code, browse real photos, pick sizes and extras with live pricing, order, pay by cash, Sham Cash, Syriatel Cash, MTN Cash or bank transfer, call for service and request the bill — while the establishment manages its menu, orders, payment methods and table QR cards from its phone. Subscriptions, trials and KH-TECH licensing are enforced server-side, with fully isolated data per establishment and optional signed table-QR protection.",
       "cover": "/images/projects/quick-menu/home-mobile.png",
       "coverAlt": "Quick Menu mobile menu homepage",
       "gallery": [
@@ -417,7 +417,7 @@
           "caption": "Restaurant dashboard — orders, menu management and settings"
         }
       ],
-      "liveUrl": "https://quick-menu-demo.pages.dev",
+      "liveUrl": "https://quick-menu-saas.pages.dev",
       "repoUrl": "",
       "tags": [
         "Smart Menu",
@@ -425,7 +425,8 @@
         "Ordering",
         "Payments",
         "Dashboard",
-        "Arabic RTL"
+        "Arabic RTL",
+        "Coffee & Beverages"
       ],
       "services": [
         "UI/UX Design",
